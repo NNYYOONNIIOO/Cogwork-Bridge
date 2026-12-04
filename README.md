@@ -48,10 +48,6 @@ Linux/macOS 可在设置 `JAVA_HOME` 后执行 `./gradlew --no-daemon clean buil
 - 需要使用另一份兼容的 Ponder 编译输入时，传 `-PforgePonderApi=<路径>`，可用 `-PforgePonderApiSha256=<摘要>` 固定摘要。默认使用仓库内已固定摘要的 JAR。参见 [`libs/` 的依赖说明与许可证](libs/README.md)。
 - 依赖下载完成后，可以加 `--offline` 使用已有缓存。
 
-### 如何复测
-
-用两个干净实例分别启动标准 Forge 客户端和独立服务端，先把原版 Create 直接放到 `mods/`，检查启动、方块材质和机械配方；再移除 Create，确认两端都有安装提示。客户端可再从正面、掠射角和下方观察仓储链接站、显示链接器和数码管，检查强力胶边框是否可见、是否仍被实墙遮挡。已有实测不代表所有方块、资源包或着色器都经过逐项验证。
-
 ## English
 
 The **Forge** branch targets **Minecraft 1.12.2, Forge 14.23.5.2864, and 64-bit Java 8** on the client and dedicated server, without Cleanroom. Cogwork Bridge brings Create-style power, processing, logistics, fluids, and contraptions to 1.12.2. It is an alpha, not a feature-complete port of Create. The [Cleanroom edition](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/tree/Cleanroom) is separate; do not install both editions together.
@@ -68,8 +64,6 @@ On **both sides**, put `cogworkbridge-forge-0.1.0-alpha.jar`, **Farmer's Future 
 [GitHub Actions](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/actions/workflows/forge-build.yml) builds pushes and pull requests targeting `Forge` and also supports manual runs. Download `cogworkbridge-forge-*` from **Artifacts** on a successful run and extract the installable JAR and `SHA256SUMS.txt`. Artifacts are retained for 30 days.
 
 Set `JAVA_HOME` to a **JDK 8**. Run `gradlew.bat --no-daemon clean build` on Windows, or `./gradlew --no-daemon clean build` on Linux/macOS. The reobfuscated mod is written to `build/libs/cogworkbridge-forge-0.1.0-alpha.jar`. The wrapper and remote build dependencies need network access on the first build. The pinned binaries in [`libs/`](libs/README.md) are compile-only; they are not bundled or installed automatically. No original Create archive is needed to build. Use `-PforgePonder=false` to omit the adapter or `-PforgePonderApi=<path>` to test a compatible local Ponder build.
-
-For a smoke test, start a stock Forge client and dedicated server with Create in `mods/`, then repeat without it and check the installation prompt. With the optional client mods installed, open the mechanical press tutorial to check playback.
 
 ## Credits and licenses · 致谢与许可
 
