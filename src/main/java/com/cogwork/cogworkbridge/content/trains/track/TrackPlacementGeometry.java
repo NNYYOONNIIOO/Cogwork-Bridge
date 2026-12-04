@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import java.util.Objects;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import java.util.LinkedHashMap;
@@ -7,7 +8,43 @@ import java.util.Map;
 
 /** Shared client/server adaptation of Create 1.21.1 TrackPlacement and BezierConnection. */
 final class TrackPlacementGeometry {
-    record Plan(Map<BlockPos, TrackShape> tracks, TrackCurve curve, String error) { }
+    static final class Plan {
+        private final Map<BlockPos, TrackShape> tracks;
+        private final TrackCurve curve;
+        private final String error;
+
+        Plan(Map<BlockPos, TrackShape> tracks, TrackCurve curve, String error) {
+            this.tracks = tracks;
+            this.curve = curve;
+            this.error = error;
+        }
+
+        public Map<BlockPos, TrackShape> tracks() { return tracks; }
+        public TrackCurve curve() { return curve; }
+        public String error() { return error; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Plan)) return false;
+            Plan other = (Plan) obj;
+            return Objects.equals(tracks, other.tracks)
+                    && Objects.equals(curve, other.curve)
+                    && Objects.equals(error, other.error);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(tracks);
+            result = 31 * result + Objects.hashCode(curve);
+            return 31 * result + Objects.hashCode(error);
+        }
+
+        @Override
+        public String toString() {
+            return "Plan[tracks=" + tracks + ", curve=" + curve + ", error=" + error + "]";
+        }
+    }
     private static final Vec3d UP = new Vec3d(0, 1, 0);
     private TrackPlacementGeometry() { }
 

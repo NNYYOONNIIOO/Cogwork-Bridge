@@ -1,65 +1,150 @@
 repositories {
-    flatDir { dirs rootProject.file('libs') }
-    // Other repositories described by default:
-    // CleanroomMC: https://maven.cleanroommc.com
-    maven {
-        name = 'CurseMaven'
-        url = 'https://cursemaven.com'
-    }
-    maven {
-        name = 'CleanroomCurseMaven'
-        url = 'https://curse.cleanroommc.com'
-    }
-    maven {
-        name = 'Modrinth'
-        url = 'https://api.modrinth.com/maven'
-    }
     mavenCentral()
-    maven { url = 'https://maven.blamejared.com' }
-    mavenLocal() // Must be last for caching to work
+    maven {
+        url = 'https://cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
+}
+
+// These are stock Forge SRG binaries. They are never bundled or added to the dev runtime.
+def ponderVersion = '0.3.7-beta-forge.1' // Also checked by PonderBridge at runtime.
+def defaultPonderJar = file("libs/ponder_legacy-${ponderVersion}.jar")
+def defaultPonderSha = 'b74db6c347059f3481e4661558e1dbb0be99799f4570e2a6466cf9fa56e34d8f'
+def craftTweakerJar = file('libs/CraftTweaker2-1.12-4.1.20.699.jar')
+def craftTweakerSha = '0c7d4b303322604c62bed0494f45ea0104c10fdbd4b54db777228c05c134ea50'
+def compatGuiClass = 'net/createmod/ponder/foundation/ui/CompatGuiScreen.class'
+def ponderMode = findProperty('forgePonder')?.toString()
+if (ponderMode != null && !(ponderMode in ['true', 'false'])) {
+    throw new GradleException('Set -PforgePonder to true or false.')
+}
+project.ext.forgePonderAdapterEnabled = ponderMode != 'false'
+def localPonderPath = findProperty('forgePonderApi')?.toString()
+def localPonderSha = findProperty('forgePonderApiSha256')?.toString()?.toLowerCase(Locale.ROOT)
+if (!project.ext.forgePonderAdapterEnabled && (localPonderPath != null || localPonderSha != null)) {
+    throw new GradleException('Do not combine -PforgePonder=false with a Ponder archive override.')
+}
+if (localPonderPath != null && localPonderPath.trim().isEmpty()) {
+    throw new GradleException('Set -PforgePonderApi to a full Forge Ponder JAR, or omit it to use the JAR in libs/.')
+}
+if (localPonderSha != null && (localPonderPath == null || !(localPonderSha ==~ /[0-9a-f]{64}/))) {
+    throw new GradleException('-PforgePonderApiSha256 requires -PforgePonderApi and a 64-digit SHA-256.')
+}
+def localPonderJar = project.ext.forgePonderAdapterEnabled ? (localPonderPath == null ? defaultPonderJar : file(localPonderPath)) : null
+def expectedPonderSha = localPonderPath == null ? defaultPonderSha : localPonderSha
+
+def sha256 = { File value ->
+    def digest = java.security.MessageDigest.getInstance('SHA-256')
+    value.withInputStream { input ->
+        byte[] buf = new byte[8192]
+        for (int n = input.read(buf); n != -1; n = input.read(buf)) digest.update(buf, 0, n)
+    }
+    digest.digest().encodeHex().toString()
+}
+
+def invalidLocalPonder = { String reason ->
+    new GradleException("Invalid Forge Ponder compile input ${localPonderJar}: ${reason}. " +
+        "Supply the full reobfuscated Forge/Java 8 Ponder ${ponderVersion} JAR " +
+        '(not the published alpha, Cleanroom build or dedicated server shim). Restore the JAR in libs/, ' +
+        'set -PforgePonderApi to another compatible archive, or build with -PforgePonder=false.')
+}
+
+def prepareForgePonderApi = tasks.register('prepareForgePonderApi') {
+    group = 'build setup'
+    description = 'Verifies the Forge Ponder dependency without adding it to the distribution.'
+    if (localPonderJar == null) {
+        doLast { logger.lifecycle('Forge Ponder disabled; Cogwork tutorial adapter is not built.') }
+        return
+    }
+    // No outputs: validate in place without copying or modifying the local JAR.
+    inputs.files(localPonderJar).withPropertyName('forgePonderApi')
+    inputs.property('expectedSha256', expectedPonderSha ?: '')
+    doLast {
+        if (!localPonderJar.isFile()) throw invalidLocalPonder('not a regular file')
+        try {
+            String digest = sha256(localPonderJar)
+            if (expectedPonderSha != null && digest != expectedPonderSha) {
+                throw invalidLocalPonder("SHA-256 mismatch (expected ${expectedPonderSha}, got ${digest})")
+            }
+            new java.util.jar.JarFile(localPonderJar, false).withCloseable { zip ->
+                def required = [
+                    'mcmod.info', 'pack.mcmeta', 'META-INF/ponder_at.cfg',
+                    'assets/ponder_legacy/lang/en_us.lang', 'net/createmod/ponder/PonderBackportMod.class',
+                    'net/createmod/ponder/NativeGuiCorePlugin.class', 'net/createmod/ponder/foundation/ui/PonderUI.class',
+                    compatGuiClass, 'net/createmod/ponder/api/registration/PonderPlugin.class',
+                    'net/createmod/ponder/foundation/PonderIndex.class', 'net/createmod/ponder/foundation/PonderSchematic.class',
+                    'net/createmod/ponder/foundation/ui/DetachedPonderWorld.class'
+                ]
+                def missing = required.findAll { name ->
+                    def entry = zip.getEntry(name)
+                    entry == null || entry.isDirectory() || entry.size == 0
+                }
+                if (missing) throw invalidLocalPonder("missing full-runtime entries: ${missing.join(', ')}")
+                def manifest = zip.manifest?.mainAttributes
+                if (manifest?.getValue('FMLCorePlugin') != 'net.createmod.ponder.NativeGuiCorePlugin' ||
+                    !'true'.equalsIgnoreCase(manifest.getValue('FMLCorePluginContainsFMLMod')) ||
+                    manifest.getValue('FMLAT') != 'ponder_at.cfg' ||
+                    (manifest.getValue('ModType') != null && !manifest.getValue('ModType').split(',').contains('FML'))) {
+                    throw invalidLocalPonder('missing or incompatible Forge bootstrap manifest')
+                }
+                def mods = zip.getInputStream(zip.getEntry('mcmod.info')).withReader('UTF-8') { reader ->
+                    new groovy.json.JsonSlurper().parse(reader)
+                }
+                if (!(mods instanceof List) || !mods.any { mod ->
+                    mod instanceof Map && mod.modid == 'ponder_legacy' && mod.version == ponderVersion && mod.mcversion == '1.12.2'
+                }) {
+                    throw invalidLocalPonder("mcmod.info must declare ponder_legacy ${ponderVersion} for Minecraft 1.12.2")
+                }
+                // CompatGuiScreen overrides GuiScreen.initGui() under this SRG name in the production jar.
+                // This catches an accidental dev/MCP input without running any Ponder classes.
+                def hasSrgName = zip.getInputStream(zip.getEntry(compatGuiClass)).withCloseable { input ->
+                    new String(input.bytes, java.nio.charset.StandardCharsets.ISO_8859_1).contains('func_73866_w_')
+                }
+                if (!hasSrgName) throw invalidLocalPonder('CompatGuiScreen has no SRG initGui marker; use the reobfuscated JAR')
+                zip.entries().each { entry ->
+                    if (!entry.isDirectory() && entry.name.endsWith('.class')) {
+                        new DataInputStream(zip.getInputStream(entry)).withCloseable { input ->
+                            int magic = input.readInt()
+                            input.readUnsignedShort()
+                            int major = input.readUnsignedShort()
+                            if (magic != (int) 0xcafebabe || major < 45 || major > 52) {
+                                throw invalidLocalPonder("non-Java-8 class ${entry.name} (major ${major})")
+                            }
+                        }
+                    }
+                }
+            }
+            logger.lifecycle("Verified local Forge Ponder compile-only archive: ${localPonderJar} (SHA-256 ${digest})")
+        } catch (IOException | groovy.json.JsonException error) {
+            throw new GradleException("Cannot read Forge Ponder compile input ${localPonderJar}: ${error.message}", error)
+        }
+    }
+}
+
+if (localPonderJar == null) {
+    sourceSets.main.java.exclude 'com/cogwork/cogworkbridge/compat/ponder/**'
+}
+
+// The full runtime binary already contains the CraftTweaker API and ZenScript.
+// The bridge calls their own API symbols, so the SRG JAR works as a compile-only input.
+def verifyLocalCraftTweaker = tasks.register('verifyLocalCraftTweaker') {
+    group = 'build setup'
+    description = 'Checks the pinned CraftTweaker compile-only archive.'
+    inputs.files(craftTweakerJar).withPropertyName('craftTweaker')
+    inputs.property('expectedSha256', craftTweakerSha)
+    doLast {
+        if (!craftTweakerJar.isFile() || sha256(craftTweakerJar) != craftTweakerSha) {
+            throw new GradleException("Missing or mismatched CraftTweaker dependency: ${craftTweakerJar}. " +
+                'Restore the JAR tracked in libs/ (see libs/README.md).')
+        }
+    }
 }
 
 dependencies {
-    // MixinBooter: provides IMixinConfigHijacker / IEarlyMixinLoader.
-    // NOTE: Unimined has no modUtils (that is RetroFuturaGradle); refmaps are handled
-    // by Unimined's mixin remap extension instead.
-    def mixin = 'zone.rong:mixinbooter:11.17'
-    implementation(mixin) { transitive = false }
-    annotationProcessor mixin
-
-    if (enable_lwjglx.toBoolean()) {
-        compileOnly "com.cleanroommc:lwjglx:1.0.0"
-    }
-
-    // Optional JEI API for the 1.12.2 compatibility plugin. Unimined remaps the
-    // CurseMaven artifact for development without bundling JEI into Cogwork Bridge.
-    modCompileOnly 'curse.maven:jei-238222:9334752'
-    modRuntimeOnly 'curse.maven:jei-238222:9334752'
-
-    // Optional pinyin search integration. Use JEC's matcher and configuration;
-    // the dependency remains a separate mod and is never included in our jar.
-    modCompileOnly 'curse.maven:just-enough-characters-250702:9163752'
-    modRuntimeOnly 'curse.maven:just-enough-characters-250702:9163752'
-
-    // Unimined equivalent of fg.deobf: remap the mod for both compilation and
-    // development runtime, without embedding its jar in the Cogwork Bridge jar.
-    modCompileOnly 'curse.maven:farmers-future-delight-1637097:9594118'
-    modRuntimeOnly 'curse.maven:farmers-future-delight-1637097:9594118'
-
-    // Standalone, optional tutorial runtime. Remap its SRG API for development;
-    // do not embed Ponder or its assets into the Cogwork Bridge distribution.
-    modCompileOnly 'local.ponder:ponder-legacy:1.7.1'
-    modRuntimeOnly 'local.ponder:ponder-legacy:1.7.1'
-
-    // Optional ZenScript integration; the user supplies this jar in libs/mods.
-    def craftTweaker = rootProject.file('libs/CraftTweaker2-1.12-4.1.20.699.jar').exists() ? 'local.crafttweaker:CraftTweaker2-1.12:4.1.20.699'
-            : 'CraftTweaker2:CraftTweaker2-MC1120-Main:1.12-4.1.20.699'
-    // ZenScript's Maven POM includes ASM 5.2; use Cleanroom's modern ASM instead.
-    modCompileOnly(craftTweaker) {
-        exclude group: 'org.ow2.asm', module: 'asm-debug-all'
-    }
-    modRuntimeOnly(craftTweaker) {
-        exclude group: 'org.ow2.asm', module: 'asm-debug-all'
-    }
-
+    // These mods remain external, even when the source tree ships a compile input for them.
+    compileOnly fg.deobf('curse.maven:jei-238222:9334752')
+    compileOnly fg.deobf('curse.maven:just-enough-characters-250702:9163752')
+    if (localPonderJar != null) compileOnly files(localPonderJar).builtBy(prepareForgePonderApi)
+    compileOnly files(craftTweakerJar).builtBy(verifyLocalCraftTweaker)
+    // Required at runtime; compile against the existing declared 1.6.0 minimum API.
+    compileOnly fg.deobf('curse.maven:farmers-future-delight-1637097:9594118')
 }

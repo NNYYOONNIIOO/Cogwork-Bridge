@@ -1,5 +1,9 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
+import java.util.Objects;
+import com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterDirection;
 import com.cogwork.cogworkbridge.content.contraptions.glue.GlueBox;
 import com.cogwork.cogworkbridge.content.contraptions.glue.GlueSelectionRules;
 import com.cogwork.cogworkbridge.content.contraptions.glue.GridPos;
@@ -90,7 +94,7 @@ public final class BearingContraption {
     public static BearingContraption capture(
             World world, BlockPos origin, BlockPos anchor,
             Consumer<Set<BlockPos>> beforeSnapshot) {
-        return capture(world, origin, anchor, Set.of(), beforeSnapshot);
+        return capture(world, origin, anchor, ImmutableSet.of(), beforeSnapshot);
     }
 
     static BearingContraption capture(
@@ -113,7 +117,7 @@ public final class BearingContraption {
                                                     Consumer<Set<BlockPos>> beforeSnapshot) {
         if (!world.isBlockLoaded(anchor) || world.isAirBlock(anchor)) return null;
         List<SuperGlueEntity> glueAreas = GlueSelectionRules.loadedAreas(world);
-        Set<BlockPos> selection = connectedFrom(world, origin, anchor, glueAreas, Set.of(), null, true);
+        Set<BlockPos> selection = connectedFrom(world, origin, anchor, glueAreas, ImmutableSet.of(), null, true);
         if (selection.isEmpty() || selection.size() > MAX_BLOCKS || !selection.contains(anchor)) return null;
         return captureSelection(world, anchor, selection, glueAreas, beforeSnapshot, false, true);
     }
@@ -134,7 +138,7 @@ public final class BearingContraption {
         for (BlockPos seed : seeds) {
             if (selected.contains(seed)) continue;
             if (!world.isBlockLoaded(seed)) return null;
-            if (!world.isAirBlock(seed)) selected.addAll(connectedFrom(world, controller, seed, glueAreas, Set.of(), forcedMovement, false));
+            if (!world.isAirBlock(seed)) selected.addAll(connectedFrom(world, controller, seed, glueAreas, ImmutableSet.of(), forcedMovement, false));
             if (selected.size() > MAX_BLOCKS) return null;
         }
         BearingContraption result = captureSelection(world, anchor, selected, glueAreas, beforeSnapshot, true, false);
@@ -161,12 +165,14 @@ public final class BearingContraption {
         // Detach those links before snapshotting so their items are not copied.
         for (BlockPos selected : selection) {
             TileEntity tile = world.getTileEntity(selected);
-            if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity wheel) {
+            if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity) {
+                com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity wheel = (com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity) tile;
                 for (BlockPos target : new ArrayList<>(wheel.connections()))
                     if (!selection.contains(target)) wheel.disconnect(target, null);
-            } else if (tile instanceof com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity port
-                    && port.chainTarget() != null && (!selection.contains(port.chainTarget())
-                        || port.chainEnd() != null && !selection.contains(port.chainEnd()))) {
+            } else if (tile instanceof com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity
+                    && ((com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity) tile).chainTarget() != null && (!selection.contains(((com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity) tile).chainTarget())
+                        || ((com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity) tile).chainEnd() != null && !selection.contains(((com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity) tile).chainEnd()))) {
+                            com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity port = (com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity) tile;
                 port.unbindChain();
             }
         }
@@ -219,7 +225,8 @@ public final class BearingContraption {
                 tile = te.writeToNBT(new NBTTagCompound());
             }
             float stressImpact = 0.0F;
-            if (te instanceof com.cogwork.cogworkbridge.kinetic.KineticTileEntity kinetic) {
+            if (te instanceof com.cogwork.cogworkbridge.kinetic.KineticTileEntity) {
+                com.cogwork.cogworkbridge.kinetic.KineticTileEntity kinetic = (com.cogwork.cogworkbridge.kinetic.KineticTileEntity) te;
                 stressImpact = kinetic.getStressImpact();
                 result.capturedStress += stressImpact;
             }
@@ -297,10 +304,10 @@ public final class BearingContraption {
         if (state.getBlockHardness(world, pos) < 0F
                 || state.getPushReaction() == net.minecraft.block.material.EnumPushReaction.BLOCK) return false;
         TileEntity tile = world.getTileEntity(pos);
-        return !(tile instanceof MechanicalPistonTileEntity piston && piston.visualState() == 2)
-                && !(tile instanceof ClockworkBearingTileEntity clock && clock.isRunning())
-                && !(tile instanceof RopePulleyTileEntity pulley && pulley.isRunning())
-                && !(tile instanceof ElevatorPulleyTileEntity elevator && elevator.isRunning());
+        return !(tile instanceof MechanicalPistonTileEntity && ((MechanicalPistonTileEntity) tile).visualState() == 2)
+                && !(tile instanceof ClockworkBearingTileEntity && ((ClockworkBearingTileEntity) tile).isRunning())
+                && !(tile instanceof RopePulleyTileEntity && ((RopePulleyTileEntity) tile).isRunning())
+                && !(tile instanceof ElevatorPulleyTileEntity && ((ElevatorPulleyTileEntity) tile).isRunning());
     }
 
     private static boolean isMovable(IBlockState state, boolean includeCartAssemblers) {
@@ -359,18 +366,24 @@ public final class BearingContraption {
         if (side == EnumFacing.DOWN && (isPulley(state) || state.getBlock() instanceof RopeSegmentBlock
                 && hasPulleyAbove(first, stateAt))) return true;
 
-        if (state.getBlock() instanceof MechanicalPistonBlock piston) {
+        Block pistonCandidate = state.getBlock();
+        if (pistonCandidate instanceof MechanicalPistonBlock) {
+            MechanicalPistonBlock piston = (MechanicalPistonBlock) pistonCandidate;
             EnumFacing facing = state.getValue(MechanicalPistonBlock.FACING);
-            if (side == facing.getOpposite() && other.getBlock() instanceof PistonPoleBlock pole
-                    && !pole.isHead() && other.getValue(PistonPoleBlock.FACING).getAxis() == facing.getAxis()) return true;
+            Block poleCandidate;
+            if (side == facing.getOpposite() && (poleCandidate = other.getBlock()) instanceof PistonPoleBlock
+                    && !((PistonPoleBlock) poleCandidate).isHead() && other.getValue(PistonPoleBlock.FACING).getAxis() == facing.getAxis()) return true;
             return side == facing && (piston.isSticky() || pistonExtended(first, facing, stateAt));
         }
-        if (state.getBlock() instanceof PistonPoleBlock pole) {
+        Block poleCandidate2 = state.getBlock();
+        if (poleCandidate2 instanceof PistonPoleBlock) {
+            PistonPoleBlock pole = (PistonPoleBlock) poleCandidate2;
             EnumFacing facing = state.getValue(PistonPoleBlock.FACING);
             if (pole.isHead()) {
                 if (side == facing && state.getBlock() == AllBlocks.STICKY_PISTON_HEAD) return true;
                 if (side != facing.getOpposite()) return false;
-                if (other.getBlock() instanceof PistonPoleBlock adjacent && !adjacent.isHead())
+                Block adjacentCandidate = other.getBlock();
+                if (adjacentCandidate instanceof PistonPoleBlock && !((PistonPoleBlock) adjacentCandidate).isHead())
                     return other.getValue(PistonPoleBlock.FACING).getAxis() == facing.getAxis();
                 return other.getBlock() instanceof MechanicalPistonBlock
                         && other.getValue(MechanicalPistonBlock.FACING) == facing
@@ -392,7 +405,9 @@ public final class BearingContraption {
                     || other.getBlock() instanceof GantryCarriageBlock
                     && other.getValue(GantryCarriageBlock.FACING) == side;
         }
-        if (state.getBlock() instanceof GantryCarriageBlock carriage) {
+        Block carriageCandidate = state.getBlock();
+        if (carriageCandidate instanceof GantryCarriageBlock) {
+            GantryCarriageBlock carriage = (GantryCarriageBlock) carriageCandidate;
             EnumFacing facing = state.getValue(GantryCarriageBlock.FACING);
             if (side == facing.getOpposite()) return other.getBlock() instanceof GantryShaftBlock;
             return side.getAxis() == carriage.getAxis(state) && other.getBlock() instanceof GantryShaftBlock
@@ -458,11 +473,11 @@ public final class BearingContraption {
     private static boolean isConnectedTankPair(World world, BlockPos first, BlockPos second) {
         TileEntity firstTile = world.getTileEntity(first);
         TileEntity secondTile = world.getTileEntity(second);
-        return firstTile instanceof FluidTankTileEntity firstTank
-                && secondTile instanceof FluidTankTileEntity secondTank
+        return firstTile instanceof FluidTankTileEntity
+                && secondTile instanceof FluidTankTileEntity
                 && world.getBlockState(first).getBlock() instanceof FluidTankBlock
                 && world.getBlockState(second).getBlock() == world.getBlockState(first).getBlock()
-                && firstTank.getControllerPos().equals(secondTank.getControllerPos());
+                && ((FluidTankTileEntity) firstTile).getControllerPos().equals(((FluidTankTileEntity) secondTile).getControllerPos());
     }
 
     private static boolean isCapturedTankPair(Snapshot first, Snapshot second) {
@@ -521,8 +536,8 @@ public final class BearingContraption {
         GridPos localController = GlueSelectionRules.grid(controller.subtract(anchor()));
         for (Map.Entry<Integer, CapturedGlue> entry : capturedGlue.entrySet()) {
             Entity entity = world.getEntityByID(entry.getKey());
-            if (!(entity instanceof SuperGlueEntity glue)
-                    || !glue.canBondAt(controller) || !glue.canBondAt(anchor())) {
+            if (!(entity instanceof SuperGlueEntity)
+                    || !((SuperGlueEntity) entity).canBondAt(controller) || !((SuperGlueEntity) entity).canBondAt(anchor())) {
                 continue;
             }
             CapturedGlue captured = entry.getValue();
@@ -536,7 +551,7 @@ public final class BearingContraption {
                     Math.max(box.maxX(), localController.x() + 1),
                     Math.max(box.maxY(), localController.y() + 1),
                     Math.max(box.maxZ(), localController.z() + 1));
-            entry.setValue(new CapturedGlue(expanded, Set.copyOf(cells)));
+            entry.setValue(new CapturedGlue(expanded, ImmutableSet.copyOf(cells)));
         }
     }
 
@@ -577,7 +592,7 @@ public final class BearingContraption {
         if (BlockPos.ORIGIN.equals(localPos) || !blocks.containsKey(anchor())) {
             Snapshot removed = removeSingleAtLocal(localPos);
             return removed == null ? null
-                    : new RemovalResult(removed, List.of(), List.of());
+                    : new RemovalResult(removed, ImmutableList.of(), ImmutableList.of());
         }
         BlockPos absolute = anchor().add(localPos);
         Snapshot removed = blocks.remove(absolute);
@@ -620,11 +635,11 @@ public final class BearingContraption {
             cells.remove(GlueSelectionRules.grid(
                     absolute.subtract(anchor())));
             GlueBox box = captured.box.minimizeTo(cells);
-            return box == null ? null : new CapturedGlue(box, Set.copyOf(cells));
+            return box == null ? null : new CapturedGlue(box, ImmutableSet.copyOf(cells));
         });
         capturedGlue.values().removeIf(java.util.Objects::isNull);
-        return new RemovalResult(removed, List.copyOf(detached),
-                List.copyOf(detachedGlue));
+        return new RemovalResult(removed, ImmutableList.copyOf(detached),
+                ImmutableList.copyOf(detachedGlue));
     }
 
     /**
@@ -648,7 +663,7 @@ public final class BearingContraption {
             cells.remove(GlueSelectionRules.grid(
                     absolute.subtract(anchor())));
             GlueBox box = captured.box.minimizeTo(cells);
-            return box == null ? null : new CapturedGlue(box, Set.copyOf(cells));
+            return box == null ? null : new CapturedGlue(box, ImmutableSet.copyOf(cells));
         });
         capturedGlue.values().removeIf(java.util.Objects::isNull);
         return removed;
@@ -669,7 +684,7 @@ public final class BearingContraption {
 
     private void collectConnected(GridPos root, Set<GridPos> graph,
                                   Set<BlockPos> result) {
-        collectConnected(Set.of(root), graph, result);
+        collectConnected(ImmutableSet.of(root), graph, result);
     }
 
     private void collectConnected(Set<GridPos> roots, Set<GridPos> graph,
@@ -777,13 +792,41 @@ public final class BearingContraption {
                 | ((long) y & 0xFFFL);
     }
 
-    private record GlueEdge(long first, long second) {
-        private GlueEdge {
+    private static final class GlueEdge {
+        private final long first;
+        private final long second;
+
+        public long first() { return first; }
+        public long second() { return second; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof GlueEdge)) return false;
+            GlueEdge other = (GlueEdge) obj;
+            return first == other.first
+                    && second == other.second;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Long.hashCode(first);
+            return 31 * result + Long.hashCode(second);
+        }
+
+        @Override
+        public String toString() {
+            return "GlueEdge[first=" + first + ", second=" + second + "]";
+        }
+
+        private GlueEdge(long first, long second) {
             if (first > second) {
                 long swap = first;
                 first = second;
                 second = swap;
             }
+            this.first = first;
+            this.second = second;
         }
     }
 
@@ -821,7 +864,7 @@ public final class BearingContraption {
                 }
                 GlueBox cropped = box.minimizeTo(cells);
                 if (cropped != null) {
-                    result.add(new CapturedGlue(cropped, Set.copyOf(cells)));
+                    result.add(new CapturedGlue(cropped, ImmutableSet.copyOf(cells)));
                 }
             }
         }
@@ -867,7 +910,7 @@ public final class BearingContraption {
     }
 
     public void removeFromWorld(World world, boolean hideGlue) {
-        removeFromWorld(world, hideGlue, Set.of());
+        removeFromWorld(world, hideGlue, ImmutableSet.of());
     }
 
     public void removeFromWorld(World world, boolean hideGlue, Set<BlockPos> ignoredPositions) {
@@ -931,7 +974,7 @@ public final class BearingContraption {
             World world, BlockPos anchorPos, EnumFacing.Axis axis, float angle,
             RemovalResult removal) {
         if (removal == null || removal.detachedBlocks().isEmpty()) {
-            return List.of();
+            return ImmutableList.of();
         }
         List<RestoredBlock> restored = rotatedBlocks(
                 anchorPos, axis, angle, removal.detachedBlocks());
@@ -1043,7 +1086,38 @@ public final class BearingContraption {
         }
     }
 
-    private record TankRestorePart(Snapshot source, RestoredBlock restored) { }
+    private static final class TankRestorePart {
+        private final Snapshot source;
+        private final RestoredBlock restored;
+
+        private TankRestorePart(Snapshot source, RestoredBlock restored) {
+            this.source = source;
+            this.restored = restored;
+        }
+
+        public Snapshot source() { return source; }
+        public RestoredBlock restored() { return restored; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof TankRestorePart)) return false;
+            TankRestorePart other = (TankRestorePart) obj;
+            return Objects.equals(source, other.source)
+                    && Objects.equals(restored, other.restored);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(source);
+            return 31 * result + Objects.hashCode(restored);
+        }
+
+        @Override
+        public String toString() {
+            return "TankRestorePart[source=" + source + ", restored=" + restored + "]";
+        }
+    }
 
     private static NBTTagCompound rotateTileData(Snapshot snapshot, EnumFacing.Axis axis, int turns) {
         NBTTagCompound tile = snapshot.tile == null ? null : snapshot.tile.copy();
@@ -1083,10 +1157,10 @@ public final class BearingContraption {
         } else if (snapshot.state.getBlock() instanceof com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterBlock) {
             EnumFacing oldFacing = snapshot.state.getValue(
                     com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterBlock.FACING);
-            var oldPointing = com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterTileEntity.readPointing(tile);
+            MechanicalCrafterDirection oldPointing = com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterTileEntity.readPointing(tile);
             EnumFacing rotatedFacing = rotateFacing(oldFacing, axis, turns);
             EnumFacing rotatedOutput = rotateFacing(oldPointing.relativeTo(oldFacing), axis, turns);
-            var rotatedPointing = com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterDirection
+            MechanicalCrafterDirection rotatedPointing = com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterDirection
                     .relativeTo(rotatedFacing, rotatedOutput);
             tile.setByte(com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterTileEntity.POINTING_NBT,
                     (byte) rotatedPointing.ordinal());
@@ -1229,7 +1303,9 @@ public final class BearingContraption {
         if (state.getBlock() instanceof SequencedGearshiftBlock) {
             return SequencedGearshiftBlock.transformState(state, axis, turns);
         }
-        if (state.getBlock() instanceof com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock piston) {
+        Block pistonCandidate2 = state.getBlock();
+        if (pistonCandidate2 instanceof com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock) {
+            com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock piston = (com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock) pistonCandidate2;
             EnumFacing originalFacing = state.getValue(com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock.FACING);
             EnumFacing rotatedFacing = rotateFacing(originalFacing, axis, turns);
             EnumFacing.Axis rotatedShaft = rotateFacing(EnumFacing.getFacingFromAxis(
@@ -1239,7 +1315,9 @@ public final class BearingContraption {
             return piston.getAxis(rotated) == rotatedShaft ? rotated : rotated.withProperty(
                     com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock.AXIS_ALONG_FIRST, true);
         }
-        if (state.getBlock() instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageBlock carriage) {
+        Block carriageCandidate2 = state.getBlock();
+        if (carriageCandidate2 instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageBlock) {
+            com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageBlock carriage = (com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageBlock) carriageCandidate2;
             EnumFacing originalFacing = state.getValue(com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageBlock.FACING);
             EnumFacing rotatedFacing = rotateFacing(originalFacing, axis, turns);
             EnumFacing.Axis rotatedShaft = rotateFacing(EnumFacing.getFacingFromAxis(
@@ -1367,12 +1445,76 @@ public final class BearingContraption {
         }
     }
 
-    private record CapturedGlue(GlueBox box, Set<GridPos> cells) {
+    private static final class CapturedGlue {
+        private final GlueBox box;
+        private final Set<GridPos> cells;
+
+        private CapturedGlue(GlueBox box, Set<GridPos> cells) {
+            this.box = box;
+            this.cells = cells;
+        }
+
+        public GlueBox box() { return box; }
+        public Set<GridPos> cells() { return cells; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof CapturedGlue)) return false;
+            CapturedGlue other = (CapturedGlue) obj;
+            return Objects.equals(box, other.box)
+                    && Objects.equals(cells, other.cells);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(box);
+            return 31 * result + Objects.hashCode(cells);
+        }
+
+        @Override
+        public String toString() {
+            return "CapturedGlue[box=" + box + ", cells=" + cells + "]";
+        }
     }
 
-    public record RemovalResult(Snapshot removedBlock,
-                                List<Snapshot> detachedBlocks,
-                                List<CapturedGlue> detachedGlue) {
+    public static final class RemovalResult {
+        private final Snapshot removedBlock;
+        private final List<Snapshot> detachedBlocks;
+        private final List<CapturedGlue> detachedGlue;
+
+        public RemovalResult(Snapshot removedBlock, List<Snapshot> detachedBlocks, List<CapturedGlue> detachedGlue) {
+            this.removedBlock = removedBlock;
+            this.detachedBlocks = detachedBlocks;
+            this.detachedGlue = detachedGlue;
+        }
+
+        public Snapshot removedBlock() { return removedBlock; }
+        public List<Snapshot> detachedBlocks() { return detachedBlocks; }
+        public List<CapturedGlue> detachedGlue() { return detachedGlue; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof RemovalResult)) return false;
+            RemovalResult other = (RemovalResult) obj;
+            return Objects.equals(removedBlock, other.removedBlock)
+                    && Objects.equals(detachedBlocks, other.detachedBlocks)
+                    && Objects.equals(detachedGlue, other.detachedGlue);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(removedBlock);
+            result = 31 * result + Objects.hashCode(detachedBlocks);
+            return 31 * result + Objects.hashCode(detachedGlue);
+        }
+
+        @Override
+        public String toString() {
+            return "RemovalResult[removedBlock=" + removedBlock + ", detachedBlocks=" + detachedBlocks
+                    + ", detachedGlue=" + detachedGlue + "]";
+        }
     }
 
     public void syncAnchor(BlockPos bearing, EnumFacing facing) {
@@ -1549,7 +1691,7 @@ public final class BearingContraption {
                 cells.addAll(box.positions());
             }
             result.capturedGlue.put(i,
-                    new CapturedGlue(box, Set.copyOf(cells)));
+                    new CapturedGlue(box, ImmutableSet.copyOf(cells)));
         }
         return result;
     }
@@ -1576,7 +1718,8 @@ public final class BearingContraption {
                             ? null : tile.writeToNBT(new NBTTagCompound());
                     BlockPos worldPos = anchor.add(local);
                     float stressImpact = 0.0F;
-                    if (tile instanceof com.cogwork.cogworkbridge.kinetic.KineticTileEntity kinetic) {
+                    if (tile instanceof com.cogwork.cogworkbridge.kinetic.KineticTileEntity) {
+                        com.cogwork.cogworkbridge.kinetic.KineticTileEntity kinetic = (com.cogwork.cogworkbridge.kinetic.KineticTileEntity) tile;
                         stressImpact = kinetic.getStressImpact();
                     }
                     result.blocks.put(worldPos,

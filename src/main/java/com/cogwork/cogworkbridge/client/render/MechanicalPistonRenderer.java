@@ -13,7 +13,9 @@ import net.minecraft.util.math.BlockPos;
 public final class MechanicalPistonRenderer extends TileEntitySpecialRenderer<MechanicalPistonTileEntity> {
     @Override public void render(MechanicalPistonTileEntity tile, double x, double y, double z, float partial, int stage, float alpha) {
         IBlockState state = tile.getContraptionRenderState() == null ? tile.getWorld().getBlockState(tile.getPos()) : tile.getContraptionRenderState();
-        if (!(state.getBlock() instanceof MechanicalPistonBlock piston)) return;
+        Object candidatePiston = state.getBlock();
+        if (!(candidatePiston instanceof MechanicalPistonBlock)) return;
+        MechanicalPistonBlock piston = (MechanicalPistonBlock) candidatePiston;
         EnumFacing.Axis axis = piston.getAxis(state);
         BlockPos renderPos = tile.getContraptionRenderPos() == null ? tile.getPos() : tile.getContraptionRenderPos();
         IBlockState shaft = AllBlocks.SHAFT.getDefaultState().withProperty(ShaftBlock.AXIS, axis);

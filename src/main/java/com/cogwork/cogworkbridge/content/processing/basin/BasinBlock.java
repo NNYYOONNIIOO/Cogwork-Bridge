@@ -76,7 +76,7 @@ public final class BasinBlock extends BlockContainer {
     @Override
     public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        EnumFacing output = tile instanceof BasinTileEntity basin ? basin.getOutputSide() : EnumFacing.DOWN;
+        EnumFacing output = tile instanceof BasinTileEntity ? ((BasinTileEntity) tile).getOutputSide() : EnumFacing.DOWN;
         return ((IExtendedBlockState) state).withProperty(OUTPUT, output);
     }
 
@@ -94,12 +94,14 @@ public final class BasinBlock extends BlockContainer {
 
     @Override
     public void onEntityCollision(World world, BlockPos pos, IBlockState state, Entity entity) {
-        if (world.isRemote || !(entity instanceof EntityItem item) || item.isDead
-                || !CONTENTS.offset(pos).intersects(item.getEntityBoundingBox())) {
+        if (world.isRemote || !(entity instanceof EntityItem) || ((EntityItem) entity).isDead
+                || !CONTENTS.offset(pos).intersects(((EntityItem) entity).getEntityBoundingBox())) {
             return;
         }
+        EntityItem item = (EntityItem) entity;
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof BasinTileEntity basin) {
+        if (tile instanceof BasinTileEntity) {
+            BasinTileEntity basin = (BasinTileEntity) tile;
             ItemStack before = item.getItem();
             ItemStack remaining = ItemHandlerHelper.insertItemStacked(basin.getInputItems(), before, false);
             if (remaining.isEmpty()) {
@@ -114,9 +116,10 @@ public final class BasinBlock extends BlockContainer {
     public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                     EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof BasinTileEntity basin)) {
+        if (!(tile instanceof BasinTileEntity)) {
             return false;
         }
+        BasinTileEntity basin = (BasinTileEntity) tile;
         ItemStack held = player.getHeldItem(hand);
         if (held.isEmpty()) {
             if (basin.isItemsEmpty()) {
@@ -151,7 +154,8 @@ public final class BasinBlock extends BlockContainer {
     @Override
     public void breakBlock(World world, BlockPos pos, IBlockState state) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!world.isRemote && tile instanceof BasinTileEntity basin) {
+        if (!world.isRemote && tile instanceof BasinTileEntity) {
+            BasinTileEntity basin = (BasinTileEntity) tile;
             basin.dropItems(world, pos);
         }
         super.breakBlock(world, pos, state);

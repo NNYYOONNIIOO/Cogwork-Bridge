@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import com.google.common.collect.ImmutableMap;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.BlockPos;
 
@@ -22,7 +23,7 @@ final class ContraptionWorldProperties {
     void tick() {
         if (owner.world == null || owner.isDead
                 || owner.getContraption() == null) {
-            if (owner.world != null) ContraptionDynamicLight.update(owner, Map.of());
+            if (owner.world != null) ContraptionDynamicLight.update(owner, ImmutableMap.of());
             dirty = false;
             return;
         }
@@ -33,7 +34,7 @@ final class ContraptionWorldProperties {
     }
 
     void clear() {
-        if (owner.world != null) ContraptionDynamicLight.update(owner, Map.of());
+        if (owner.world != null) ContraptionDynamicLight.update(owner, ImmutableMap.of());
         lastLightContent = Integer.MIN_VALUE;
         dirty = true;
     }
@@ -45,7 +46,7 @@ final class ContraptionWorldProperties {
     private void updateMovingSources() {
         ContraptionWorld localWorld = owner.getContraptionLocalWorld();
         if (localWorld == null) {
-            ContraptionDynamicLight.update(owner, Map.of());
+            ContraptionDynamicLight.update(owner, ImmutableMap.of());
             return;
         }
         Map<BlockPos, Integer> sources = new HashMap<>();

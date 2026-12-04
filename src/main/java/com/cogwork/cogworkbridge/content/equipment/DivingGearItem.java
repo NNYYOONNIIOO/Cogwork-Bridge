@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import net.minecraft.item.Item;
+import net.minecraft.util.ResourceLocation;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.registry.ModCreativeTab;
 import net.minecraft.block.material.Material;
@@ -18,7 +20,6 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID)
 public class DivingGearItem extends ItemArmor {
-    private static final StackWalker SWIMMING_CALLERS = StackWalker.getInstance();
     private static final ArmorMaterial COPPER = EnumHelper.addArmorMaterial("COGWORKBRIDGE_COPPER",
             "create:copper_diving", 15, new int[]{1, 3, 4, 2}, 7, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0F);
     private static final ArmorMaterial NETHERITE = EnumHelper.addArmorMaterial("COGWORKBRIDGE_NETHERITE",
@@ -41,7 +42,7 @@ public class DivingGearItem extends ItemArmor {
             String expected = netherite ? "ingotNetherite" : "ingotCopper";
             for (int id : net.minecraftforge.oredict.OreDictionary.getOreIDs(material))
                 if (expected.equals(net.minecraftforge.oredict.OreDictionary.getOreName(id))) return true;
-            var id = material.getItem().getRegistryName();
+            ResourceLocation id = material.getItem().getRegistryName();
             if (id != null && id.getNamespace().equals("farmers_future_delight")
                     && id.getPath().equals(netherite ? "netherite_ingot" : "copper_ingot")) return true;
         }
@@ -59,11 +60,16 @@ public class DivingGearItem extends ItemArmor {
         ItemStack helmet = entity.getItemStackFromSlot(EntityEquipmentSlot.HEAD);
         ItemStack tank = entity.getItemStackFromSlot(EntityEquipmentSlot.CHEST);
         boolean lava = entity.isInLava();
-        if (helmet.getItem() instanceof DivingGearItem diving && diving.armorType == EntityEquipmentSlot.HEAD
-                && tank.getItem() instanceof BacktankItem backtank && BacktankItem.getAir(tank) > 0
-                && (entity.isInsideOfMaterial(Material.WATER) || lava && diving.netherite && backtank.netherite)) {
-            if (!entity.world.isRemote && entity instanceof EntityPlayer player)
-                com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, lava ? "diving_suit_lava" : "diving_suit");
+        Item divingCandidate = helmet.getItem();
+        Item backtankCandidate;
+        if (divingCandidate instanceof DivingGearItem && ((DivingGearItem) divingCandidate).armorType == EntityEquipmentSlot.HEAD
+                && (backtankCandidate = tank.getItem()) instanceof BacktankItem && BacktankItem.getAir(tank) > 0
+                && (entity.isInsideOfMaterial(Material.WATER) || lava && ((DivingGearItem) divingCandidate).netherite && ((BacktankItem) backtankCandidate).netherite)) {
+            if (!entity.world.isRemote && entity instanceof EntityPlayer)
+                {
+                    EntityPlayer player = (EntityPlayer) entity;
+                    com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, lava ? "diving_suit_lava" : "diving_suit");
+                }
             if (!lava) entity.setAir(300);
             if (!entity.world.isRemote && entity.ticksExisted % 20 == 0) BacktankItem.consumeAir(entity, tank, 1);
         }
@@ -72,19 +78,23 @@ public class DivingGearItem extends ItemArmor {
             // FFD normally samples a water block above the swimmer before following
             // an upward look. Lava cannot satisfy that sample; seed upward motion
             // so its existing swim travel can apply the same look response.
-            if (lava && entity instanceof EntityPlayer player && player.isSprinting()
-                    && !player.isSneaking() && !player.isRiding() && !player.capabilities.isFlying
-                    && player.getLookVec().y > 0 && player.motionY <= 0) player.motionY = 1.0E-6D;
+            if (lava && entity instanceof EntityPlayer && ((EntityPlayer) entity).isSprinting()
+                    && !((EntityPlayer) entity).isSneaking() && !((EntityPlayer) entity).isRiding() && !((EntityPlayer) entity).capabilities.isFlying
+                    && ((EntityPlayer) entity).getLookVec().y > 0 && ((EntityPlayer) entity).motionY <= 0) {
+                        EntityPlayer player = (EntityPlayer) entity;
+                        player.motionY = 1.0E-6D;
+                    }
         }
         ItemStack boots = entity.getItemStackFromSlot(EntityEquipmentSlot.FEET);
-        if (!(boots.getItem() instanceof DivingGearItem diving) || diving.armorType != EntityEquipmentSlot.FEET) {
+        Item divingCandidate2 = boots.getItem();
+        if (!(divingCandidate2 instanceof DivingGearItem) || ((DivingGearItem) divingCandidate2).armorType != EntityEquipmentSlot.FEET) {
             entity.getEntityData().removeTag("HeavyBoots");
             entity.getEntityData().removeTag("CogworkBridgeLavaGrounded");
             return;
         }
         entity.getEntityData().setBoolean("HeavyBoots", true);
         if (!entity.isInLava()) entity.getEntityData().removeTag("CogworkBridgeLavaGrounded");
-        if (!entity.isInWater() || entity instanceof EntityPlayer p && p.capabilities.isFlying) return;
+        if (!entity.isInWater() || entity instanceof EntityPlayer && ((EntityPlayer) entity).capabilities.isFlying) return;
         entity.onGround = entity.onGround || entity.collidedVertically;
         if (entity.isJumping && entity.onGround) { entity.motionY += .5D; entity.onGround = false; }
         else entity.motionY -= .05D;
@@ -97,10 +107,13 @@ public class DivingGearItem extends ItemArmor {
 
     /** Called immediately after vanilla lava movement, before its drag and gravity. */
     public static void afterFluidTravel(Object value) {
-        if (!(value instanceof EntityLivingBase entity) || !entity.isInLava() || entity.isInWater()
-                || entity instanceof EntityPlayer player && player.capabilities.isFlying) return;
+        if (!(value instanceof EntityLivingBase)) return;
+        EntityLivingBase entity = (EntityLivingBase) value;
+        if (!entity.isInLava() || entity.isInWater()
+                || entity instanceof EntityPlayer && ((EntityPlayer) entity).capabilities.isFlying) return;
         ItemStack boots = entity.getItemStackFromSlot(EntityEquipmentSlot.FEET);
-        if (!(boots.getItem() instanceof DivingGearItem gear) || !gear.netherite || gear.armorType != EntityEquipmentSlot.FEET) return;
+        Item gearCandidate = boots.getItem();
+        if (!(gearCandidate instanceof DivingGearItem) || !((DivingGearItem) gearCandidate).netherite || ((DivingGearItem) gearCandidate).armorType != EntityEquipmentSlot.FEET) return;
         double y = entity.motionY;
         double vertical = y < 0 ? Math.max(0, 2.5D - Math.abs(y) * 2) : 1;
         double horizontal = 1.75D;
@@ -123,25 +136,29 @@ public class DivingGearItem extends ItemArmor {
         ItemStack tank = entity.getItemStackFromSlot(EntityEquipmentSlot.CHEST);
         ItemStack legs = entity.getItemStackFromSlot(EntityEquipmentSlot.LEGS);
         ItemStack boots = entity.getItemStackFromSlot(EntityEquipmentSlot.FEET);
-        return helmet.getItem() instanceof DivingGearItem head && head.netherite
-                && tank.getItem() instanceof BacktankItem backtank && backtank.netherite && BacktankItem.getAir(tank) > 0
+        Item headCandidate = helmet.getItem();
+        Item backtankCandidate2;
+        return headCandidate instanceof DivingGearItem && ((DivingGearItem) headCandidate).netherite
+                && (backtankCandidate2 = tank.getItem()) instanceof BacktankItem && ((BacktankItem) backtankCandidate2).netherite && BacktankItem.getAir(tank) > 0
                 && isNetheriteArmor(legs, EntityEquipmentSlot.LEGS) && isNetheriteArmor(boots, EntityEquipmentSlot.FEET);
     }
     private static boolean isNetheriteArmor(ItemStack stack, EntityEquipmentSlot slot) {
-        if (!(stack.getItem() instanceof ItemArmor armor) || armor.armorType != slot) return false;
+        Item armorCandidate = stack.getItem();
+        if (!(armorCandidate instanceof ItemArmor) || ((ItemArmor) armorCandidate).armorType != slot) return false;
+        ItemArmor armor = (ItemArmor) armorCandidate;
         return armor instanceof xy177.farmersfuturedelight.common.item.INetheriteItem
-                || armor instanceof DivingGearItem diving && diving.netherite
+                || armor instanceof DivingGearItem && ((DivingGearItem) armor).netherite
                 || armor.getArmorMaterial().name().toLowerCase(java.util.Locale.ROOT).contains("netherite");
     }
 
     /** Native fire checks also read the field directly, without a damage event. */
     public static boolean equipmentFireImmunity(Object value, boolean original) {
-        return original || value instanceof EntityLivingBase entity && hasNetheriteSuit(entity);
+        return original || value instanceof EntityLivingBase && hasNetheriteSuit(((EntityLivingBase) value));
     }
 
     private static boolean canSwimInLava(Object value) {
-        return value instanceof EntityPlayer player && !player.capabilities.isFlying && !player.isSpectator()
-                && !player.isRiding() && player.isInLava() && hasNetheriteSuit(player);
+        return value instanceof EntityPlayer && !((EntityPlayer) value).capabilities.isFlying && !((EntityPlayer) value).isSpectator()
+                && !((EntityPlayer) value).isRiding() && ((EntityPlayer) value).isInLava() && hasNetheriteSuit(((EntityPlayer) value));
     }
 
     /** Vanilla excludes water from sprint dust, but lava swimming also needs the sprint flag. */
@@ -155,15 +172,17 @@ public class DivingGearItem extends ItemArmor {
      * distinct from water for drowning, fluids, machines and every other caller.
      */
     private static boolean ffdSwimmingQuery() {
-        return SWIMMING_CALLERS.walk(frames -> frames.limit(12).anyMatch(frame -> {
-            String type = frame.getClassName(), method = frame.getMethodName();
-            if (type.equals("xy177.farmersfuturedelight.core.FFDGameplayHooks"))
-                return method.equals("updateSwimmingState") || method.equals("handleSwimmingTravel");
-            if (type.equals("xy177.farmersfuturedelight.client.FFDClientSwimmingHooks"))
-                return method.equals("updateLocalPlayer") || method.equals("updateSwimmingInput")
-                        || method.equals("applyPlayerRotations");
-            return false;
-        }));
+        StackTraceElement[] frames = new Throwable().getStackTrace();
+        for (int i = 0; i < Math.min(frames.length, 12); i++) {
+            String type = frames[i].getClassName();
+            String method = frames[i].getMethodName();
+            if (type.equals("xy177.farmersfuturedelight.core.FFDGameplayHooks")
+                    && (method.equals("updateSwimmingState") || method.equals("handleSwimmingTravel"))) return true;
+            if (type.equals("xy177.farmersfuturedelight.client.FFDClientSwimmingHooks")
+                    && (method.equals("updateLocalPlayer") || method.equals("updateSwimmingInput")
+                    || method.equals("applyPlayerRotations"))) return true;
+        }
+        return false;
     }
 
     public static boolean swimmingFluidQuery(boolean original, Object value) {
@@ -183,7 +202,8 @@ public class DivingGearItem extends ItemArmor {
     public static void underwaterMining(net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed event) {
         EntityPlayer player = event.getEntityPlayer();
         ItemStack helmet = player.getItemStackFromSlot(EntityEquipmentSlot.HEAD);
-        if (helmet.getItem() instanceof DivingGearItem gear && gear.armorType == EntityEquipmentSlot.HEAD
+        Item gearCandidate2 = helmet.getItem();
+        if (gearCandidate2 instanceof DivingGearItem && ((DivingGearItem) gearCandidate2).armorType == EntityEquipmentSlot.HEAD
                 && player.isInsideOfMaterial(Material.WATER)
                 && !net.minecraft.enchantment.EnchantmentHelper.getAquaAffinityModifier(player))
             event.setNewSpeed(event.getNewSpeed() * 5F);

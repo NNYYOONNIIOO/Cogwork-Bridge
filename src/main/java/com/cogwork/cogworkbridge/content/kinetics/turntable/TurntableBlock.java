@@ -44,7 +44,9 @@ public final class TurntableBlock extends KineticBlock {
                 ? shaftHit : tableHit;
     }
     @Override public void onEntityCollision(World world, BlockPos pos, IBlockState state, Entity entity) {
-        if (!entity.onGround || entity.motionY > 0 || entity.posY < pos.getY() + .5 || !(world.getTileEntity(pos) instanceof TurntableTileEntity tile)) return;
+        TileEntity tileCandidate;
+        if (!entity.onGround || entity.motionY > 0 || entity.posY < pos.getY() + .5 || !((tileCandidate = world.getTileEntity(pos)) instanceof TurntableTileEntity)) return;
+        TurntableTileEntity tile = (TurntableTileEntity) tileCandidate;
         float degrees = tile.getSpeed() * .3F;
         if (degrees == 0) return;
         if (entity instanceof EntityPlayer) {
@@ -58,7 +60,8 @@ public final class TurntableBlock extends KineticBlock {
         }
         if (world.isRemote) return;
         entity.rotationYaw -= degrees;
-        if (entity instanceof EntityLivingBase living) {
+        if (entity instanceof EntityLivingBase) {
+            EntityLivingBase living = (EntityLivingBase) entity;
             float headYaw = living.rotationYawHead - degrees;
             living.rotationYawHead = headYaw; living.renderYawOffset = headYaw;
             living.onGround = false;

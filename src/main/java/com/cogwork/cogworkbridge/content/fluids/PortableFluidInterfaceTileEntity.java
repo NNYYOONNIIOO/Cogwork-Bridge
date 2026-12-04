@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld;
@@ -135,7 +136,8 @@ public final class PortableFluidInterfaceTileEntity extends CogworkTileEntity im
         net.minecraft.world.World localWorld = connectedEntity.getContraptionLocalWorld();
         if (localWorld == null) return;
         TileEntity tile = localWorld.getTileEntity(connectedLocalPos);
-        if (tile instanceof PortableFluidInterfaceTileEntity portable) {
+        if (tile instanceof PortableFluidInterfaceTileEntity) {
+            PortableFluidInterfaceTileEntity portable = (PortableFluidInterfaceTileEntity) tile;
             portable.setMobileConnection(value, connectionDistance);
         }
     }
@@ -345,7 +347,43 @@ public final class PortableFluidInterfaceTileEntity extends CogworkTileEntity im
         return new Vec3d(facing.getXOffset(), facing.getYOffset(), facing.getZOffset());
     }
 
-    private record Connection(BearingContraptionEntity entity, BlockPos localPos, float distance) {}
+    private static final class Connection {
+        private final BearingContraptionEntity entity;
+        private final BlockPos localPos;
+        private final float distance;
+
+        private Connection(BearingContraptionEntity entity, BlockPos localPos, float distance) {
+            this.entity = entity;
+            this.localPos = localPos;
+            this.distance = distance;
+        }
+
+        public BearingContraptionEntity entity() { return entity; }
+        public BlockPos localPos() { return localPos; }
+        public float distance() { return distance; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Connection)) return false;
+            Connection other = (Connection) obj;
+            return Objects.equals(entity, other.entity)
+                    && Objects.equals(localPos, other.localPos)
+                    && Float.compare(distance, other.distance) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(entity);
+            result = 31 * result + Objects.hashCode(localPos);
+            return 31 * result + Float.hashCode(distance);
+        }
+
+        @Override
+        public String toString() {
+            return "Connection[entity=" + entity + ", localPos=" + localPos + ", distance=" + distance + "]";
+        }
+    }
 
 }
 
@@ -369,7 +407,8 @@ final class ContraptionFluidStorage implements IFluidHandler {
             if (snapshot.state().getBlock() != AllBlocks.FLUID_TANK
                     && snapshot.state().getBlock() != AllBlocks.CREATIVE_FLUID_TANK) continue;
             TileEntity tile = virtualWorld.getTileEntity(entity.localPos(snapshot));
-            if (tile instanceof FluidTankTileEntity tank && tank.isController()) {
+            if (tile instanceof FluidTankTileEntity && ((FluidTankTileEntity) tile).isController()) {
+                FluidTankTileEntity tank = (FluidTankTileEntity) tile;
                 handlers.add(tank.getFluidHandler());
             }
         }

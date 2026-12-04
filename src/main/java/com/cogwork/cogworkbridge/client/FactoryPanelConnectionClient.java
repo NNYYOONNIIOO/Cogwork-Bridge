@@ -5,6 +5,7 @@ import com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelBlock;
 import com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelConnectionPacket;
 import com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity;
 import com.cogwork.cogworkbridge.network.ModNetwork;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
@@ -35,7 +36,7 @@ public final class FactoryPanelConnectionClient {
         if (destination == null || event.getHand() != EnumHand.MAIN_HAND) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.world != world || mc.player == null || event.getEntityPlayer() != mc.player) { destination = null; return; }
-        BlockPos source = event.getPos(); var state = world.getBlockState(source);
+        BlockPos source = event.getPos(); IBlockState state = world.getBlockState(source);
         if (state.getBlock() instanceof FactoryPanelBlock && event.getHitVec() != null) {
             Vec3d local = event.getHitVec().subtract(source.getX(), source.getY(), source.getZ());
             int sourceSlot = FactoryPanelBlock.slot(state.getValue(FactoryPanelBlock.FACING), (float) local.x, (float) local.y, (float) local.z);
@@ -52,7 +53,8 @@ public final class FactoryPanelConnectionClient {
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || destination == null) return;
         Minecraft mc = Minecraft.getMinecraft();
+        Object candidatePanel;
         if (mc.world != world || mc.player == null || mc.player.getDistanceSq(destination) > 256
-                || !(world.getTileEntity(destination) instanceof FactoryPanelTileEntity panel) || !panel.active(slot)) destination = null;
+                || !((candidatePanel = world.getTileEntity(destination)) instanceof FactoryPanelTileEntity) || !((FactoryPanelTileEntity) candidatePanel).active(slot)) destination = null;
     }
 }

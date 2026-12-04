@@ -13,7 +13,9 @@ public class SlidingDoorRenderer extends TileEntitySpecialRenderer<DoorStateTile
     @Override public void render(DoorStateTile tile, double x, double y, double z, float partialTicks, int destroyStage, float alpha) {
         if (tile.getWorld() == null) return;
         IBlockState state = tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof PaletteDoor door) || state.getValue(BlockDoor.HALF) != BlockDoor.EnumDoorHalf.LOWER) return;
+        Object candidateDoor = state.getBlock();
+        if (!(candidateDoor instanceof PaletteDoor) || state.getValue(BlockDoor.HALF) != BlockDoor.EnumDoorHalf.LOWER) return;
+        PaletteDoor door = (PaletteDoor) candidateDoor;
         state = door.getActualState(state, tile.getWorld(), tile.getPos());
         EnumFacing facing = state.getValue(BlockDoor.FACING);
         float progress = tile.animation(partialTicks);

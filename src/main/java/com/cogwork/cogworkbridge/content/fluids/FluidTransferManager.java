@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import net.minecraft.block.Block;
+import java.util.Objects;
 import com.cogwork.cogworkbridge.Reference;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
@@ -190,8 +192,9 @@ public final class FluidTransferManager {
             for (BlockPos pos : pumps) {
                 TileEntity tile = world.getTileEntity(pos);
                 IBlockState state = world.getBlockState(pos);
-                if (!(tile instanceof MechanicalPumpTileEntity pump)
+                if (!(tile instanceof MechanicalPumpTileEntity)
                         || !(state.getBlock() instanceof MechanicalPumpBlock)) continue;
+                MechanicalPumpTileEntity pump = (MechanicalPumpTileEntity) tile;
                 float strength = Math.abs(pump.getSpeed());
                 if (strength <= PRESSURE_EPSILON) continue;
                 EnumFacing front = state.getValue(MechanicalPumpBlock.FACING);
@@ -213,7 +216,8 @@ public final class FluidTransferManager {
             Map<Face, Float> pressure = cachedPressure;
             if (!visualOnly) for (BlockPos pos : nodes) {
                 TileEntity tile = world.getTileEntity(pos);
-                if (!(tile instanceof OpenEndProvider provider)) continue;
+                if (!(tile instanceof OpenEndProvider)) continue;
+                OpenEndProvider provider = (OpenEndProvider) tile;
                 for (EnumFacing side : EnumFacing.values()) {
                     if (pressure.getOrDefault(new Face(pos, side), 0.0F) < -PRESSURE_EPSILON) {
                         provider.getOpenEnds().flush(side);
@@ -262,8 +266,10 @@ public final class FluidTransferManager {
                 if (limit <= 0) continue;
                 FluidStack sample = sourceFluids.get(source);
                 if (sample == null) continue;
-                if (source.tile instanceof PortableFluidInterfaceTileEntity portable
+                TileEntity portableCandidate = source.tile;
+                if (portableCandidate instanceof PortableFluidInterfaceTileEntity
                         && hasPendingFlow(world, pressure, source, sample)) {
+                            PortableFluidInterfaceTileEntity portable = (PortableFluidInterfaceTileEntity) portableCandidate;
                     portable.keepAlive();
                 }
                 if (hasPortableSink) keepPendingPortableSinksAlive(world, pressure, source, sample);
@@ -290,8 +296,10 @@ public final class FluidTransferManager {
                 }
             }
             for (BlockPos pos : nodes) {
+                TileEntity pipeCandidate;
                 if (world.getBlockState(pos).getBlock() instanceof GlassFluidPipeBlock
-                        && world.getTileEntity(pos) instanceof FluidPipeTileEntity pipe) {
+                        && (pipeCandidate = world.getTileEntity(pos)) instanceof FluidPipeTileEntity) {
+                            FluidPipeTileEntity pipe = (FluidPipeTileEntity) pipeCandidate;
                     pipe.setDisplayedFluid(displayed.get(pos));
                 }
             }
@@ -307,10 +315,10 @@ public final class FluidTransferManager {
                 if (!visited.add(incoming.pos) || !world.isBlockLoaded(incoming.pos)) continue;
                 IBlockState state = world.getBlockState(incoming.pos);
                 TileEntity tile = world.getTileEntity(incoming.pos);
-                if (tile instanceof SmartFluidPipeTileEntity smart && !smart.allows(fluid)) continue;
-                if (tile instanceof FluidValveTileEntity valve && !valve.isOpen()) continue;
+                if (tile instanceof SmartFluidPipeTileEntity && !((SmartFluidPipeTileEntity) tile).allows(fluid)) continue;
+                if (tile instanceof FluidValveTileEntity && !((FluidValveTileEntity) tile).isOpen()) continue;
                 if (state.getBlock() instanceof MechanicalPumpBlock
-                        && (!(tile instanceof MechanicalPumpTileEntity pump) || pump.getSpeed() == 0.0F
+                        && (!(tile instanceof MechanicalPumpTileEntity) || ((MechanicalPumpTileEntity) tile).getSpeed() == 0.0F
                         || incoming.side != state.getValue(MechanicalPumpBlock.FACING).getOpposite())) continue;
 
                 OpenEndStorage.Flow inFlow = flowAt(world, incoming.pos, incoming.side);
@@ -350,10 +358,10 @@ public final class FluidTransferManager {
                 if (!visited.add(incoming) || !world.isBlockLoaded(step.pos)) continue;
                 IBlockState state = world.getBlockState(step.pos);
                 TileEntity tile = world.getTileEntity(step.pos);
-                if (tile instanceof SmartFluidPipeTileEntity smart && !smart.allows(fluid)) continue;
-                if (tile instanceof FluidValveTileEntity valve && !valve.isOpen()) continue;
+                if (tile instanceof SmartFluidPipeTileEntity && !((SmartFluidPipeTileEntity) tile).allows(fluid)) continue;
+                if (tile instanceof FluidValveTileEntity && !((FluidValveTileEntity) tile).isOpen()) continue;
                 if (state.getBlock() instanceof MechanicalPumpBlock
-                        && (!(tile instanceof MechanicalPumpTileEntity pump) || pump.getSpeed() == 0.0F
+                        && (!(tile instanceof MechanicalPumpTileEntity) || ((MechanicalPumpTileEntity) tile).getSpeed() == 0.0F
                         || step.entered != state.getValue(MechanicalPumpBlock.FACING).getOpposite())) continue;
 
                 boolean pending = step.pending || !completeFlow(world, step.pos, step.entered, fluid, true);
@@ -375,8 +383,10 @@ public final class FluidTransferManager {
                     }
                     if (!routePending) continue;
                     Endpoint sink = endpoint(world, step.pos, side, outward);
-                    if (sink == null || !(sink.tile instanceof PortableFluidInterfaceTileEntity portable)
+                    TileEntity portableCandidate2;
+                    if (sink == null || !((portableCandidate2 = sink.tile) instanceof PortableFluidInterfaceTileEntity)
                             || sameStorage(source, sink)) continue;
+                    PortableFluidInterfaceTileEntity portable = (PortableFluidInterfaceTileEntity) portableCandidate2;
                     FluidStack offered = fluid.copy();
                     offered.amount = 1;
                     if (sink.handler.fill(offered, false) > 0) portable.keepAlive();
@@ -408,10 +418,10 @@ public final class FluidTransferManager {
                                 < -PRESSURE_EPSILON && adjacent != null && !adjacent.inbound && adjacent.complete()
                                 ? adjacent.fluid : null;
                     }
-                    if (tile instanceof SmartFluidPipeTileEntity smart && !smart.allows(fluid)) fluid = null;
-                    if (tile instanceof FluidValveTileEntity valve && !valve.isOpen()) fluid = null;
+                    if (tile instanceof SmartFluidPipeTileEntity && !((SmartFluidPipeTileEntity) tile).allows(fluid)) fluid = null;
+                    if (tile instanceof FluidValveTileEntity && !((FluidValveTileEntity) tile).isOpen()) fluid = null;
                     if (state.getBlock() instanceof MechanicalPumpBlock
-                            && (!(tile instanceof MechanicalPumpTileEntity pump) || pump.getSpeed() == 0.0F
+                            && (!(tile instanceof MechanicalPumpTileEntity) || ((MechanicalPumpTileEntity) tile).getSpeed() == 0.0F
                             || side != state.getValue(MechanicalPumpBlock.FACING).getOpposite())) fluid = null;
                     if (fluid == null) offered.remove(face);
                     else offered.put(face, fluid);
@@ -446,7 +456,7 @@ public final class FluidTransferManager {
                     if (pressure.getOrDefault(face, 0.0F) >= -PRESSURE_EPSILON
                             || !connects(world, pos, state, side)) continue;
                     if (state.getBlock() instanceof MechanicalPumpBlock
-                            && (!(tile instanceof MechanicalPumpTileEntity pump) || pump.getSpeed() == 0.0F
+                            && (!(tile instanceof MechanicalPumpTileEntity) || ((MechanicalPumpTileEntity) tile).getSpeed() == 0.0F
                             || side != state.getValue(MechanicalPumpBlock.FACING))) continue;
                     offered.put(face, inside);
                 }
@@ -454,7 +464,8 @@ public final class FluidTransferManager {
 
             for (BlockPos pos : nodes) {
                 TileEntity tile = world.getTileEntity(pos);
-                if (!(tile instanceof OpenEndProvider provider)) continue;
+                if (!(tile instanceof OpenEndProvider)) continue;
+                OpenEndProvider provider = (OpenEndProvider) tile;
                 OpenEndStorage storage = provider.getOpenEnds();
                 boolean changed = false;
                 for (EnumFacing side : EnumFacing.values()) {
@@ -580,10 +591,10 @@ public final class FluidTransferManager {
                 if (!completeFlow(world, step.pos, step.entered, fluid, true)) continue;
                 IBlockState state = world.getBlockState(step.pos);
                 TileEntity tile = world.getTileEntity(step.pos);
-                if (tile instanceof SmartFluidPipeTileEntity smart && !smart.allows(fluid)) continue;
-                if (tile instanceof FluidValveTileEntity valve && !valve.isOpen()) continue;
+                if (tile instanceof SmartFluidPipeTileEntity && !((SmartFluidPipeTileEntity) tile).allows(fluid)) continue;
+                if (tile instanceof FluidValveTileEntity && !((FluidValveTileEntity) tile).isOpen()) continue;
                 if (state.getBlock() instanceof MechanicalPumpBlock) {
-                    if (!(tile instanceof MechanicalPumpTileEntity pump) || pump.getSpeed() == 0.0F
+                    if (!(tile instanceof MechanicalPumpTileEntity) || ((MechanicalPumpTileEntity) tile).getSpeed() == 0.0F
                             || step.entered != state.getValue(MechanicalPumpBlock.FACING).getOpposite()) continue;
                 }
                 visited.add(step.pos);
@@ -595,7 +606,8 @@ public final class FluidTransferManager {
                     if (outward <= PRESSURE_EPSILON) continue;
                     if (remaining(pressure, remainingCapacity, outgoing) <= 0) continue;
                     float routePressure = Math.min(step.pressure, outward);
-                    if (tile instanceof MechanicalPumpTileEntity pump) {
+                    if (tile instanceof MechanicalPumpTileEntity) {
+                        MechanicalPumpTileEntity pump = (MechanicalPumpTileEntity) tile;
                         routePressure = Math.min(routePressure, Math.abs(pump.getSpeed()));
                     }
                     BlockPos next = step.pos.offset(side);
@@ -630,7 +642,8 @@ public final class FluidTransferManager {
 
     private static boolean flipReversedFlowsAt(World world, Map<Face, Float> pressure, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof OpenEndProvider provider)) return false;
+        if (!(tile instanceof OpenEndProvider)) return false;
+        OpenEndProvider provider = (OpenEndProvider) tile;
         OpenEndStorage storage = provider.getOpenEnds();
         boolean changed = false;
         for (EnumFacing side : EnumFacing.values()) {
@@ -646,7 +659,7 @@ public final class FluidTransferManager {
     @Nullable
     private static OpenEndStorage.Flow flowAt(World world, BlockPos pos, EnumFacing side) {
         TileEntity tile = world.getTileEntity(pos);
-        return tile instanceof OpenEndProvider provider ? provider.getOpenEnds().getFlow(side) : null;
+        return tile instanceof OpenEndProvider ? ((OpenEndProvider) tile).getOpenEnds().getFlow(side) : null;
     }
 
     private static boolean completeFlow(World world, BlockPos pos, EnumFacing side,
@@ -671,7 +684,7 @@ public final class FluidTransferManager {
                 CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side.getOpposite());
         if (handler == null) {
             TileEntity owner = world.getTileEntity(pos);
-            handler = owner instanceof OpenEndProvider provider ? provider.getOpenEnds().get(side) : null;
+            handler = owner instanceof OpenEndProvider ? ((OpenEndProvider) owner).getOpenEnds().get(side) : null;
             tile = null;
         }
         return handler == null ? null : new Endpoint(pos, side, tile, handler, pressure);
@@ -734,10 +747,16 @@ public final class FluidTransferManager {
         if (first.handler == second.handler) return true;
         if (first.tile == null || second.tile == null) return false;
         if (first.tile == second.tile) return true;
-        if (first.tile instanceof PortableFluidInterfaceTileEntity a
-                && second.tile instanceof PortableFluidInterfaceTileEntity b
-                && a.sharesConnectedStorageWith(b)) return true;
-        if (first.tile instanceof FluidTankTileEntity a && second.tile instanceof FluidTankTileEntity b) {
+        TileEntity aCandidate = first.tile;
+        TileEntity bCandidate;
+        if (aCandidate instanceof PortableFluidInterfaceTileEntity
+                && (bCandidate = second.tile) instanceof PortableFluidInterfaceTileEntity
+                && ((PortableFluidInterfaceTileEntity) aCandidate).sharesConnectedStorageWith(((PortableFluidInterfaceTileEntity) bCandidate))) return true;
+        TileEntity aCandidate2 = first.tile;
+        TileEntity bCandidate2;
+        if (aCandidate2 instanceof FluidTankTileEntity && (bCandidate2 = second.tile) instanceof FluidTankTileEntity) {
+            FluidTankTileEntity a = (FluidTankTileEntity) aCandidate2;
+            FluidTankTileEntity b = (FluidTankTileEntity) bCandidate2;
             return a.getWorld() == b.getWorld() && a.getControllerPos().equals(b.getControllerPos());
         }
         return false;
@@ -748,8 +767,16 @@ public final class FluidTransferManager {
     }
 
     private static boolean connects(World world, BlockPos pos, IBlockState state, EnumFacing side) {
-        if (state.getBlock() instanceof FluidPipeBlock pipe) return pipe.canConnectTowards(world, pos, side);
-        if (state.getBlock() instanceof FluidValveBlock valve) return valve.canConnectTowards(world, pos, side);
+        Block pipeCandidate2 = state.getBlock();
+        if (pipeCandidate2 instanceof FluidPipeBlock) {
+            FluidPipeBlock pipe = (FluidPipeBlock) pipeCandidate2;
+            return pipe.canConnectTowards(world, pos, side);
+        }
+        Block valveCandidate = state.getBlock();
+        if (valveCandidate instanceof FluidValveBlock) {
+            FluidValveBlock valve = (FluidValveBlock) valveCandidate;
+            return valve.canConnectTowards(world, pos, side);
+        }
         return state.getBlock() instanceof MechanicalPumpBlock
                 && state.getValue(MechanicalPumpBlock.FACING).getAxis() == side.getAxis();
     }
@@ -771,8 +798,70 @@ public final class FluidTransferManager {
         }
     }
 
-    private record Face(BlockPos pos, EnumFacing side) { }
-    private record PumpPressure(EnumFacing front, float strength) { }
+    private static final class Face {
+        private final BlockPos pos;
+        private final EnumFacing side;
+
+        private Face(BlockPos pos, EnumFacing side) {
+            this.pos = pos;
+            this.side = side;
+        }
+
+        public BlockPos pos() { return pos; }
+        public EnumFacing side() { return side; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Face)) return false;
+            Face other = (Face) obj;
+            return Objects.equals(pos, other.pos)
+                    && Objects.equals(side, other.side);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            return 31 * result + Objects.hashCode(side);
+        }
+
+        @Override
+        public String toString() {
+            return "Face[pos=" + pos + ", side=" + side + "]";
+        }
+    }
+    private static final class PumpPressure {
+        private final EnumFacing front;
+        private final float strength;
+
+        private PumpPressure(EnumFacing front, float strength) {
+            this.front = front;
+            this.strength = strength;
+        }
+
+        public EnumFacing front() { return front; }
+        public float strength() { return strength; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof PumpPressure)) return false;
+            PumpPressure other = (PumpPressure) obj;
+            return Objects.equals(front, other.front)
+                    && Float.compare(strength, other.strength) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(front);
+            return 31 * result + Float.hashCode(strength);
+        }
+
+        @Override
+        public String toString() {
+            return "PumpPressure[front=" + front + ", strength=" + strength + "]";
+        }
+    }
     private static final class PressureNode {
         private final BlockPos pos;
         private final int distance;
@@ -784,8 +873,147 @@ public final class FluidTransferManager {
         }
     }
 
-    private record PressureBranch(EnumFacing side, @Nullable PressureNode child) { }
-    private record RouteStep(BlockPos pos, EnumFacing entered, float pressure, List<Face> faces) { }
-    private record PendingStep(BlockPos pos, EnumFacing entered, boolean pending) { }
-    private record Route(Endpoint sink, List<Face> faces) { }
+    private static final class PressureBranch {
+        private final EnumFacing side;
+        private final @Nullable PressureNode child;
+
+        private PressureBranch(EnumFacing side, @Nullable PressureNode child) {
+            this.side = side;
+            this.child = child;
+        }
+
+        public EnumFacing side() { return side; }
+        public @Nullable PressureNode child() { return child; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof PressureBranch)) return false;
+            PressureBranch other = (PressureBranch) obj;
+            return Objects.equals(side, other.side)
+                    && Objects.equals(child, other.child);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(side);
+            return 31 * result + Objects.hashCode(child);
+        }
+
+        @Override
+        public String toString() {
+            return "PressureBranch[side=" + side + ", child=" + child + "]";
+        }
+    }
+    private static final class RouteStep {
+        private final BlockPos pos;
+        private final EnumFacing entered;
+        private final float pressure;
+        private final List<Face> faces;
+
+        private RouteStep(BlockPos pos, EnumFacing entered, float pressure, List<Face> faces) {
+            this.pos = pos;
+            this.entered = entered;
+            this.pressure = pressure;
+            this.faces = faces;
+        }
+
+        public BlockPos pos() { return pos; }
+        public EnumFacing entered() { return entered; }
+        public float pressure() { return pressure; }
+        public List<Face> faces() { return faces; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof RouteStep)) return false;
+            RouteStep other = (RouteStep) obj;
+            return Objects.equals(pos, other.pos)
+                    && Objects.equals(entered, other.entered)
+                    && Float.compare(pressure, other.pressure) == 0
+                    && Objects.equals(faces, other.faces);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            result = 31 * result + Objects.hashCode(entered);
+            result = 31 * result + Float.hashCode(pressure);
+            return 31 * result + Objects.hashCode(faces);
+        }
+
+        @Override
+        public String toString() {
+            return "RouteStep[pos=" + pos + ", entered=" + entered + ", pressure=" + pressure + ", faces=" + faces + "]";
+        }
+    }
+    private static final class PendingStep {
+        private final BlockPos pos;
+        private final EnumFacing entered;
+        private final boolean pending;
+
+        private PendingStep(BlockPos pos, EnumFacing entered, boolean pending) {
+            this.pos = pos;
+            this.entered = entered;
+            this.pending = pending;
+        }
+
+        public BlockPos pos() { return pos; }
+        public EnumFacing entered() { return entered; }
+        public boolean pending() { return pending; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof PendingStep)) return false;
+            PendingStep other = (PendingStep) obj;
+            return Objects.equals(pos, other.pos)
+                    && Objects.equals(entered, other.entered)
+                    && pending == other.pending;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            result = 31 * result + Objects.hashCode(entered);
+            return 31 * result + Boolean.hashCode(pending);
+        }
+
+        @Override
+        public String toString() {
+            return "PendingStep[pos=" + pos + ", entered=" + entered + ", pending=" + pending + "]";
+        }
+    }
+    private static final class Route {
+        private final Endpoint sink;
+        private final List<Face> faces;
+
+        private Route(Endpoint sink, List<Face> faces) {
+            this.sink = sink;
+            this.faces = faces;
+        }
+
+        public Endpoint sink() { return sink; }
+        public List<Face> faces() { return faces; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Route)) return false;
+            Route other = (Route) obj;
+            return Objects.equals(sink, other.sink)
+                    && Objects.equals(faces, other.faces);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(sink);
+            return 31 * result + Objects.hashCode(faces);
+        }
+
+        @Override
+        public String toString() {
+            return "Route[sink=" + sink + ", faces=" + faces + "]";
+        }
+    }
 }

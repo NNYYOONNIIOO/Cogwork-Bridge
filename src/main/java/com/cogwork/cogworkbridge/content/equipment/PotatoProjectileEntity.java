@@ -96,9 +96,19 @@ public final class PotatoProjectileEntity extends EntityThrowable {
         if (ammo == null) { setDead(); return; }
         world.playSound(null, posX, posY, posZ, com.cogwork.cogworkbridge.registry.AllSounds.POTATO_HIT, net.minecraft.util.SoundCategory.PLAYERS, .7F, 1F);
         boolean recoverable = true;
-        if (hit.entityHit instanceof PotatoProjectileEntity other && !net.minecraft.item.ItemStack.areItemsEqual(item, other.getItem())) {
-            if (getThrower() instanceof net.minecraft.entity.player.EntityPlayer p) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(p, "potato_cannon_collide");
-            if (other.getThrower() instanceof net.minecraft.entity.player.EntityPlayer p) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(p, "potato_cannon_collide");
+        Entity otherCandidate = hit.entityHit;
+        if (otherCandidate instanceof PotatoProjectileEntity && !net.minecraft.item.ItemStack.areItemsEqual(item, ((PotatoProjectileEntity) otherCandidate).getItem())) {
+            PotatoProjectileEntity other = (PotatoProjectileEntity) otherCandidate;
+            EntityLivingBase pCandidate = getThrower();
+            if (pCandidate instanceof net.minecraft.entity.player.EntityPlayer) {
+                net.minecraft.entity.player.EntityPlayer p = (net.minecraft.entity.player.EntityPlayer) pCandidate;
+                com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(p, "potato_cannon_collide");
+            }
+            EntityLivingBase pCandidate2 = other.getThrower();
+            if (pCandidate2 instanceof net.minecraft.entity.player.EntityPlayer) {
+                net.minecraft.entity.player.EntityPlayer p = (net.minecraft.entity.player.EntityPlayer) pCandidate2;
+                com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(p, "potato_cannon_collide");
+            }
             world.setEntityState(this, (byte)3); world.setEntityState(other, (byte)3);
             other.setDead(); setDead(); return;
         }
@@ -106,9 +116,15 @@ public final class PotatoProjectileEntity extends EntityThrowable {
             if (item.getItem() == Items.BAKED_POTATO || item.getItem() == AllItems.BLAZE_CAKE)
                 hit.entityHit.setFire(item.getItem() == AllItems.BLAZE_CAKE ? 12 : 3);
             if (!hit.entityHit.attackEntityFrom(DamageSource.causeThrownDamage(this, getThrower()), ammo.damage() * damageMultiplier)) { setDead(); return; }
+            EntityLivingBase pCandidate3;
             if (hit.entityHit instanceof net.minecraft.entity.monster.IMob && !hit.entityHit.isEntityAlive()
-                    && getThrower() instanceof net.minecraft.entity.player.EntityPlayer p) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(p, "potato_cannon");
-            if (hit.entityHit instanceof EntityLivingBase living) {
+                    && (pCandidate3 = getThrower()) instanceof net.minecraft.entity.player.EntityPlayer) {
+                        net.minecraft.entity.player.EntityPlayer p = (net.minecraft.entity.player.EntityPlayer) pCandidate3;
+                        com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(p, "potato_cannon");
+                    }
+            Entity livingCandidate = hit.entityHit;
+            if (livingCandidate instanceof EntityLivingBase) {
+                EntityLivingBase living = (EntityLivingBase) livingCandidate;
                 living.knockBack(this, ammo.knockback() + additionalKnockback, -motionX, -motionZ);
                 if (item.getItem() instanceof xy177.farmersfuturedelight.common.item.ItemSuspiciousStew)
                     for (PotionEffect effect : xy177.farmersfuturedelight.common.item.ItemSuspiciousStew.getEffects(item))
@@ -133,8 +149,11 @@ public final class PotatoProjectileEntity extends EntityThrowable {
                     }
                 }
                 if (item.getItem() == Items.GOLDEN_APPLE) {
-                    if (item.getMetadata() == 0 && living instanceof net.minecraft.entity.monster.EntityZombieVillager zombie && living.isPotionActive(MobEffects.WEAKNESS)
-                            && getThrower() instanceof net.minecraft.entity.player.EntityPlayer player) {
+                    EntityLivingBase playerCandidate;
+                    if (item.getMetadata() == 0 && living instanceof net.minecraft.entity.monster.EntityZombieVillager && living.isPotionActive(MobEffects.WEAKNESS)
+                            && (playerCandidate = getThrower()) instanceof net.minecraft.entity.player.EntityPlayer) {
+                                net.minecraft.entity.monster.EntityZombieVillager zombie = (net.minecraft.entity.monster.EntityZombieVillager) living;
+                                net.minecraft.entity.player.EntityPlayer player = (net.minecraft.entity.player.EntityPlayer) playerCandidate;
                         net.minecraft.util.NonNullList<ItemStack> offhand = player.inventory.offHandInventory;
                         ItemStack old = offhand.get(0); offhand.set(0, new ItemStack(Items.GOLDEN_APPLE));
                         try { player.interactOn(zombie, EnumHand.OFF_HAND); } finally { offhand.set(0, old); }
@@ -158,8 +177,9 @@ public final class PotatoProjectileEntity extends EntityThrowable {
             BlockPos ground = hit.getBlockPos();
             BlockPos target = ground.up();
             Block crop = item.getItem() == Items.POTATO ? Blocks.POTATOES : Blocks.CARROTS;
+            EntityLivingBase playerCandidate2;
             if (hit.sideHit == EnumFacing.UP && world.getBlockState(ground).getBlock() == Blocks.FARMLAND && world.isAirBlock(target)
-                    && getThrower() instanceof net.minecraft.entity.player.EntityPlayer player && world.isBlockModifiable(player, target)) {
+                    && (playerCandidate2 = getThrower()) instanceof net.minecraft.entity.player.EntityPlayer && world.isBlockModifiable(((net.minecraft.entity.player.EntityPlayer) playerCandidate2), target)) {
                 world.setBlockState(target, crop.getDefaultState(), 3); recoverable = false;
             }
             if (recoverable) recover(item);
@@ -168,7 +188,8 @@ public final class PotatoProjectileEntity extends EntityThrowable {
                     || item.getItem() == net.minecraft.item.Item.getItemFromBlock(Blocks.PUMPKIN)) {
                 BlockPos target = hit.getBlockPos().offset(hit.sideHit);
                 Block block = Block.getBlockFromItem(item.getItem());
-                if (world.isAirBlock(target) && getThrower() instanceof net.minecraft.entity.player.EntityPlayer player && world.isBlockModifiable(player, target)) {
+                EntityLivingBase playerCandidate3;
+                if (world.isAirBlock(target) && (playerCandidate3 = getThrower()) instanceof net.minecraft.entity.player.EntityPlayer && world.isBlockModifiable(((net.minecraft.entity.player.EntityPlayer) playerCandidate3), target)) {
                     if (hit.sideHit == EnumFacing.UP) world.setBlockState(target, block.getDefaultState(), 3);
                     else { net.minecraft.entity.item.EntityFallingBlock falling = new net.minecraft.entity.item.EntityFallingBlock(world, target.getX() + .5D, target.getY(), target.getZ() + .5D, block.getDefaultState()); falling.fallTime = 1; world.spawnEntity(falling); }
                     recoverable = false;

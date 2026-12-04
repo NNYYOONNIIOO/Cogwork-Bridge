@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.compat.jei;
 
+import java.util.Map;
+import mezz.jei.api.gui.IGuiIngredient;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import com.cogwork.cogworkbridge.client.ListFilterScreen;
 import com.cogwork.cogworkbridge.client.ClipboardScreen;
@@ -66,9 +68,9 @@ public final class JEICompat implements IModPlugin {
                 mezz.jei.api.gui.IRecipeLayout layout, net.minecraft.entity.player.EntityPlayer player, boolean maxTransfer, boolean doTransfer) {
             if (!doTransfer) return null;
             java.util.List<ItemStack> pattern = new ArrayList<>();
-            var ingredients = layout.getItemStacks().getGuiIngredients();
+            Map<Integer, ? extends IGuiIngredient<ItemStack>> ingredients = layout.getItemStacks().getGuiIngredients();
             for (int index = 1; index <= 9; index++) {
-                var ingredient = ingredients.get(index);
+                IGuiIngredient<ItemStack> ingredient = ingredients.get(index);
                 ItemStack chosen = ItemStack.EMPTY;
                 if (ingredient != null && ingredient.isInput()) {
                     for (ItemStack alternative : ingredient.getAllIngredients()) {
@@ -95,17 +97,17 @@ public final class JEICompat implements IModPlugin {
         @Override public mezz.jei.api.recipe.transfer.IRecipeTransferError transferRecipe(com.cogwork.cogworkbridge.content.equipment.BlueprintContainer container,
                 mezz.jei.api.gui.IRecipeLayout layout, net.minecraft.entity.player.EntityPlayer player, boolean maxTransfer, boolean doTransfer) {
             if (!doTransfer) return null;
-            var ingredients = layout.getItemStacks().getGuiIngredients();
+            Map<Integer, ? extends IGuiIngredient<ItemStack>> ingredients = layout.getItemStacks().getGuiIngredients();
             com.cogwork.cogworkbridge.network.ModNetwork.CHANNEL.sendToServer(new com.cogwork.cogworkbridge.content.equipment.BlueprintEditPacket(container.windowId, -1, ItemStack.EMPTY));
             for (int index = 1; index <= 9; index++) {
-                var ingredient = ingredients.get(index);
+                IGuiIngredient<ItemStack> ingredient = ingredients.get(index);
                 if (ingredient == null || !ingredient.isInput()) continue;
                 java.util.List<ItemStack> alternatives = new ArrayList<>();
                 for (ItemStack stack : ingredient.getAllIngredients()) if (!stack.isEmpty()) alternatives.add(stack.copy());
                 ItemStack filter = com.cogwork.cogworkbridge.content.fluids.ListFilterItem.fromAlternatives(alternatives);
                 if (!filter.isEmpty()) com.cogwork.cogworkbridge.network.ModNetwork.CHANNEL.sendToServer(new com.cogwork.cogworkbridge.content.equipment.BlueprintEditPacket(container.windowId, index - 1, filter));
             }
-            var output = ingredients.get(0);
+            IGuiIngredient<ItemStack> output = ingredients.get(0);
             if (output != null && output.getDisplayedIngredient() != null && !output.getDisplayedIngredient().isEmpty())
                 com.cogwork.cogworkbridge.network.ModNetwork.CHANNEL.sendToServer(new com.cogwork.cogworkbridge.content.equipment.BlueprintEditPacket(container.windowId, 9, output.getDisplayedIngredient()));
             return null;
@@ -120,7 +122,10 @@ public final class JEICompat implements IModPlugin {
                 final int targetSlot = slot;
                 targets.add(new Target<I>() {
                     @Override public Rectangle getArea() { return gui.getJeiGhostArea(targetSlot); }
-                    @Override public void accept(I value) { if (value instanceof ItemStack stack) gui.acceptJeiItem(targetSlot, stack); }
+                    @Override public void accept(I value) { if (value instanceof ItemStack) {
+                        ItemStack stack = (ItemStack) value;
+                        gui.acceptJeiItem(targetSlot, stack);
+                    } }
                 });
             }
             return targets;
@@ -138,7 +143,10 @@ public final class JEICompat implements IModPlugin {
                 targets.add(new Target<I>() {
                     @Override public Rectangle getArea() { return gui.getJeiGhostArea(targetRow); }
                     @Override public void accept(I value) {
-                        if (value instanceof ItemStack stack) gui.acceptJeiItem(targetRow, stack);
+                        if (value instanceof ItemStack) {
+                            ItemStack stack = (ItemStack) value;
+                            gui.acceptJeiItem(targetRow, stack);
+                        }
                     }
                 });
             }
@@ -163,8 +171,11 @@ public final class JEICompat implements IModPlugin {
 
                     @Override
                     public void accept(I value) {
-                        if (value instanceof ItemStack stack)
-                            gui.acceptJeiItem(targetSlot, stack);
+                        if (value instanceof ItemStack)
+                            {
+                                ItemStack stack = (ItemStack) value;
+                                gui.acceptJeiItem(targetSlot, stack);
+                            }
                     }
                 });
             }

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.chute;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld;
 import com.cogwork.cogworkbridge.content.fluids.ListFilterItem;
@@ -84,14 +85,15 @@ public final class ChuteBlock extends BlockContainer {
         return state.withProperty(FACING, mirror.mirror(state.getValue(FACING)));
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        if (!(state instanceof IExtendedBlockState extended)) return state;
+        if (!(state instanceof IExtendedBlockState)) return state;
+        IExtendedBlockState extended = (IExtendedBlockState) state;
         TileEntity tile = world.getTileEntity(pos);
-        if (smart) return extended.withProperty(MODEL, tile instanceof ChuteTileEntity chute && chute.isPowered()
+        if (smart) return extended.withProperty(MODEL, tile instanceof ChuteTileEntity && ((ChuteTileEntity) tile).isPowered()
                 ? "smart_powered" : "smart");
         EnumFacing facing = state.getValue(FACING);
         boolean diagonalInput = hasDiagonalInput(world, pos);
         String name = facing == EnumFacing.DOWN
-                ? diagonalInput ? "intersection" : tile instanceof ChuteTileEntity chute && chute.hasWindow() ? "window" : "normal"
+                ? diagonalInput ? "intersection" : tile instanceof ChuteTileEntity && ((ChuteTileEntity) tile).hasWindow() ? "window" : "normal"
                 : diagonalInput ? "diagonal_intersection" : "diagonal";
         return extended.withProperty(MODEL, name);
     }
@@ -157,15 +159,19 @@ public final class ChuteBlock extends BlockContainer {
     }
 
     private static AxisAlignedBB rotateFromSouth(AxisAlignedBB box, EnumFacing direction) {
-        return switch (direction) {
-            case NORTH -> new AxisAlignedBB(1 - box.maxX, box.minY, 1 - box.maxZ,
-                    1 - box.minX, box.maxY, 1 - box.minZ);
-            case EAST -> new AxisAlignedBB(box.minZ, box.minY, 1 - box.maxX,
-                    box.maxZ, box.maxY, 1 - box.minX);
-            case WEST -> new AxisAlignedBB(1 - box.maxZ, box.minY, box.minX,
-                    1 - box.minZ, box.maxY, box.maxX);
-            default -> box;
-        };
+        switch (direction) {
+            case NORTH:
+                return new AxisAlignedBB(1 - box.maxX, box.minY, 1 - box.maxZ,
+                        1 - box.minX, box.maxY, 1 - box.minZ);
+            case EAST:
+                return new AxisAlignedBB(box.minZ, box.minY, 1 - box.maxX,
+                        box.maxZ, box.maxY, 1 - box.minX);
+            case WEST:
+                return new AxisAlignedBB(1 - box.maxZ, box.minY, box.minX,
+                        1 - box.minZ, box.maxY, box.maxX);
+            default:
+                return box;
+        }
     }
 
     private static void addBox(BlockPos pos, AxisAlignedBB query, List<AxisAlignedBB> boxes, AxisAlignedBB local) {
@@ -174,16 +180,27 @@ public final class ChuteBlock extends BlockContainer {
     }
 
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block, BlockPos neighbor) {
-        if (world.getTileEntity(pos) instanceof ChuteTileEntity chute) chute.neighborsChanged();
+        TileEntity chuteCandidate = world.getTileEntity(pos);
+        if (chuteCandidate instanceof ChuteTileEntity) {
+            ChuteTileEntity chute = (ChuteTileEntity) chuteCandidate;
+            chute.neighborsChanged();
+        }
         world.markBlockRangeForRenderUpdate(pos, pos);
     }
     @Override public void onEntityCollision(World world, BlockPos pos, IBlockState state, Entity entity) {
-        if (!world.isRemote && entity instanceof EntityItem item && item.posY >= pos.getY() + 0.75D
-                && world.getTileEntity(pos) instanceof ChuteTileEntity chute) chute.acceptEntity(item);
+        TileEntity chuteCandidate2;
+        if (!world.isRemote && entity instanceof EntityItem && ((EntityItem) entity).posY >= pos.getY() + 0.75D
+                && (chuteCandidate2 = world.getTileEntity(pos)) instanceof ChuteTileEntity) {
+                    EntityItem item = (EntityItem) entity;
+                    ChuteTileEntity chute = (ChuteTileEntity) chuteCandidate2;
+                    chute.acceptEntity(item);
+                }
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
-        if (!(world.getTileEntity(pos) instanceof ChuteTileEntity chute)) return false;
+        TileEntity chuteCandidate3 = world.getTileEntity(pos);
+        if (!(chuteCandidate3 instanceof ChuteTileEntity)) return false;
+        ChuteTileEntity chute = (ChuteTileEntity) chuteCandidate3;
         ItemStack held = player.getHeldItem(hand);
         if (held.getItem() == AllItems.WRENCH) return false;
         boolean filterSlot = smart && side.getAxis().isHorizontal() && hitY > 0.45F && hitY < 0.9F
@@ -202,7 +219,9 @@ public final class ChuteBlock extends BlockContainer {
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof ChuteTileEntity chute) {
+        TileEntity chuteCandidate4;
+        if (!world.isRemote && (chuteCandidate4 = world.getTileEntity(pos)) instanceof ChuteTileEntity) {
+            ChuteTileEntity chute = (ChuteTileEntity) chuteCandidate4;
             drop(world, pos, chute.takeAll());
             ItemStack filter = chute.getFilter();
             if (ListFilterItem.isFilterItem(filter)) drop(world, pos, filter);
@@ -211,10 +230,19 @@ public final class ChuteBlock extends BlockContainer {
     }
     static void drop(World world, BlockPos pos, ItemStack stack) {
         if (stack.isEmpty()) return;
-        if (world instanceof ContraptionWorld local) local.spawnCapturedDrop(pos, stack);
-        else if (world instanceof FakeWorld fake
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity entity)
-            entity.spawnDrop(pos, Collections.singletonList(stack));
+        if (world instanceof ContraptionWorld) {
+            ContraptionWorld local = (ContraptionWorld) world;
+            local.spawnCapturedDrop(pos, stack);
+        }
+        else {
+            EntityMovingWorld entityCandidate;
+            if (world instanceof FakeWorld
+                && (entityCandidate = ((FakeWorld) world).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity)
+            {
+                BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate;
+                entity.spawnDrop(pos, Collections.singletonList(stack));
+            }
         else if (!(world instanceof FakeWorld)) InventoryHelper.spawnItemStack(world, pos.getX(), pos.getY(), pos.getZ(), stack);
+        }
     }
 }

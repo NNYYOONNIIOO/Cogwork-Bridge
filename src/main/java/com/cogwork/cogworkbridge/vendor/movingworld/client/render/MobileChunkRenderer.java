@@ -9,6 +9,7 @@
  */
 package com.cogwork.cogworkbridge.vendor.movingworld.client.render;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunk;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient;
@@ -29,6 +30,7 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.Tuple;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.fml.client.FMLClientHandler;
 import net.minecraftforge.fml.relauncher.Side;
@@ -85,8 +87,10 @@ public class MobileChunkRenderer {
                 return;
             }
 
-            if (chunk.getEntityMovingWorld() instanceof
-                    com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing) {
+            EntityMovingWorld bearingCandidate = chunk.getEntityMovingWorld();
+            if (bearingCandidate instanceof
+                    com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) {
+                        com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing = (com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) bearingCandidate;
                 int key=bearing.railwayPortalRenderKey();
                 if(key!=railwayPortalKey){railwayPortalKey=key;this.needsUpdate=true;}
                 chunk.updateLightPose(bearing);
@@ -191,6 +195,18 @@ public class MobileChunkRenderer {
         }
     }
 
+    private void renderBlockLayer(BlockRenderLayer layer, List<Tuple<BlockPos, IBlockState>> entries, BufferBuilder buffer) {
+        BlockRenderLayer previousLayer = MinecraftForgeClient.getRenderLayer();
+        ForgeHooksClient.setRenderLayer(layer);
+        try {
+            for (Tuple<BlockPos, IBlockState> entry : entries) {
+                dispatchBlockRender(entry.getFirst(), entry.getSecond(), buffer);
+            }
+        } finally {
+            ForgeHooksClient.setRenderLayer(previousLayer);
+        }
+    }
+
     public void dispatchBlockRender(BlockPos blockPos, IBlockState blockState, BufferBuilder buffer) {
         if(!portalVisible(blockPos))return;
         buffer.color(1.0F, 1.0F, 1.0F, 1.0F);
@@ -198,8 +214,9 @@ public class MobileChunkRenderer {
         blockRendererDispatcher.renderBlock(blockState, blockPos, chunk.getFakeWorld(), buffer);
     }
     private boolean portalVisible(BlockPos pos) {
-        return !(chunk.getEntityMovingWorld() instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing)
-                ||bearing.isRailwayBlockVisible(pos);
+        EntityMovingWorld bearingCandidate2 = chunk.getEntityMovingWorld();
+        return !(bearingCandidate2 instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity)
+                ||((com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) bearingCandidate2).isRailwayBlockVisible(pos);
     }
 
     public void markDirty() {
@@ -262,9 +279,7 @@ public class MobileChunkRenderer {
             buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.BLOCK);
             // Actually render.
             for (BlockRenderLayer blockRenderLayer : BlockRenderLayer.values()) {
-                for (Tuple<BlockPos, IBlockState> blockRenderData : blockRenderMap.get(blockRenderLayer)) {
-                    dispatchBlockRender(blockRenderData.getFirst(), blockRenderData.getSecond(), buffer);
-                }
+                renderBlockLayer(blockRenderLayer, blockRenderMap.get(blockRenderLayer), buffer);
             }
 
             buffer.setTranslation(0.0D, 0.0D, 0.0D);
@@ -330,15 +345,13 @@ public class MobileChunkRenderer {
                 List<Tuple<BlockPos, IBlockState>> data = blockRenderMap.get(renderLayer);
                 BufferBuilder bufferBuilder = Tessellator.getInstance().getBuffer();
 
-                BlockRendererDispatcher blockDispatcher = Minecraft.getMinecraft().getBlockRendererDispatcher();
-                bufferBuilder.begin(7, DefaultVertexFormats.BLOCK);
-                for (Tuple<BlockPos, IBlockState> datum : data) {
-                    bufferBuilder.color(1.0F, 1.0F, 1.0F, 1.0F);
-                    if(portalVisible(datum.getFirst()))blockDispatcher.renderBlock(datum.getSecond(), datum.getFirst(), chunk.getFakeWorld(), bufferBuilder);
+                bufferBuilder.begin(GL11.GL_QUADS, DefaultVertexFormats.BLOCK);
+                renderBlockLayer(renderLayer, data, bufferBuilder);
+                if (renderLayer == BlockRenderLayer.TRANSLUCENT) {
+                    bufferBuilder.sortVertexData((float) TileEntityRendererDispatcher.staticPlayerX,
+                            (float) TileEntityRendererDispatcher.staticPlayerY,
+                            (float) TileEntityRendererDispatcher.staticPlayerZ);
                 }
-                bufferBuilder.sortVertexData((float) TileEntityRendererDispatcher.staticPlayerX,
-                        (float) TileEntityRendererDispatcher.staticPlayerY,
-                        (float) TileEntityRendererDispatcher.staticPlayerZ);
                 bufferBuilder.finishDrawing();
                 vertexBuffers[i].bufferData(bufferBuilder.getByteBuffer());
                 bufferBuilder.reset();

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.arm;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -25,7 +26,43 @@ public final class MechanicalArmTileEntity extends KineticTileEntity {
     private boolean startingAtRest;
     private boolean goggles;
     private boolean dancing;
-    private record Point(BlockPos offset, EnumFacing side, boolean output) { }
+    private static final class Point {
+        private final BlockPos offset;
+        private final EnumFacing side;
+        private final boolean output;
+
+        private Point(BlockPos offset, EnumFacing side, boolean output) {
+            this.offset = offset;
+            this.side = side;
+            this.output = output;
+        }
+
+        public BlockPos offset() { return offset; }
+        public EnumFacing side() { return side; }
+        public boolean output() { return output; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Point)) return false;
+            Point other = (Point) obj;
+            return Objects.equals(offset, other.offset)
+                    && Objects.equals(side, other.side)
+                    && output == other.output;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(offset);
+            result = 31 * result + Objects.hashCode(side);
+            return 31 * result + Boolean.hashCode(output);
+        }
+
+        @Override
+        public String toString() {
+            return "Point[offset=" + offset + ", side=" + side + ", output=" + output + "]";
+        }
+    }
 
     @Override public AxisAlignedBB getRenderBoundingBox() { return new AxisAlignedBB(pos).grow(5); }
     public ItemStack getHeldItem() { return held.copy(); }

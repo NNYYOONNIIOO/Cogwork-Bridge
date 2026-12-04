@@ -65,7 +65,7 @@ final class TrainPath {
             if(previous!=null) {
                 if(previous.dimension()==edge.dimension()) {if(!previous.to().equals(edge.from()))return false;}
                 else {
-                    var level=graph.forDimension(previous.dimension());if(level==null)return false;
+                    RailwayNetworkData level=graph.forDimension(previous.dimension());if(level==null)return false;
                     TrackCursor exit=RailwayPortals.next(level.world(),previous.track(),previous.to(),previous.tangent(1).normalize());
                     if(exit==null||exit.dimension(graph)!=edge.dimension()||!exit.from().equals(edge.from())||!exit.to().equals(edge.to()))return false;
                 }
@@ -145,7 +145,7 @@ final class TrainPath {
         net.minecraft.entity.player.EntityPlayerMP manualDriver = passingRed ? RailwayCarriageEntity.manualDriver(world, train) : null;
         if (passingRed && manualDriver == null) return null;
         if (route == null) {
-            var local=TrackCursor.choose(world, graph, junction, previous, current.track(), tangent, steering);
+            RailwayNetworkData.Travel local=TrackCursor.choose(world, graph, junction, previous, current.track(), tangent, steering);
             TrackCursor next = local != null ? TrackCursor.onEdge(local,0) : RailwayPortals.next(world,current.track(),junction,tangent);
             if (next != null && passingRed) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(manualDriver, "red_signal");
             return next;

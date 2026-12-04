@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.gearbox;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import com.cogwork.cogworkbridge.content.decoration.ConnectedTextureData;
 import net.minecraft.block.properties.IProperty;
@@ -64,8 +65,9 @@ public final class GearboxBlock extends KineticBlock {
         for (EnumFacing side : EnumFacing.HORIZONTALS) {
             BlockPos neighbourPos = pos.offset(side);
             IBlockState neighbour = world.getBlockState(neighbourPos);
-            if (!(neighbour.getBlock() instanceof KineticBlock kinetic)
-                    || !kinetic.canConnectShaftTowards(world, neighbourPos, neighbour, side.getOpposite())) {
+            Block kineticCandidate = neighbour.getBlock();
+            if (!(kineticCandidate instanceof KineticBlock)
+                    || !((KineticBlock) kineticCandidate).canConnectShaftTowards(world, neighbourPos, neighbour, side.getOpposite())) {
                 continue;
             }
             if (adjacentAxis != null && adjacentAxis != side.getAxis()) {

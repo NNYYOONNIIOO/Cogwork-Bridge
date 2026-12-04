@@ -25,6 +25,7 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
 import java.util.List;
 import java.util.EnumMap;
 import java.util.Map;
@@ -76,7 +77,7 @@ public final class BlazeBurnerModels {
         event.getMap().registerSprite(FLAME_TEXTURE);
         event.getMap().registerSprite(FLAME_SCROLL);
         event.getMap().registerSprite(SUPER_FLAME_SCROLL);
-        for (ResourceLocation fire : List.of(FIRE, SOUL_FIRE)) {
+        for (ResourceLocation fire : Arrays.asList(FIRE, SOUL_FIRE)) {
             for (ResourceLocation texture : fireModel(fire).getTextures()) event.getMap().registerSprite(texture);
         }
         for (Part part : Part.values()) {
@@ -118,8 +119,8 @@ public final class BlazeBurnerModels {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            FlameType flame = state instanceof IExtendedBlockState extended
-                    ? extended.getValue(BlazeBurnerBlock.FLAME_TYPE) : FlameType.NONE;
+            FlameType flame = state instanceof IExtendedBlockState
+                    ? ((IExtendedBlockState) state).getValue(BlazeBurnerBlock.FLAME_TYPE) : FlameType.NONE;
             IBakedModel model = flame == FlameType.SOUL ? soul : flame == FlameType.REGULAR ? lit : originalModel;
             return model.getQuads(state, side, random);
         }

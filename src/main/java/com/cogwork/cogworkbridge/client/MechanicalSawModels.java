@@ -59,8 +59,8 @@ public final class MechanicalSawModels {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            boolean isFlipped = state instanceof IExtendedBlockState extended
-                    && Boolean.TRUE.equals(extended.getValue(MechanicalSawBlock.FLIPPED));
+            boolean isFlipped = state instanceof IExtendedBlockState
+                    && Boolean.TRUE.equals(((IExtendedBlockState) state).getValue(MechanicalSawBlock.FLIPPED));
             return (isFlipped ? flipped : originalModel).getQuads(state, side, random);
         }
     }

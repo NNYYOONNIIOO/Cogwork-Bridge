@@ -79,7 +79,56 @@ public final class ClientContraptionMiningProgress {
         }
     }
 
-    public record Entry(int sequence, int entityId, BlockPos localPos,
-                        int stage, long expiresAt) {
+    public static final class Entry {
+        private final int sequence;
+        private final int entityId;
+        private final BlockPos localPos;
+        private final int stage;
+        private final long expiresAt;
+
+        public Entry(int sequence, int entityId, BlockPos localPos, int stage, long expiresAt) {
+            this.sequence = sequence;
+            this.entityId = entityId;
+            this.localPos = localPos;
+            this.stage = stage;
+            this.expiresAt = expiresAt;
+        }
+
+        public int sequence() { return sequence; }
+        public int entityId() { return entityId; }
+        public BlockPos localPos() { return localPos; }
+        public int stage() { return stage; }
+        public long expiresAt() { return expiresAt; }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Entry)) return false;
+            Entry that = (Entry) other;
+            return sequence == that.sequence
+                    && entityId == that.entityId
+                    && java.util.Objects.equals(localPos, that.localPos)
+                    && stage == that.stage
+                    && expiresAt == that.expiresAt;
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = Integer.hashCode(sequence);
+            hash = 31 * hash + Integer.hashCode(entityId);
+            hash = 31 * hash + java.util.Objects.hashCode(localPos);
+            hash = 31 * hash + Integer.hashCode(stage);
+            hash = 31 * hash + Long.hashCode(expiresAt);
+            return hash;
+        }
+
+        @Override
+        public String toString() {
+            return "Entry[sequence=" + sequence
+                    + ", entityId=" + entityId
+                    + ", localPos=" + localPos
+                    + ", stage=" + stage
+                    + ", expiresAt=" + expiresAt + ']';
+        }
     }
 }

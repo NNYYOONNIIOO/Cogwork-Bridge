@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.logistics.packagebox;
 
+import net.minecraft.item.Item;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
@@ -20,8 +22,12 @@ public final class PackageEntity extends EntityItem {
     }
     private void updateSize() {
         ItemStack stack = getItem();
-        if (!stack.isEmpty() && stack.getItem() instanceof PackageItem item)
-            setSize(item.packageWidth() / 16F, item.packageHeight() / 16F);
+        Item itemCandidate;
+        if (!stack.isEmpty() && (itemCandidate = stack.getItem()) instanceof PackageItem)
+            {
+                PackageItem item = (PackageItem) itemCandidate;
+                setSize(item.packageWidth() / 16F, item.packageHeight() / 16F);
+            }
     }
     @Override public void setItem(ItemStack stack) { super.setItem(stack); updateSize(); }
     @Override public void notifyDataManagerChange(net.minecraft.network.datasync.DataParameter<?> key) {
@@ -44,10 +50,11 @@ public final class PackageEntity extends EntityItem {
         if (world.isRemote || isDead || isEntityInvulnerable(source) || source == DamageSource.FALL) return false;
         if (source == DamageSource.OUT_OF_WORLD) { setDead(); return false; }
         if (source == DamageSource.IN_WALL && ticksExisted < 20) return false;
-        if (source.getTrueSource() instanceof EntityPlayer player && !player.capabilities.allowEdit) return false;
+        Entity playerCandidate = source.getTrueSource();
+        if (playerCandidate instanceof EntityPlayer && !((EntityPlayer) playerCandidate).capabilities.allowEdit) return false;
         if (source.isFireDamage()) {
             if (!isBurning()) { setFire(5); return false; }
-            var data = getEntityData();
+            NBTTagCompound data = getEntityData();
             float health = data.hasKey("PackageFireHealth") ? data.getFloat("PackageFireHealth") : 5F;
             health -= .15F; data.setFloat("PackageFireHealth", health);
             if (health <= .5F) spill();
@@ -79,7 +86,8 @@ public final class PackageEntity extends EntityItem {
         net.minecraft.util.ResourceLocation id = ItemMonsterPlacer.getNamedIdFrom(stack);
         if (id == null || !EntityList.ENTITY_EGGS.containsKey(id)) return false;
         Entity created = EntityList.createEntityByIDFromName(id, world);
-        if (!(created instanceof EntityLiving living)) return false;
+        if (!(created instanceof EntityLiving)) return false;
+        EntityLiving living = (EntityLiving) created;
         living.setLocationAndAngles(posX, posY, posZ, world.rand.nextFloat() * 360F, 0F);
         living.rotationYawHead = living.rotationYaw; living.renderYawOffset = living.rotationYaw;
         if (net.minecraftforge.event.ForgeEventFactory.doSpecialSpawn(living, world, (float) posX, (float) posY, (float) posZ, null)) return false;

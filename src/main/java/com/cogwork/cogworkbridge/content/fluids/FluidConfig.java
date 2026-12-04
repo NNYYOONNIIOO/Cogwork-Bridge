@@ -56,12 +56,18 @@ public final class FluidConfig {
                 break;
             }
         }
-        return switch (bottomlessFluidMode) {
-            case ALLOW_ALL -> true;
-            case DENY_ALL -> false;
-            case ALLOW_BY_LIST -> listed;
-            case DENY_BY_LIST -> !listed;
-        };
+        switch (bottomlessFluidMode) {
+            case ALLOW_ALL:
+                return true;
+            case DENY_ALL:
+                return false;
+            case ALLOW_BY_LIST:
+                return listed;
+            case DENY_BY_LIST:
+                return !listed;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     @SubscribeEvent

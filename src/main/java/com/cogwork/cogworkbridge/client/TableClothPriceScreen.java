@@ -7,26 +7,24 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import org.lwjgl.input.Mouse;
 import java.io.IOException;
 
 /** The upstream table-cloth price board: one amount row, 1 to 100, release to confirm. */
 public final class TableClothPriceScreen extends GuiScreen {
-    private static final ResourceLocation TEXTURE=new ResourceLocation("create","textures/gui/value_settings.png");
     private final BlockPos pos;
     private int count=1,left,top,initialX,initialY;
     private boolean moved;
     public TableClothPriceScreen(BlockPos pos) {
         this.pos=pos.toImmutable();
-        if (Minecraft.getMinecraft().world.getTileEntity(pos) instanceof TableClothTileEntity cloth) count=cloth.priceCount();
+        Object candidateCloth = Minecraft.getMinecraft().world.getTileEntity(pos);
+        if (candidateCloth instanceof TableClothTileEntity) count=((TableClothTileEntity) candidateCloth).priceCount();
     }
     @Override public void initGui() {
         left=(width-238)/2; top=(height-63)/2;
-        Mouse.setCursorPosition((left+74+Math.round((count-1)*150/99F))*mc.displayWidth/Math.max(1,width),
-                (height-top-29)*mc.displayHeight/Math.max(1,height));
-        Mouse.poll(); initialX=Mouse.getX()*width/Math.max(1,mc.displayWidth);
+        ValueSettingsRender.warpCursor(mc, width, height, left + 74 + Math.round((count - 1) * 150 / 99F), top + 28);
+        initialX=Mouse.getX()*width/Math.max(1,mc.displayWidth);
         initialY=height-1-Mouse.getY()*height/Math.max(1,mc.displayHeight);
     }
     private void send(int value) {
@@ -54,8 +52,8 @@ public final class TableClothPriceScreen extends GuiScreen {
         drawScaledCustomSizeModalRect(x,y,u,v,sw,sh,w,h,256,256);
     }
     @Override public void drawScreen(int x,int y,float partial) {
-        drawDefaultBackground(); GlStateManager.color(1,1,1,1); GlStateManager.enableBlend();
-        mc.getTextureManager().bindTexture(TEXTURE);
+        drawDefaultBackground();
+        ValueSettingsRender.begin(mc);
         stretch(left,top,238,63,80,9,1,1);
         stretch(left+70,top+20,158,3,0,24,256,3);
         stretch(left+70,top+36,158,3,0,27,256,3);
@@ -72,6 +70,7 @@ public final class TableClothPriceScreen extends GuiScreen {
         fontRenderer.drawString(title,left+(238-fontRenderer.getStringWidth(title))/2,top+7,0xDDDDDD);
         String hint=I18n.format("gui.cogworkbridge.kinetic.release_to_confirm",mc.gameSettings.keyBindUseItem.getDisplayName());
         fontRenderer.drawString(hint,left+(238-fontRenderer.getStringWidth(hint))/2,top+48,0xDDDDDD);
+        GlStateManager.color(1, 1, 1, 1);
     }
     @Override public boolean doesGuiPauseGame() { return false; }
 }

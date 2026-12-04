@@ -52,13 +52,14 @@ public final class BasinModels {
         IModel source = directional();
         Map<EnumFacing, IBakedModel> models = new EnumMap<>(EnumFacing.class);
         for (EnumFacing side : EnumFacing.HORIZONTALS) {
-            int rotation = switch (side) {
-                case SOUTH -> 0;
-                case WEST -> 90;
-                case NORTH -> 180;
-                case EAST -> 270;
-                default -> throw new IllegalStateException("Invalid basin outlet " + side);
-            };
+            int rotation;
+            switch (side) {
+                case SOUTH: rotation = 0; break;
+                case WEST: rotation = 90; break;
+                case NORTH: rotation = 180; break;
+                case EAST: rotation = 270; break;
+                default: throw new IllegalStateException("Invalid basin outlet " + side);
+            }
             models.put(side, source.bake(ModelRotation.getModelRotation(0, rotation), DefaultVertexFormats.BLOCK,
                     sprite -> atlas.getAtlasSprite(sprite.toString())));
         }
@@ -75,8 +76,8 @@ public final class BasinModels {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            EnumFacing output = state instanceof IExtendedBlockState extended
-                    ? extended.getValue(BasinBlock.OUTPUT) : null;
+            EnumFacing output = state instanceof IExtendedBlockState
+                    ? ((IExtendedBlockState) state).getValue(BasinBlock.OUTPUT) : null;
             return models.getOrDefault(output, originalModel).getQuads(state, side, random);
         }
     }

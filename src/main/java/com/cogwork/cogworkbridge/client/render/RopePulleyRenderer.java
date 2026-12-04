@@ -69,7 +69,9 @@ public final class RopePulleyRenderer extends TileEntitySpecialRenderer<RopePull
                        float partialTicks, int destroyStage, float alpha) {
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof RopePulleyBlock pulley)) return;
+        Object candidatePulley = state.getBlock();
+        if (!(candidatePulley instanceof RopePulleyBlock)) return;
+        RopePulleyBlock pulley = (RopePulleyBlock) candidatePulley;
         EnumFacing.Axis shaftAxis = pulley.getAxis(state);
         BlockPos renderPos = tile.getContraptionRenderPos() == null ? tile.getPos() : tile.getContraptionRenderPos();
         float offset = Math.max(0.0F, tile.getCableOffset(partialTicks));

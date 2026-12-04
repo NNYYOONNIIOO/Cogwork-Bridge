@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
@@ -35,12 +36,12 @@ public final class ExtendoGripEntityPacket implements IMessage {
             if (!ExtendoGripItem.isHolding(player) || player.isSpectator()) return;
             Entity target = player.world.getEntityByID(message.target);
             if (target == null || target == player || !target.isEntityAlive()
-                    || target instanceof EntityPlayer other && other.isSpectator()
+                    || target instanceof EntityPlayer && ((EntityPlayer) target).isSpectator()
                     || target instanceof BearingContraptionEntity || !target.canBeCollidedWith()) return;
             if (message.attack && (target instanceof net.minecraft.entity.item.EntityItem
                     || target instanceof net.minecraft.entity.item.EntityXPOrb
                     || target instanceof net.minecraft.entity.projectile.EntityArrow)) return;
-            var attribute = player.getEntityAttribute(EntityPlayer.REACH_DISTANCE);
+            IAttributeInstance attribute = player.getEntityAttribute(EntityPlayer.REACH_DISTANCE);
             if (attribute == null) return;
             double reach = attribute.getAttributeValue();
             Vec3d eyes = player.getPositionEyes(1F), end = eyes.add(player.getLook(1F).scale(reach));

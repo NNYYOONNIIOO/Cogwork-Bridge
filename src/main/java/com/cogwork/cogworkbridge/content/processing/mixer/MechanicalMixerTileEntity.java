@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.processing.mixer;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.processing.basin.BasinTileEntity;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
@@ -116,8 +118,11 @@ public final class MechanicalMixerTileEntity extends KineticTileEntity {
 
     public float workingSpeed() {
         float speed = getSpeed();
-        if (speed == 0.0F && world instanceof FakeWorld fake
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity contraption) {
+        World fakeCandidate;
+        EntityMovingWorld contraptionCandidate;
+        if (speed == 0.0F && (fakeCandidate = world) instanceof FakeWorld
+                && (contraptionCandidate = ((FakeWorld) fakeCandidate).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity contraption = (BearingContraptionEntity) contraptionCandidate;
             speed = contraption.getSpeed();
         }
         return speed;

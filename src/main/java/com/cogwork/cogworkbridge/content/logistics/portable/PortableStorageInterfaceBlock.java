@@ -79,20 +79,29 @@ public final class PortableStorageInterfaceBlock extends BlockContainer {
 
     @Override
     public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING)) {
-            case DOWN -> new AxisAlignedBB(0, 0.125D, 0, 1, 1, 1);
-            case UP -> new AxisAlignedBB(0, 0, 0, 1, 0.875D, 1);
-            case NORTH -> new AxisAlignedBB(0, 0, 0.125D, 1, 1, 1);
-            case SOUTH -> new AxisAlignedBB(0, 0, 0, 1, 1, 0.875D);
-            case WEST -> new AxisAlignedBB(0.125D, 0, 0, 1, 1, 1);
-            case EAST -> new AxisAlignedBB(0, 0, 0, 0.875D, 1, 1);
-        };
+        switch (state.getValue(FACING)) {
+            case DOWN:
+                return new AxisAlignedBB(0, 0.125D, 0, 1, 1, 1);
+            case UP:
+                return new AxisAlignedBB(0, 0, 0, 1, 0.875D, 1);
+            case NORTH:
+                return new AxisAlignedBB(0, 0, 0.125D, 1, 1, 1);
+            case SOUTH:
+                return new AxisAlignedBB(0, 0, 0, 1, 1, 0.875D);
+            case WEST:
+                return new AxisAlignedBB(0.125D, 0, 0, 1, 1, 1);
+            case EAST:
+                return new AxisAlignedBB(0, 0, 0, 0.875D, 1, 1);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     @Override
     public void breakBlock(World world, BlockPos pos, IBlockState state) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!world.isRemote && tile instanceof PortableStorageInterfaceTileEntity portable) {
+        if (!world.isRemote && tile instanceof PortableStorageInterfaceTileEntity) {
+            PortableStorageInterfaceTileEntity portable = (PortableStorageInterfaceTileEntity) tile;
             portable.stopConnection();
         }
         super.breakBlock(world, pos, state);
@@ -102,7 +111,8 @@ public final class PortableStorageInterfaceBlock extends BlockContainer {
     public void neighborChanged(IBlockState state, World world, BlockPos pos,
                                 net.minecraft.block.Block block, BlockPos neighborPos) {
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof PortableStorageInterfaceTileEntity portable) {
+        if (tile instanceof PortableStorageInterfaceTileEntity) {
+            PortableStorageInterfaceTileEntity portable = (PortableStorageInterfaceTileEntity) tile;
             portable.refreshConnection();
         }
     }
@@ -115,6 +125,6 @@ public final class PortableStorageInterfaceBlock extends BlockContainer {
     @Override
     public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        return tile instanceof PortableStorageInterfaceTileEntity portable && portable.isConnected() ? 15 : 0;
+        return tile instanceof PortableStorageInterfaceTileEntity && ((PortableStorageInterfaceTileEntity) tile).isConnected() ? 15 : 0;
     }
 }

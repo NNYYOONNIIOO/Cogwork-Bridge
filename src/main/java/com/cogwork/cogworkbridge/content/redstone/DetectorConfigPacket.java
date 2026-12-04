@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.redstone;
 
+import net.minecraft.block.Block;
+import net.minecraft.tileentity.TileEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.EnumFacing;
@@ -18,9 +20,12 @@ public final class DetectorConfigPacket implements IMessage {
         @Override public IMessage onMessage(DetectorConfigPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
+                Block blockCandidate;
+                TileEntity tileCandidate;
                 if (!player.world.isBlockLoaded(message.pos) || player.getDistanceSq(message.pos) > 64 || !player.canPlayerEdit(message.pos, EnumFacing.UP, player.getHeldItemMainhand())
-                        || !(player.world.getBlockState(message.pos).getBlock() instanceof DetectorBlock block) || !block.isThreshold()
-                        || !(player.world.getTileEntity(message.pos) instanceof DetectorTileEntity tile)) return;
+                        || !((blockCandidate = player.world.getBlockState(message.pos).getBlock()) instanceof DetectorBlock) || !((DetectorBlock) blockCandidate).isThreshold()
+                        || !((tileCandidate = player.world.getTileEntity(message.pos)) instanceof DetectorTileEntity)) return;
+                DetectorTileEntity tile = (DetectorTileEntity) tileCandidate;
                 tile.configure(message.on, message.off, message.inverted, message.stacks);
             }); return null;
         }

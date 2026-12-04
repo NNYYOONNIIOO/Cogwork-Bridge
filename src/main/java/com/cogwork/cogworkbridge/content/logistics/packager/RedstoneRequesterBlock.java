@@ -43,17 +43,22 @@ public final class RedstoneRequesterBlock extends BlockContainer {
         return getDefaultState().withProperty(AXIS, placer.getHorizontalFacing().getAxis());
     }
     @Override public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack stack) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof RedstoneRequesterTileEntity requester) {
+        TileEntity requesterCandidate;
+        if (!world.isRemote && (requesterCandidate = world.getTileEntity(pos)) instanceof RedstoneRequesterTileEntity) {
+            RedstoneRequesterTileEntity requester = (RedstoneRequesterTileEntity) requesterCandidate;
             if (stack.hasTagCompound() && stack.getTagCompound().hasUniqueId("LogisticsFrequency")
-                    && placer instanceof EntityPlayer player
-                    && !LogisticsNetworkSecurity.mayInteract(world, stack.getTagCompound().getUniqueId("LogisticsFrequency"), player)) return;
+                    && placer instanceof EntityPlayer
+                    && !LogisticsNetworkSecurity.mayInteract(world, stack.getTagCompound().getUniqueId("LogisticsFrequency"), ((EntityPlayer) placer))) return;
             requester.readItem(stack);
         }
     }
     @Override public TileEntity createNewTileEntity(World world, int meta) { return new RedstoneRequesterTileEntity(); }
     private ItemStack savedStack(@Nullable TileEntity tile) {
         ItemStack result = new ItemStack(this);
-        if (tile instanceof RedstoneRequesterTileEntity requester) requester.writeItem(result);
+        if (tile instanceof RedstoneRequesterTileEntity) {
+            RedstoneRequesterTileEntity requester = (RedstoneRequesterTileEntity) tile;
+            requester.writeItem(result);
+        }
         return result;
     }
     @Override public void getDrops(NonNullList<ItemStack> drops, IBlockAccess world, BlockPos pos, IBlockState state, int fortune) {
@@ -72,7 +77,9 @@ public final class RedstoneRequesterBlock extends BlockContainer {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.getHeldItem(hand).getItem() == AllItems.WRENCH || player.getHeldItem(hand).getItem() instanceof StockLinkItem) return false;
-        if (!(world.getTileEntity(pos) instanceof RedstoneRequesterTileEntity requester)) return false;
+        TileEntity requesterCandidate2 = world.getTileEntity(pos);
+        if (!(requesterCandidate2 instanceof RedstoneRequesterTileEntity)) return false;
+        RedstoneRequesterTileEntity requester = (RedstoneRequesterTileEntity) requesterCandidate2;
         if (player.isSneaking()) return false;
         if (!world.isRemote && !LogisticsNetworkSecurity.mayInteract(world, requester.getNetwork(), player)) {
             player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation("cogworkbridge.stock_ticker.locked"), true); return true;
@@ -82,13 +89,22 @@ public final class RedstoneRequesterBlock extends BlockContainer {
         return true;
     }
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block, BlockPos from) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof RedstoneRequesterTileEntity requester) requester.updatePower();
+        TileEntity requesterCandidate3;
+        if (!world.isRemote && (requesterCandidate3 = world.getTileEntity(pos)) instanceof RedstoneRequesterTileEntity) {
+            RedstoneRequesterTileEntity requester = (RedstoneRequesterTileEntity) requesterCandidate3;
+            requester.updatePower();
+        }
     }
     @Override public void onBlockAdded(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof RedstoneRequesterTileEntity requester) requester.updatePower();
+        TileEntity requesterCandidate4;
+        if (!world.isRemote && (requesterCandidate4 = world.getTileEntity(pos)) instanceof RedstoneRequesterTileEntity) {
+            RedstoneRequesterTileEntity requester = (RedstoneRequesterTileEntity) requesterCandidate4;
+            requester.updatePower();
+        }
     }
     @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
     @Override public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
-        return world.getTileEntity(pos) instanceof RedstoneRequesterTileEntity requester && requester.succeeded() ? 15 : 0;
+        TileEntity requesterCandidate5 = world.getTileEntity(pos);
+        return requesterCandidate5 instanceof RedstoneRequesterTileEntity && ((RedstoneRequesterTileEntity) requesterCandidate5).succeeded() ? 15 : 0;
     }
 }

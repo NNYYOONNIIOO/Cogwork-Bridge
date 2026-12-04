@@ -70,7 +70,8 @@ public final class DisplayBoardBlock extends KineticBlock {
         if (!held.isEmpty() && !clipboard && !named && dye == null) return false;
         if (world.isRemote) return true;
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof DisplayBoardTileEntity board)) return true;
+        if (!(tile instanceof DisplayBoardTileEntity)) return true;
+        DisplayBoardTileEntity board = (DisplayBoardTileEntity) tile;
         int selectedLine = hitY >= .5F ? 0 : 1;
         if (dye != null) {
             board.setRowColor(dye, selectedLine);
@@ -82,8 +83,10 @@ public final class DisplayBoardBlock extends KineticBlock {
             for (int i = 0; i < lines.length; i++) {
                 int line = selectedLine + i;
                 BlockPos row = pos.down(line / 2);
+                TileEntity targetCandidate;
                 if (!world.isBlockLoaded(row) || world.getBlockState(row) != state
-                        || !(world.getTileEntity(row) instanceof DisplayBoardTileEntity target)) break;
+                        || !((targetCandidate = world.getTileEntity(row)) instanceof DisplayBoardTileEntity)) break;
+                DisplayBoardTileEntity target = (DisplayBoardTileEntity) targetCandidate;
                 target.setManualText(lines[i], line % 2);
             }
         } else board.setManualText(named ? held.getDisplayName() : null, selectedLine);

@@ -42,8 +42,10 @@ public final class LogisticsInteractionBoxes {
         IBlockState state = mc.world.getBlockState(pos);
         boolean itemHeld = isUsableItem(mc.player.getHeldItemMainhand()) || isUsableItem(mc.player.getHeldItemOffhand());
         boolean emptyHands = mc.player.getHeldItemMainhand().isEmpty() && mc.player.getHeldItemOffhand().isEmpty();
-        if (mc.world.getTileEntity(pos) instanceof com.cogwork.cogworkbridge.content.logistics.table.TableClothTileEntity cloth
-                && cloth.isShop() && (itemHeld || emptyHands)) {
+        Object candidateCloth = mc.world.getTileEntity(pos);
+        if (candidateCloth instanceof com.cogwork.cogworkbridge.content.logistics.table.TableClothTileEntity
+                && ((com.cogwork.cogworkbridge.content.logistics.table.TableClothTileEntity) candidateCloth).isShop() && (itemHeld || emptyHands)) {
+                    com.cogwork.cogworkbridge.content.logistics.table.TableClothTileEntity cloth = (com.cogwork.cogworkbridge.content.logistics.table.TableClothTileEntity) candidateCloth;
             Vec3d c=new Vec3d(pos).add(com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock.priceCenter(mc.world,pos,cloth));
             draw(c,com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock.priceOccluded(mc.world,pos,cloth)
                     ? EnumFacing.UP : cloth.facing(),.1875,.1875,event.getPartialTicks());
@@ -56,10 +58,13 @@ public final class LogisticsInteractionBoxes {
                 if (DetectorBlock.isFilterSide(state, side))
                     draw(new Vec3d(pos).add(DetectorBlock.filterCenter(side)), side, .15D, .15D, event.getPartialTicks());
             }
-        } else if (state.getBlock() instanceof com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawBlock
+        } else {
+            Object candidateSaw;
+            if (state.getBlock() instanceof com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawBlock
                 && state.getValue(com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawBlock.FACING) == EnumFacing.UP
-                && mc.world.getTileEntity(pos) instanceof com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawTileEntity saw
+                && (candidateSaw = mc.world.getTileEntity(pos)) instanceof com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawTileEntity
                 && (itemHeld || emptyHands)) {
+                    com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawTileEntity saw = (com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawTileEntity) candidateSaw;
             draw(new Vec3d(pos).add(com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawBlock.filterCenter(state, saw.isFlipped())),
                     EnumFacing.UP, .15D, .15D, event.getPartialTicks());
         } else if (state.getBlock() instanceof DeployerBlock && (itemHeld || emptyHands)) {
@@ -69,13 +74,19 @@ public final class LogisticsInteractionBoxes {
                         .add(side.getXOffset() * .002D, side.getYOffset() * .002D, side.getZOffset() * .002D);
                 draw(slot, side, .20D, .20D, event.getPartialTicks());
             }
-        } else if (state.getBlock() instanceof FunnelBlock funnel && funnel.isBrass()
+        } else {
+            Object candidateFunnel = state.getBlock();
+            if (candidateFunnel instanceof FunnelBlock && ((FunnelBlock) candidateFunnel).isBrass()
                 && (itemHeld || emptyHands)) {
             drawFunnel(pos, state.getValue(FunnelBlock.FACING), event.getPartialTicks());
-        } else if (state.getBlock() instanceof BeltTunnelBlock tunnel && tunnel.isBrass()
+        } else {
+            Object candidateTunnel = state.getBlock();
+            if (candidateTunnel instanceof BeltTunnelBlock && ((BeltTunnelBlock) candidateTunnel).isBrass()
                 && (itemHeld || emptyHands)) {
             drawTunnel(pos, state.getValue(BeltTunnelBlock.AXIS), emptyHands, event.getPartialTicks());
-        } else if (state.getBlock() instanceof ChuteBlock chute && chute.isSmart() && (itemHeld || emptyHands)) {
+        } else {
+            Object candidateChute = state.getBlock();
+            if (candidateChute instanceof ChuteBlock && ((ChuteBlock) candidateChute).isSmart() && (itemHeld || emptyHands)) {
             for (EnumFacing side : EnumFacing.HORIZONTALS) {
                 draw(center(pos).add(side.getXOffset() * 0.505D, 3D / 16D,
                         side.getZOffset() * 0.505D), side, 0.2D, 0.225D, event.getPartialTicks());
@@ -96,6 +107,10 @@ public final class LogisticsInteractionBoxes {
         } else if (state.getBlock() instanceof CreativeCrateBlock && (itemHeld || emptyHands)) {
             draw(new Vec3d(pos).add(0.5D, 14D / 16D + 0.002D, 0.5D),
                     EnumFacing.UP, 0.3D, 0.3D, event.getPartialTicks());
+        }
+        }
+        }
+        }
         }
     }
 
@@ -120,9 +135,10 @@ public final class LogisticsInteractionBoxes {
                         0.125D, 1D / 128D, partial);
                 return;
             }
-            boolean aligned = surface instanceof BeltTileEntity belt
-                    && (belt.step().getX() != 0 ? EnumFacing.Axis.X : EnumFacing.Axis.Z) == facing.getAxis();
-            boolean extended = mc.world.getTileEntity(pos) instanceof FunnelTileEntity funnel && funnel.isExtended();
+            boolean aligned = surface instanceof BeltTileEntity
+                    && (((BeltTileEntity) surface).step().getX() != 0 ? EnumFacing.Axis.X : EnumFacing.Axis.Z) == facing.getAxis();
+            Object candidateFunnel = mc.world.getTileEntity(pos);
+            boolean extended = candidateFunnel instanceof FunnelTileEntity && ((FunnelTileEntity) candidateFunnel).isExtended();
             double y = aligned ? (extended ? 15.5D : 13D) : 12.2D;
             double z = aligned ? (extended ? 13D : 7.5D) : 8.55D;
             Vec3d center = center(pos).add(facing.getXOffset() * (z / 16D - 0.5D),

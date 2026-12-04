@@ -28,8 +28,9 @@ public final class LogisticsScrollClient {
         if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.ClockworkBearingTileEntity
                 && !mc.player.isSneaking()) {
             net.minecraft.block.state.IBlockState state = mc.world.getBlockState(mc.objectMouseOver.getBlockPos());
-            if (state.getBlock() instanceof com.cogwork.cogworkbridge.kinetic.KineticBlock kinetic
-                    && mc.objectMouseOver.sideHit.getAxis() != kinetic.getAxis(state)) {
+            Object candidateKinetic = state.getBlock();
+            if (candidateKinetic instanceof com.cogwork.cogworkbridge.kinetic.KineticBlock
+                    && mc.objectMouseOver.sideHit.getAxis() != ((com.cogwork.cogworkbridge.kinetic.KineticBlock) candidateKinetic).getAxis(state)) {
                 ModNetwork.CHANNEL.sendToServer(new LogisticsAmountPacket(mc.objectMouseOver.getBlockPos(),
                         event.getDwheel() > 0 ? 1 : -1, false));
                 event.setCanceled(true);

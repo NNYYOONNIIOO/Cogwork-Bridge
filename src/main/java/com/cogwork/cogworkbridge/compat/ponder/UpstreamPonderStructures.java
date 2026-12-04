@@ -2,41 +2,77 @@ package com.cogwork.cogworkbridge.compat.ponder;
 
 import com.cogwork.cogworkbridge.Reference;
 import com.google.gson.*;
-import net.createmod.ponder.api.structure.*;
-import net.minecraft.block.properties.IProperty;
+import net.createmod.ponder.foundation.PonderSchematic;
+import net.createmod.ponder.foundation.ui.DetachedPonderWorld;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.IResource;
 import net.minecraft.nbt.*;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import java.io.*;
 import java.util.*;
+import java.util.zip.GZIPInputStream;
 
-/** Resolves only our registered schematic aliases, never another plugin's structures. */
-final class UpstreamPonderStructures implements PonderStructureProvider {
+/** Converts registered Create structures to local states; the preview never loads Create classes. */
+final class UpstreamPonderStructures {
+    private static final long MAX_NBT_BYTES = 64L * 1024 * 1024;
     private final Set<String> paths = new HashSet<>();
+    private final Map<ResourceLocation, PonderSchematic> converted = new HashMap<>();
+
     UpstreamPonderStructures(JsonObject catalog) {
-        for (JsonElement element : catalog.getAsJsonArray("catalog")) paths.add(element.getAsJsonObject().get("structure").getAsString());
+        for (JsonElement element : catalog.getAsJsonArray("catalog"))
+            paths.add(element.getAsJsonObject().get("structure").getAsString());
     }
-    @Override public ResourceLocation getId() { return new ResourceLocation(Reference.MOD_ID, "create_structures"); }
-    @Override public void invalidate() { PonderText.invalidate(); }
-    @Override public PonderStructureProviderResult find(ResourceLocation location) throws IOException {
-        if (!location.getNamespace().equals(Reference.MOD_ID) || !paths.contains(location.getPath())) return PonderStructureProviderResult.notFound();
-        ResourceLocation structureResource = new ResourceLocation("create", "ponder/" + location.getPath() + ".nbt");
+
+    synchronized void invalidate() { converted.clear(); }
+
+    synchronized PonderSchematic load(ResourceLocation location) throws IOException {
+        if (!Reference.MOD_ID.equals(location.getNamespace()) || !paths.contains(location.getPath()))
+            throw new IOException("Not a registered Cogwork Ponder structure: " + location);
+        PonderSchematic cached = converted.get(location);
+        if (cached != null) return cached;
+        PonderSchematic schematic = read(location);
+        converted.put(location, schematic);
+        return schematic;
+    }
+
+    private static PonderSchematic read(ResourceLocation location) throws IOException {
+        ResourceLocation sourcePath = new ResourceLocation("create", "ponder/" + location.getPath() + ".nbt");
         NBTTagCompound root;
-        try (InputStream input = Minecraft.getMinecraft().getResourceManager().getResource(structureResource).getInputStream()) {
-            root = CompressedStreamTools.readCompressed(input);
+        try (IResource resource = Minecraft.getMinecraft().getResourceManager().getResource(sourcePath);
+             DataInputStream input = new DataInputStream(new GZIPInputStream(resource.getInputStream()))) {
+            root = CompressedStreamTools.read(input, new NBTSizeTracker(MAX_NBT_BYTES));
         }
+
+        BlockPos size = coordinates(root, "size");
+        if (size.getX() < 1 || size.getY() < 1 || size.getZ() < 1
+                || size.getX() > PonderSchematic.MAX_EXTERNAL_AXIS || size.getY() > PonderSchematic.MAX_EXTERNAL_AXIS
+                || size.getZ() > PonderSchematic.MAX_EXTERNAL_AXIS)
+            throw new IOException("Invalid Ponder schematic dimensions: " + size);
         NBTTagList palette = root.getTagList("palette", 10);
-        List<IBlockState> states = new ArrayList<>();
-        NBTTagList mapped = new NBTTagList();
-        List<String> diagnostics = new ArrayList<>();
+        NBTTagList blocks = root.getTagList("blocks", 10);
+        if (blocks.tagCount() == 0 || blocks.tagCount() > PonderSchematic.MAX_BLOCKS || palette.tagCount() == 0
+                || palette.tagCount() > PonderSchematic.MAX_BLOCKS)
+            throw new IOException("Empty or oversized Ponder block list / palette");
+        List<IBlockState> states = new ArrayList<>(palette.tagCount());
         for (int i = 0; i < palette.tagCount(); i++) {
             try { states.add(PonderData.state(palette.getCompoundTagAt(i))); }
             catch (IllegalArgumentException missing) { throw new IOException(location + ": " + missing.getMessage(), missing); }
-            mapped.appendTag(paletteState(states.get(i)));
         }
-        NBTTagList blocks = root.getTagList("blocks", 10);
+        Map<BlockPos, IBlockState> blockStates = new LinkedHashMap<>();
+        List<BlockPos> positions = new ArrayList<>(blocks.tagCount());
+        for (int i = 0; i < blocks.tagCount(); i++) {
+            NBTTagCompound entry = blocks.getCompoundTagAt(i);
+            int index = entry.getInteger("state");
+            if (!entry.hasKey("state", 3) || index < 0 || index >= states.size()) throw new IOException("Invalid Ponder palette index");
+            BlockPos pos = coordinates(entry, "pos");
+            if (pos.getX() < 0 || pos.getY() < 0 || pos.getZ() < 0
+                    || pos.getX() >= size.getX() || pos.getY() >= size.getY() || pos.getZ() >= size.getZ())
+                throw new IOException("Ponder position outside schematic: " + pos + " (size " + size + ")");
+            if (blockStates.put(pos, states.get(index)) != null) throw new IOException("Duplicate Ponder block at " + pos);
+            positions.add(pos);
+        }
         Map<BlockPos, BeltShape> beltShapes = beltShapes(blocks, palette);
         Map<BlockPos, TankShape> tankShapes = new HashMap<>();
         for (int i = 0; i < blocks.tagCount(); i++) {
@@ -46,7 +82,7 @@ final class UpstreamPonderStructures implements PonderStructureProvider {
             String path = palette.getCompoundTagAt(stateIndex).getString("Name");
             if (!path.endsWith(":fluid_tank") && !path.endsWith(":creative_fluid_tank")) continue;
             NBTTagCompound source = entry.getCompoundTag("nbt");
-            BlockPos local = PonderData.modernPos(entry.getTag("pos"));
+            BlockPos local = positions.get(i);
             BlockPos controller = controllerPos(source, local);
             if (controller.equals(local)) {
                 tankShapes.put(controller, new TankShape(
@@ -55,21 +91,16 @@ final class UpstreamPonderStructures implements PonderStructureProvider {
                         !source.hasKey("Window", 1) || source.getBoolean("Window")));
             }
         }
-        // Constructors and serializers see a populated, isolated world, never a null/live world.
-        net.createmod.ponder.foundation.PonderWorld conversionWorld = new net.createmod.ponder.foundation.PonderWorld(BlockPos.ORIGIN, null);
+        // Supply neighbouring states to tile constructors/serializers without touching the live world.
+        DetachedPonderWorld conversionWorld = new DetachedPonderWorld();
+        conversionWorld.setBlocks(blockStates, Collections.emptyMap());
+        Map<BlockPos, NBTTagCompound> blockEntityNbt = new LinkedHashMap<>();
         for (int i = 0; i < blocks.tagCount(); i++) {
             NBTTagCompound entry = blocks.getCompoundTagAt(i);
             int index = entry.getInteger("state");
-            if (index < 0 || index >= states.size()) throw new IOException("Invalid Ponder palette index");
-            conversionWorld.setBlockState(PonderData.modernPos(entry.getTag("pos")), states.get(index), 2);
-        }
-        for (int i = 0; i < blocks.tagCount(); i++) {
-            NBTTagCompound entry = blocks.getCompoundTagAt(i);
-            int index = entry.getInteger("state");
-            if (index < 0 || index >= states.size()) throw new IOException("Invalid Ponder palette index");
-            NBTTagList p = entry.getTagList("pos", 3);
-            BlockPos pos = new BlockPos(p.getIntAt(0), p.getIntAt(1), p.getIntAt(2));
-            NBTTagCompound tile = PonderData.tile(conversionWorld, states.get(index), pos, entry.getCompoundTag("nbt"), palette.getCompoundTagAt(index).getCompoundTag("Properties"));
+            BlockPos pos = positions.get(i);
+            NBTTagCompound tile = PonderData.tile(conversionWorld, states.get(index), pos,
+                    entry.getCompoundTag("nbt"), palette.getCompoundTagAt(index).getCompoundTag("Properties"));
             if (tile != null) {
                 String path = states.get(index).getBlock().getRegistryName().getPath();
                 BeltShape belt = beltShapes.get(pos);
@@ -91,22 +122,131 @@ final class UpstreamPonderStructures implements PonderStructureProvider {
                         tile.setBoolean("TankWindows", shape.windows());
                     }
                 }
-                entry.setTag("nbt", tile);
-            } else entry.removeTag("nbt");
+                blockEntityNbt.put(pos, tile);
+            }
         }
-        PonderData.convertNested(root.getTag("entities"));
-        root.setTag("palette", mapped); root.removeTag("palettes"); root.setInteger("DataVersion", 1343);
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        CompressedStreamTools.writeCompressed(root, output);
-        byte[] encoded = output.toByteArray();
-        String fingerprint;
-        try { fingerprint = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(encoded)); }
-        catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
-        return PonderStructureProviderResult.found(encoded, "cogworkbridge-ponder-v2:" + fingerprint, Map.of(), diagnostics);
+        // Do not round-trip legacy block states through the modern decoder (e.g. half on doors).
+        // Entities in the structure file are not spawned; storyboard instructions create display actors.
+        return PonderSchematic.of(size, blockStates, blockEntityNbt);
     }
-    private record TankShape(int width, int height, boolean windows) { }
-    private record BeltMember(BlockPos pos, int index, int length) { }
-    private record BeltShape(BlockPos step, int index, int length) { }
+
+    private static BlockPos coordinates(NBTTagCompound entry, String key) throws IOException {
+        NBTTagList data = entry.getTagList(key, 3);
+        if (data.tagCount() != 3) throw new IOException("Invalid Ponder coordinate tag: " + key);
+        return new BlockPos(data.getIntAt(0), data.getIntAt(1), data.getIntAt(2));
+    }
+
+    private static final class TankShape {
+        private final int width;
+        private final int height;
+        private final boolean windows;
+
+        private TankShape(int width, int height, boolean windows) {
+            this.width = width;
+            this.height = height;
+            this.windows = windows;
+        }
+
+        public int width() { return width; }
+        public int height() { return height; }
+        public boolean windows() { return windows; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof TankShape)) return false;
+            TankShape other = (TankShape) obj;
+            return width == other.width
+                    && height == other.height
+                    && windows == other.windows;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = width;
+            result = 31 * result + height;
+            return 31 * result + Boolean.hashCode(windows);
+        }
+
+        @Override
+        public String toString() {
+            return "TankShape[width=" + width + ", height=" + height + ", windows=" + windows + "]";
+        }
+    }
+    private static final class BeltMember {
+        private final BlockPos pos;
+        private final int index;
+        private final int length;
+
+        private BeltMember(BlockPos pos, int index, int length) {
+            this.pos = pos;
+            this.index = index;
+            this.length = length;
+        }
+
+        public BlockPos pos() { return pos; }
+        public int index() { return index; }
+        public int length() { return length; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof BeltMember)) return false;
+            BeltMember other = (BeltMember) obj;
+            return Objects.equals(pos, other.pos)
+                    && index == other.index
+                    && length == other.length;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            result = 31 * result + index;
+            return 31 * result + length;
+        }
+
+        @Override
+        public String toString() {
+            return "BeltMember[pos=" + pos + ", index=" + index + ", length=" + length + "]";
+        }
+    }
+    private static final class BeltShape {
+        private final BlockPos step;
+        private final int index;
+        private final int length;
+
+        private BeltShape(BlockPos step, int index, int length) {
+            this.step = step;
+            this.index = index;
+            this.length = length;
+        }
+
+        public BlockPos step() { return step; }
+        public int index() { return index; }
+        public int length() { return length; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof BeltShape)) return false;
+            BeltShape other = (BeltShape) obj;
+            return Objects.equals(step, other.step)
+                    && index == other.index
+                    && length == other.length;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(step);
+            result = 31 * result + index;
+            return 31 * result + length;
+        }
+
+        @Override
+        public String toString() {
+            return "BeltShape[step=" + step + ", index=" + index + ", length=" + length + "]";
+        }
+    }
     private static Map<BlockPos, BeltShape> beltShapes(NBTTagList blocks, NBTTagList palette) throws IOException {
         Map<BlockPos, List<BeltMember>> chains = new HashMap<>();
         for (int i = 0; i < blocks.tagCount(); i++) {
@@ -144,20 +284,5 @@ final class UpstreamPonderStructures implements PonderStructureProvider {
         if (!source.hasKey("Controller")) return local;
         BlockPos lastKnown = source.hasKey("LastKnownPos") ? PonderData.modernPos(source.getTag("LastKnownPos")) : local;
         return local.add(PonderData.modernPos(source.getTag("Controller")).subtract(lastKnown));
-    }
-    private static NBTTagCompound paletteState(IBlockState state) {
-        NBTTagCompound result = NBTUtil.writeBlockState(new NBTTagCompound(), state);
-        NBTTagCompound properties = result.getCompoundTag("Properties");
-        // FFD adds waterlogged to native states. Ponder rejects even its redundant dry default.
-        // Omit only false when the native decoder will restore exactly the same default value.
-        if (properties.getString("waterlogged").equals("false")) {
-            IBlockState defaults = state.getBlock().getDefaultState();
-            for (IProperty<?> property : state.getPropertyKeys())
-                if (property.getName().equals("waterlogged") && Boolean.FALSE.equals(defaults.getValue(property))) {
-                    properties.removeTag("waterlogged");
-                    break;
-                }
-        }
-        return result;
     }
 }

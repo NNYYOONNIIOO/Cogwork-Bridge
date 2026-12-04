@@ -58,12 +58,15 @@ public final class ChuteModels {
             if (original == null) continue;
             Map<String, IBakedModel> models = new HashMap<>();
             for (String[] part : PARTS) {
-                ModelRotation rotation = part[0].startsWith("diagonal") ? switch (facing) {
-                    case NORTH -> ModelRotation.X0_Y180;
-                    case WEST -> ModelRotation.X0_Y90;
-                    case EAST -> ModelRotation.X0_Y270;
-                    default -> ModelRotation.X0_Y0;
-                } : ModelRotation.X0_Y0;
+                ModelRotation rotation = ModelRotation.X0_Y0;
+                if (part[0].startsWith("diagonal")) {
+                    switch (facing) {
+                        case NORTH: rotation = ModelRotation.X0_Y180; break;
+                        case WEST: rotation = ModelRotation.X0_Y90; break;
+                        case EAST: rotation = ModelRotation.X0_Y270; break;
+                        default: rotation = ModelRotation.X0_Y0; break;
+                    }
+                }
                 models.put(part[0], model(part[1]).bake(rotation, DefaultVertexFormats.BLOCK,
                         sprite -> atlas.getAtlasSprite(sprite.toString())));
             }
@@ -77,7 +80,8 @@ public final class ChuteModels {
             this.models = models;
         }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            if (state instanceof IExtendedBlockState extended) {
+            if (state instanceof IExtendedBlockState) {
+                IExtendedBlockState extended = (IExtendedBlockState) state;
                 IBakedModel model = models.get(extended.getValue(ChuteBlock.MODEL));
                 if (model != null) return model.getQuads(state, side, random);
             }

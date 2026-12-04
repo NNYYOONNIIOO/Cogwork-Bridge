@@ -49,7 +49,13 @@ public final class PistonModels {
                 if (retracted == null) continue;
                 boolean rotated = first ^ (facing.getAxis() == EnumFacing.Axis.X);
                 int x = facing == EnumFacing.DOWN ? 180 : facing == EnumFacing.UP ? 0 : 90;
-                int y = switch (facing) { case EAST -> 90; case SOUTH -> 180; case WEST -> 270; default -> 0; };
+                int y;
+                switch (facing) {
+                    case EAST: y = 90; break;
+                    case SOUTH: y = 180; break;
+                    case WEST: y = 270; break;
+                    default: y = 0; break;
+                }
                 ModelRotation rotation = ModelRotation.getModelRotation(x, y);
                 IBakedModel extended = model("extended", rotated).bake(rotation, DefaultVertexFormats.BLOCK,
                         sprite -> atlas.getAtlasSprite(sprite.toString()));
@@ -65,7 +71,7 @@ public final class PistonModels {
             super(retracted); this.extended = extended; this.moving = moving;
         }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            Integer visual = state instanceof IExtendedBlockState s ? s.getValue(MechanicalPistonBlock.VISUAL_STATE) : null;
+            Integer visual = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(MechanicalPistonBlock.VISUAL_STATE) : null;
             return (visual == null || visual == 0 ? originalModel : visual == 1 ? extended : moving).getQuads(state, side, random);
         }
     }

@@ -45,11 +45,16 @@ public final class BacktankBlock extends KineticBlock {
             net.minecraft.world.IBlockAccess world, net.minecraft.util.math.BlockPos pos) { return collisionShape(state).bounds(); }
     @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
     @Override public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
-        return world.getTileEntity(pos) instanceof BacktankTileEntity tank ? tank.comparator() : 0;
+        TileEntity tankCandidate = world.getTileEntity(pos);
+        return tankCandidate instanceof BacktankTileEntity ? ((BacktankTileEntity) tankCandidate).comparator() : 0;
     }
     private ItemStack asStack(IBlockAccess world, BlockPos pos) {
         ItemStack stack = new ItemStack(netherite ? AllItems.NETHERITE_BACKTANK : AllItems.COPPER_BACKTANK);
-        if (world.getTileEntity(pos) instanceof BacktankTileEntity tank) tank.applyToItem(stack);
+        TileEntity tankCandidate2 = world.getTileEntity(pos);
+        if (tankCandidate2 instanceof BacktankTileEntity) {
+            BacktankTileEntity tank = (BacktankTileEntity) tankCandidate2;
+            tank.applyToItem(stack);
+        }
         return stack;
     }
     @Override public void getDrops(NonNullList<ItemStack> drops, IBlockAccess world, BlockPos pos, IBlockState state, int fortune) {

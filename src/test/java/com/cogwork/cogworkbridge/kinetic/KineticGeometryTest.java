@@ -189,10 +189,15 @@ class KineticGeometryTest {
     }
 
     private static KineticGeometry.Position direction(KineticGeometry.Axis axis, int amount) {
-        return switch (axis) {
-            case X -> new KineticGeometry.Position(amount, 0, 0);
-            case Y -> new KineticGeometry.Position(0, amount, 0);
-            case Z -> new KineticGeometry.Position(0, 0, amount);
-        };
+        switch (axis) {
+            case X:
+                return new KineticGeometry.Position(amount, 0, 0);
+            case Y:
+                return new KineticGeometry.Position(0, amount, 0);
+            case Z:
+                return new KineticGeometry.Position(0, 0, amount);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 }

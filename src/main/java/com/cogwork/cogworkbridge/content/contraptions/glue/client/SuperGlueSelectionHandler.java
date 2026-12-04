@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.contraptions.glue.client;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
 import com.cogwork.cogworkbridge.content.contraptions.glue.GlueBox;
 import com.cogwork.cogworkbridge.content.contraptions.glue.GlueFeedback;
 import com.cogwork.cogworkbridge.content.contraptions.glue.GridPos;
@@ -98,9 +100,10 @@ public final class SuperGlueSelectionHandler {
             return false;
         }
         if (firstPos == null && hoveredPos != null && hoveredSide != null && mc.world != null) {
-            var state = mc.world.getBlockState(hoveredPos);
-            if (state.getBlock() instanceof com.cogwork.cogworkbridge.content.contraptions.chassis.ChassisBlock chassis
-                    && chassis.acceptsGlue(mc.world, hoveredPos, state, hoveredSide)) return false;
+            IBlockState state = mc.world.getBlockState(hoveredPos);
+            Block chassisCandidate = state.getBlock();
+            if (chassisCandidate instanceof com.cogwork.cogworkbridge.content.contraptions.chassis.ChassisBlock
+                    && ((com.cogwork.cogworkbridge.content.contraptions.chassis.ChassisBlock) chassisCandidate).acceptsGlue(mc.world, hoveredPos, state, hoveredSide)) return false;
         }
         if (hoveredPos == null) {
             return false;

@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import net.minecraft.entity.item.EntityMinecart;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.network.ModNetwork;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
@@ -49,9 +51,12 @@ public final class TrainControlsBlock extends Block {
     @Override public BlockRenderLayer getRenderLayer(){return BlockRenderLayer.CUTOUT_MIPPED;}
     @Override public boolean onBlockActivated(World world,BlockPos pos,IBlockState state,EntityPlayer player,
             EnumHand hand,EnumFacing side,float x,float y,float z) {
-        if(!(world instanceof FakeWorld fake)
-                || !(fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity body)
-                || !(body.getMountedCart() instanceof RailwayCarriageEntity carriage))return false;
+        EntityMovingWorld bodyCandidate;
+        EntityMinecart carriageCandidate;
+        if(!(world instanceof FakeWorld)
+                || !((bodyCandidate = ((FakeWorld) world).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity)
+                || !((carriageCandidate = ((BearingContraptionEntity) bodyCandidate).getMountedCart()) instanceof RailwayCarriageEntity))return false;
+        RailwayCarriageEntity carriage = (RailwayCarriageEntity) carriageCandidate;
         net.minecraft.item.ItemStack held=player.getHeldItem(hand);
         if (carriage.isCrashed()) {
             if (!world.isRemote) {
@@ -76,7 +81,8 @@ public final class TrainControlsBlock extends Block {
             }
             return true;
         }
-        if(!world.isRemote && player instanceof EntityPlayerMP serverPlayer) {
+        if(!world.isRemote && player instanceof EntityPlayerMP) {
+            EntityPlayerMP serverPlayer = (EntityPlayerMP) player;
             if(carriage.startDriving(serverPlayer,pos))
                 ModNetwork.CHANNEL.sendTo(new TrainControlClientPacket(carriage.getEntityId(),pos),serverPlayer);
             else player.sendStatusMessage(new TextComponentTranslation("cogworkbridge.train.controls_busy"),true);

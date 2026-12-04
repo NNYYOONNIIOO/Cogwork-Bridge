@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import com.google.common.collect.ImmutableSet;
+import java.util.Map;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.network.ModNetwork;
@@ -26,7 +28,7 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 public final class WorldshaperItem extends Item {
     private static final String KEY = "Worldshaper";
     // 1.12 has no block tags. Keep the 1.21 safe-NBT allowlist explicit.
-    private static final java.util.Set<String> SAFE_DATA_BLOCKS = java.util.Set.of(
+    private static final java.util.Set<String> SAFE_DATA_BLOCKS = ImmutableSet.of(
             "creative_motor", "creative_fluid_tank", "mechanical_piston", "sticky_mechanical_piston",
             "windmill_bearing", "mechanical_bearing", "clockwork_bearing", "rope_pulley", "cart_assembler",
             "linear_chassis", "secondary_linear_chassis", "radial_chassis", "sequenced_gearshift",
@@ -97,7 +99,20 @@ public final class WorldshaperItem extends Item {
             int height = Math.min(8, setting(stack, "Height", 3));
             distance = (height + (attached ? negative ? 1 : 2 : negative ? 0 : -1)) / 2;
         } else {
-            int size = switch (face.getAxis()) { case X -> setting(stack, "Width", 3); case Y -> setting(stack, "Height", 3); case Z -> setting(stack, "Depth", 3); };
+            int size;
+            switch (face.getAxis()) {
+                case X:
+                    size = setting(stack, "Width", 3);
+                    break;
+                case Y:
+                    size = setting(stack, "Height", 3);
+                    break;
+                case Z:
+                    size = setting(stack, "Depth", 3);
+                    break;
+                default:
+                    throw new AssertionError("Unexpected switch value");
+            }
             distance = (size + (attached ? negative ? 2 : 1 : 0)) / 2;
         }
         if (attached) return hit.offset(face, distance);
@@ -236,15 +251,26 @@ public final class WorldshaperItem extends Item {
         for (BlockPos pos : surface.values()) {
             float sum = 0F;
             for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) {
-                BlockPos neighbor = switch (face.getAxis()) {
-                    case X -> pos.add(0, a, b); case Y -> pos.add(a, 0, b); case Z -> pos.add(a, b, 0);
-                };
+                BlockPos neighbor;
+                switch (face.getAxis()) {
+                    case X:
+                        neighbor = pos.add(0, a, b);
+                        break;
+                    case Y:
+                        neighbor = pos.add(a, 0, b);
+                        break;
+                    case Z:
+                        neighbor = pos.add(a, b, 0);
+                        break;
+                    default:
+                        throw new AssertionError("Unexpected switch value");
+                }
                 BlockPos other = surface.get(planeKey(neighbor, face));
                 sum += coordinate(other == null ? pos : other, face) * gaussian[a + 2] * gaussian[b + 2];
             }
             desired.put(pos, Math.round(sum));
         }
-        for (var entry : desired.entrySet()) {
+        for (Map.Entry<BlockPos, Integer> entry : desired.entrySet()) {
             BlockPos pos = entry.getKey(); int from = coordinate(pos, face), to = entry.getValue();
             IBlockState material = world.getBlockState(pos);
             int delta = Math.max(-8, Math.min(8, to - from));
@@ -256,11 +282,16 @@ public final class WorldshaperItem extends Item {
         }
     }
     private static long planeKey(BlockPos pos, EnumFacing face) {
-        return switch (face.getAxis()) {
-            case X -> ((long) pos.getY() << 32) ^ (pos.getZ() & 0xffffffffL);
-            case Y -> ((long) pos.getX() << 32) ^ (pos.getZ() & 0xffffffffL);
-            case Z -> ((long) pos.getX() << 32) ^ (pos.getY() & 0xffffffffL);
-        };
+        switch (face.getAxis()) {
+            case X:
+                return ((long) pos.getY() << 32) ^ (pos.getZ() & 0xffffffffL);
+            case Y:
+                return ((long) pos.getX() << 32) ^ (pos.getZ() & 0xffffffffL);
+            case Z:
+                return ((long) pos.getX() << 32) ^ (pos.getY() & 0xffffffffL);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     private static int coordinate(BlockPos pos, EnumFacing face) {
         return (face.getAxis() == EnumFacing.Axis.X ? pos.getX() : face.getAxis() == EnumFacing.Axis.Y ? pos.getY() : pos.getZ()) * face.getAxisDirection().getOffset();

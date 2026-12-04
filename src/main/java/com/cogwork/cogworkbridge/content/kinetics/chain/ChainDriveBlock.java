@@ -50,7 +50,7 @@ public final class ChainDriveBlock extends KineticBlock {
     @Override
     public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        int model = tile instanceof ChainDriveTileEntity chain ? chain.getModelState() : 0;
+        int model = tile instanceof ChainDriveTileEntity ? ((ChainDriveTileEntity) tile).getModelState() : 0;
         return ((IExtendedBlockState) state).withProperty(MODEL, model);
     }
 
@@ -63,8 +63,9 @@ public final class ChainDriveBlock extends KineticBlock {
             for (EnumFacing side : EnumFacing.VALUES) {
                 BlockPos otherPos = pos.offset(side);
                 IBlockState other = world.getBlockState(otherPos);
-                if (!(other.getBlock() instanceof KineticBlock block)
-                        || !block.canConnectShaftTowards(world, otherPos, other, side.getOpposite())) {
+                Block blockCandidate = other.getBlock();
+                if (!(blockCandidate instanceof KineticBlock)
+                        || !((KineticBlock) blockCandidate).canConnectShaftTowards(world, otherPos, other, side.getOpposite())) {
                     continue;
                 }
                 if (preferred != null && preferred != side.getAxis()) {
@@ -85,7 +86,9 @@ public final class ChainDriveBlock extends KineticBlock {
 
     @Override
     public void neighborChanged(IBlockState state, World world, BlockPos pos, Block neighbour, BlockPos fromPos) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof ChainDriveTileEntity tile) {
+        TileEntity tileCandidate;
+        if (!world.isRemote && (tileCandidate = world.getTileEntity(pos)) instanceof ChainDriveTileEntity) {
+            ChainDriveTileEntity tile = (ChainDriveTileEntity) tileCandidate;
             tile.refreshConnections();
         }
     }

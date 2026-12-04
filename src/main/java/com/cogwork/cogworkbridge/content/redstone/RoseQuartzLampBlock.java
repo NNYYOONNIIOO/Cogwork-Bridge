@@ -30,15 +30,17 @@ public final class RoseQuartzLampBlock extends BlockContainer {
         return new ExtendedBlockState(this, new IProperty<?>[0], new IUnlistedProperty<?>[]{LIT});
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
+        TileEntity lampCandidate;
         return ((IExtendedBlockState) state).withProperty(LIT,
-                world.getTileEntity(pos) instanceof RoseQuartzLampTileEntity lamp && lamp.isLit());
+                (lampCandidate = world.getTileEntity(pos)) instanceof RoseQuartzLampTileEntity && ((RoseQuartzLampTileEntity) lampCandidate).isLit());
     }
     @Override public int getMetaFromState(IBlockState state) { return 0; }
     @Override public IBlockState getStateFromMeta(int meta) { return getDefaultState(); }
     @Override public TileEntity createNewTileEntity(World world, int meta) { return new RoseQuartzLampTileEntity(); }
     @Override public EnumBlockRenderType getRenderType(IBlockState state) { return EnumBlockRenderType.MODEL; }
     @Override public int getLightValue(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return world.getTileEntity(pos) instanceof RoseQuartzLampTileEntity lamp && lamp.isLit() ? 15 : 0;
+        TileEntity lampCandidate2 = world.getTileEntity(pos);
+        return lampCandidate2 instanceof RoseQuartzLampTileEntity && ((RoseQuartzLampTileEntity) lampCandidate2).isLit() ? 15 : 0;
     }
     @Override public boolean canProvidePower(IBlockState state) { return true; }
     @Override public boolean shouldCheckWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return false; }
@@ -50,17 +52,27 @@ public final class RoseQuartzLampBlock extends BlockContainer {
             for (int power = 15; power > 0; power--) {
                 BlockPos current = pos.offset(side, 15 - power);
                 if (world.getBlockState(current).getBlock() != this) return 0;
-                if (world.getTileEntity(current) instanceof RoseQuartzLampTileEntity lamp && lamp.isLit()) return power;
+                TileEntity lampCandidate3 = world.getTileEntity(current);
+                if (lampCandidate3 instanceof RoseQuartzLampTileEntity && ((RoseQuartzLampTileEntity) lampCandidate3).isLit()) return power;
             }
             return 0;
         }
-        return world.getTileEntity(pos) instanceof RoseQuartzLampTileEntity lamp && lamp.isLit() ? 15 : 0;
+        TileEntity lampCandidate4 = world.getTileEntity(pos);
+        return lampCandidate4 instanceof RoseQuartzLampTileEntity && ((RoseQuartzLampTileEntity) lampCandidate4).isLit() ? 15 : 0;
     }
     @Override public int getStrongPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return 0; }
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, net.minecraft.block.Block block, BlockPos from) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof RoseQuartzLampTileEntity lamp) lamp.refreshInput();
+        TileEntity lampCandidate5;
+        if (!world.isRemote && (lampCandidate5 = world.getTileEntity(pos)) instanceof RoseQuartzLampTileEntity) {
+            RoseQuartzLampTileEntity lamp = (RoseQuartzLampTileEntity) lampCandidate5;
+            lamp.refreshInput();
+        }
     }
     @Override public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, net.minecraft.item.ItemStack stack) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof RoseQuartzLampTileEntity lamp) lamp.refreshInput();
+        TileEntity lampCandidate6;
+        if (!world.isRemote && (lampCandidate6 = world.getTileEntity(pos)) instanceof RoseQuartzLampTileEntity) {
+            RoseQuartzLampTileEntity lamp = (RoseQuartzLampTileEntity) lampCandidate6;
+            lamp.refreshInput();
+        }
     }
 }

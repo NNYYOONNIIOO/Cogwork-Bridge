@@ -128,8 +128,9 @@ public final class ContraptionInteractionClientEvents {
         }
         net.minecraft.block.state.IBlockState carriedState = hit.entity.getInteractionWorld()
                 .getBlockState(hit.hit.localPos());
-        if (carriedState.getBlock() instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactBlock contact
-                && contact.isElevator()
+        Object candidateContact = carriedState.getBlock();
+        if (candidateContact instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactBlock
+                && ((com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactBlock) candidateContact).isElevator()
                 && player.getHeldItemMainhand().getItem() != com.cogwork.cogworkbridge.registry.AllItems.WRENCH) {
             mc.displayGuiScreen(new ElevatorContactScreen(hit.entity, hit.hit.localPos()));
             event.setCanceled(true);
@@ -424,7 +425,38 @@ public final class ContraptionInteractionClientEvents {
         return dynamicPos;
     }
 
-    public record ContraptionHit(BearingContraptionEntity entity,
-                                 BearingContraptionEntity.ContraptionHit hit) {
+    public static final class ContraptionHit {
+        private final BearingContraptionEntity entity;
+        private final BearingContraptionEntity.ContraptionHit hit;
+
+        public ContraptionHit(BearingContraptionEntity entity, BearingContraptionEntity.ContraptionHit hit) {
+            this.entity = entity;
+            this.hit = hit;
+        }
+
+        public BearingContraptionEntity entity() { return entity; }
+        public BearingContraptionEntity.ContraptionHit hit() { return hit; }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof ContraptionHit)) return false;
+            ContraptionHit that = (ContraptionHit) other;
+            return java.util.Objects.equals(entity, that.entity)
+                    && java.util.Objects.equals(hit, that.hit);
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = java.util.Objects.hashCode(entity);
+            hash = 31 * hash + java.util.Objects.hashCode(hit);
+            return hash;
+        }
+
+        @Override
+        public String toString() {
+            return "ContraptionHit[entity=" + entity
+                    + ", hit=" + hit + ']';
+        }
     }
 }

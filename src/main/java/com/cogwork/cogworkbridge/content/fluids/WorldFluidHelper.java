@@ -16,7 +16,10 @@ final class WorldFluidHelper {
     @Nullable
     static Fluid fluidOf(IBlockState state) {
         Block block = state.getBlock();
-        if (block instanceof IFluidBlock fluidBlock) return fluidBlock.getFluid();
+        if (block instanceof IFluidBlock) {
+            IFluidBlock fluidBlock = (IFluidBlock) block;
+            return fluidBlock.getFluid();
+        }
         Fluid registered = FluidRegistry.lookupFluidForBlock(block);
         if (registered != null) return registered;
         if (block == Blocks.WATER || block == Blocks.FLOWING_WATER) return FluidRegistry.WATER;

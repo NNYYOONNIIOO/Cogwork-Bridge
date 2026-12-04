@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.logistics.factory;
 
+import com.google.common.collect.ImmutableList;
+import java.util.Objects;
+import net.minecraft.block.state.IBlockState;
 import com.cogwork.cogworkbridge.content.logistics.packager.PackagerTileEntity;
 import com.cogwork.cogworkbridge.content.logistics.packager.StockLinkNetwork;
 import com.cogwork.cogworkbridge.content.logistics.packager.StockOrder;
@@ -31,7 +34,48 @@ public final class FactoryPanelTileEntity extends TileEntity implements ITickabl
     private final List<List<ItemStack>> patterns = java.util.Arrays.asList(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
     private final long[] expires = new long[4];
     private final String[] address = {"", "", "", ""};
-    public record Connection(BlockPos pos, int slot, int amount, int bendMode) {
+    public static final class Connection {
+        private final BlockPos pos;
+        private final int slot;
+        private final int amount;
+        private final int bendMode;
+
+        public Connection(BlockPos pos, int slot, int amount, int bendMode) {
+            this.pos = pos;
+            this.slot = slot;
+            this.amount = amount;
+            this.bendMode = bendMode;
+        }
+
+        public BlockPos pos() { return pos; }
+        public int slot() { return slot; }
+        public int amount() { return amount; }
+        public int bendMode() { return bendMode; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Connection)) return false;
+            Connection other = (Connection) obj;
+            return Objects.equals(pos, other.pos)
+                    && slot == other.slot
+                    && amount == other.amount
+                    && bendMode == other.bendMode;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            result = 31 * result + slot;
+            result = 31 * result + amount;
+            return 31 * result + bendMode;
+        }
+
+        @Override
+        public String toString() {
+            return "Connection[pos=" + pos + ", slot=" + slot + ", amount=" + amount + ", bendMode=" + bendMode + "]";
+        }
+
         public Connection(BlockPos pos, int slot, int amount) { this(pos, slot, amount, -1); }
     }
     public boolean active(int slot) { return slot >= 0 && slot < 4 && network[slot] != null; }
@@ -42,7 +86,7 @@ public final class FactoryPanelTileEntity extends TileEntity implements ITickabl
     public int promised(int slot) { return displayedPromises[slot]; }
     public int recipeOutput(int slot) { return recipeOutput[slot]; }
     public boolean crafting(int slot) { return active(slot) && patterns.get(slot).size() == 9; }
-    public List<Connection> inputs(int slot) { return List.copyOf(inputs.get(slot)); }
+    public List<Connection> inputs(int slot) { return ImmutableList.copyOf(inputs.get(slot)); }
     public String address(int slot) { return address[slot]; }
     @Override public AxisAlignedBB getRenderBoundingBox() {
         AxisAlignedBB bounds = super.getRenderBoundingBox();
@@ -70,8 +114,10 @@ public final class FactoryPanelTileEntity extends TileEntity implements ITickabl
     private void enableCrafting(int slot) {
         List<ItemStack> samples = new ArrayList<>();
         for (Connection connection : inputs.get(slot)) {
-            if (!world.isBlockLoaded(connection.pos()) || !(world.getTileEntity(connection.pos()) instanceof FactoryPanelTileEntity source)
-                    || !source.active(connection.slot())) return;
+            TileEntity sourceCandidate;
+            if (!world.isBlockLoaded(connection.pos()) || !((sourceCandidate = world.getTileEntity(connection.pos())) instanceof FactoryPanelTileEntity)
+                    || !((FactoryPanelTileEntity) sourceCandidate).active(connection.slot())) return;
+            FactoryPanelTileEntity source = (FactoryPanelTileEntity) sourceCandidate;
             samples.add(source.filter(connection.slot()));
         }
         FactoryPanelRecipes.Match match = FactoryPanelRecipes.find(world, samples, filter[slot]);
@@ -83,12 +129,13 @@ public final class FactoryPanelTileEntity extends TileEntity implements ITickabl
         patterns.get(slot).addAll(match.pattern()); recipeOutput[slot] = Math.min(64, match.output());
     }
     public boolean connect(int destinationSlot, BlockPos sourcePos, int sourceSlot, int amount) {
+        TileEntity sourceCandidate2;
         if (world == null || world.isRemote || !active(destinationSlot) || filter[destinationSlot].isEmpty()
                 || sourceSlot < 0 || sourceSlot >= 4 || amount < 1 || amount > 64 || !world.isBlockLoaded(sourcePos)
                 || pos.distanceSq(sourcePos) >= 256 || pos.equals(sourcePos) && destinationSlot == sourceSlot
-                || !(world.getTileEntity(sourcePos) instanceof FactoryPanelTileEntity source)
-                || !source.active(sourceSlot) || source.filter(sourceSlot).isEmpty()) return false;
-        var state = world.getBlockState(pos); var other = world.getBlockState(sourcePos);
+                || !((sourceCandidate2 = world.getTileEntity(sourcePos)) instanceof FactoryPanelTileEntity)
+                || !((FactoryPanelTileEntity) sourceCandidate2).active(sourceSlot) || ((FactoryPanelTileEntity) sourceCandidate2).filter(sourceSlot).isEmpty()) return false;
+        IBlockState state = world.getBlockState(pos); IBlockState other = world.getBlockState(sourcePos);
         if (!(state.getBlock() instanceof FactoryPanelBlock) || !(other.getBlock() instanceof FactoryPanelBlock)) return false;
         EnumFacing facing = state.getValue(FactoryPanelBlock.FACING);
         if (other.getValue(FactoryPanelBlock.FACING) != facing || sourcePos.getX() != pos.getX() && facing.getAxis() == EnumFacing.Axis.X
@@ -110,7 +157,8 @@ public final class FactoryPanelTileEntity extends TileEntity implements ITickabl
         if (world == null || world.isRemote || !active(slot)) return false;
         int shared = -1; boolean any = false;
         for (TileEntity tile : new ArrayList<>(world.loadedTileEntityList)) {
-            if (!(tile instanceof FactoryPanelTileEntity other) || pos.distanceSq(other.pos) >= 256) continue;
+            if (!(tile instanceof FactoryPanelTileEntity) || pos.distanceSq(((FactoryPanelTileEntity) tile).pos) >= 256) continue;
+            FactoryPanelTileEntity other = (FactoryPanelTileEntity) tile;
             for (List<Connection> list : other.inputs) for (int i=0;i<list.size();i++) {
                 Connection old=list.get(i);
                 if (!old.pos().equals(pos) || old.slot()!=slot) continue;
@@ -141,9 +189,9 @@ public final class FactoryPanelTileEntity extends TileEntity implements ITickabl
     @Override public void update() {
         if (world == null || world.isRemote || world.getMinecraftServer() == null || world.getTotalWorldTime() % 20 != 0
                 || !(world.getBlockState(pos).getBlock() instanceof FactoryPanelBlock)) return;
-        var facing = world.getBlockState(pos).getValue(FactoryPanelBlock.FACING);
+        EnumFacing facing = world.getBlockState(pos).getValue(FactoryPanelBlock.FACING);
         TileEntity back = world.getTileEntity(pos.offset(facing.getOpposite()));
-        PackagerTileEntity destination = back instanceof PackagerTileEntity packager ? packager : null;
+        PackagerTileEntity destination = back instanceof PackagerTileEntity ? ((PackagerTileEntity) back) : null;
         IItemHandler destinationInventory = destination == null ? null : destination.targetInventory();
         boolean dirty = false;
         for (int i = 0; i < 4; i++) {
@@ -181,8 +229,10 @@ public final class FactoryPanelTileEntity extends TileEntity implements ITickabl
                 Map<UUID, List<StockOrder.Line>> order = new LinkedHashMap<>();
                 int expected = 0;
                 for (Connection connection : inputs.get(i)) {
-                    if (!world.isBlockLoaded(connection.pos()) || !(world.getTileEntity(connection.pos()) instanceof FactoryPanelTileEntity source)
-                            || !source.active(connection.slot()) || source.filter(connection.slot()).isEmpty()) { expected = -1; break; }
+                    TileEntity sourceCandidate3;
+                    if (!world.isBlockLoaded(connection.pos()) || !((sourceCandidate3 = world.getTileEntity(connection.pos())) instanceof FactoryPanelTileEntity)
+                            || !((FactoryPanelTileEntity) sourceCandidate3).active(connection.slot()) || ((FactoryPanelTileEntity) sourceCandidate3).filter(connection.slot()).isEmpty()) { expected = -1; break; }
+                    FactoryPanelTileEntity source = (FactoryPanelTileEntity) sourceCandidate3;
                     order.computeIfAbsent(source.network[connection.slot()], ignored -> new ArrayList<>())
                             .add(new StockOrder.Line(source.filter(connection.slot()), connection.amount()));
                     expected += connection.amount();

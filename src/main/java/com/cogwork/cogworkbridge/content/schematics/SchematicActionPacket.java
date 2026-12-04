@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.schematics;
 
+import net.minecraft.inventory.Container;
 import com.cogwork.cogworkbridge.network.ModNetwork;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import io.netty.buffer.ByteBuf;
@@ -22,10 +23,15 @@ public final class SchematicActionPacket implements IMessage {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
                 if (packet.action >= 10 && packet.action <= 14 || packet.action >= 20 && packet.action <= 25) {
-                    if (player.openContainer instanceof SchematicContainer container && container.cannon
-                            && container.windowId == packet.window && container.canInteractWith(player)
-                            && container.tile instanceof SchematicannonTile cannon)
-                        cannon.action(packet.action >= 20 ? packet.action - 15 : packet.action - 10);
+                    Container containerCandidate = player.openContainer;
+                    SchematicInventoryTile cannonCandidate;
+                    if (containerCandidate instanceof SchematicContainer && ((SchematicContainer) containerCandidate).cannon
+                            && ((SchematicContainer) containerCandidate).windowId == packet.window && ((SchematicContainer) containerCandidate).canInteractWith(player)
+                            && (cannonCandidate = ((SchematicContainer) containerCandidate).tile) instanceof SchematicannonTile)
+                        {
+                            SchematicannonTile cannon = (SchematicannonTile) cannonCandidate;
+                            cannon.action(packet.action >= 20 ? packet.action - 15 : packet.action - 10);
+                        }
                     return;
                 }
                 // A preview request can arrive after the player has selected a different slot.

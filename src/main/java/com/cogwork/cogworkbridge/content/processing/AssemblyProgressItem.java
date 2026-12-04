@@ -28,11 +28,20 @@ public final class AssemblyProgressItem extends Item {
         int remaining = progress.total() - progress.completed();
         for (int i = 0; i < Math.min(steps.size(), remaining); i++) {
             AssemblyLineRecipes.Step step = steps.get((progress.completed() + i) % steps.size());
-            String description = switch (step.operation()) {
-                case DEPLOY -> I18n.format("tooltip.cogworkbridge.assembly.deploy", step.items().get(0).getDisplayName());
-                case FILL -> I18n.format("tooltip.cogworkbridge.assembly.fill", step.fluid().getLocalizedName());
-                case PRESS -> I18n.format("tooltip.cogworkbridge.assembly.press");
-            };
+            String description;
+            switch (step.operation()) {
+                case DEPLOY:
+                    description = I18n.format("tooltip.cogworkbridge.assembly.deploy", step.items().get(0).getDisplayName());
+                    break;
+                case FILL:
+                    description = I18n.format("tooltip.cogworkbridge.assembly.fill", step.fluid().getLocalizedName());
+                    break;
+                case PRESS:
+                    description = I18n.format("tooltip.cogworkbridge.assembly.press");
+                    break;
+                default:
+                    throw new AssertionError("Unexpected switch value");
+            }
             tooltip.add(i == 0 ? "\u00a7b" + I18n.format("tooltip.cogworkbridge.assembly.next", description)
                     : "\u00a73-> " + description);
         }

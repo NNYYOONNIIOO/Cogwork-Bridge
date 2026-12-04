@@ -39,7 +39,9 @@ public final class ChassisConnectivity {
 
     public static void collect(Access access, BlockPos pos, BiConsumer<BlockPos, BlockPos> edge) {
         IBlockState state = access.state(pos);
-        if (state == null || !(state.getBlock() instanceof ChassisBlock chassis)) return;
+        Block chassisCandidate;
+        if (state == null || !((chassisCandidate = state.getBlock()) instanceof ChassisBlock)) return;
+        ChassisBlock chassis = (ChassisBlock) chassisCandidate;
         NBTTagCompound data = access.tileData(pos);
         int range = data == null || !data.hasKey("Range") ? 8 : data.getInteger("Range");
         range = Math.max(1, Math.min(ChassisTileEntity.MAX_RANGE, range));

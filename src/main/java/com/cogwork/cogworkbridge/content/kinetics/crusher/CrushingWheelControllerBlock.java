@@ -64,8 +64,8 @@ public final class CrushingWheelControllerBlock extends Block implements ITileEn
         if (world.getDifficulty() == net.minecraft.world.EnumDifficulty.PEACEFUL
                 && entity instanceof EntityPlayer) return;
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof CrushingWheelControllerTileEntity controller
-                && controller.isActive()) {
+        if (tile instanceof CrushingWheelControllerTileEntity
+                && ((CrushingWheelControllerTileEntity) tile).isActive()) {
             ((CrushingWheelControllerTileEntity) tile).startCrushing(entity);
         }
     }
@@ -75,7 +75,8 @@ public final class CrushingWheelControllerBlock extends Block implements ITileEn
                                     EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
         if (!player.getHeldItem(hand).isEmpty()) return false;
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof CrushingWheelControllerTileEntity controller)) return false;
+        if (!(tile instanceof CrushingWheelControllerTileEntity)) return false;
+        CrushingWheelControllerTileEntity controller = (CrushingWheelControllerTileEntity) tile;
         if (!world.isRemote) controller.giveItemsTo(player);
         return true;
     }

@@ -66,16 +66,38 @@ public final class BlueprintEntity extends Entity {
         return direction == EnumFacing.NORTH ? EnumFacing.SOUTH : direction == EnumFacing.SOUTH ? EnumFacing.NORTH : direction;
     }
     private EnumFacing axisX() {
-        return switch (facing()) {
-            case UP -> orientation().rotateYCCW(); case DOWN -> reflectZ(orientation().rotateYCCW());
-            case NORTH, SOUTH -> EnumFacing.EAST; case EAST -> EnumFacing.DOWN; case WEST -> EnumFacing.UP;
-        };
+        switch (facing()) {
+            case UP:
+                return orientation().rotateYCCW();
+            case DOWN:
+                return reflectZ(orientation().rotateYCCW());
+            case NORTH:
+            case SOUTH:
+                return EnumFacing.EAST;
+            case EAST:
+                return EnumFacing.DOWN;
+            case WEST:
+                return EnumFacing.UP;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     private EnumFacing axisZ() {
-        return switch (facing()) {
-            case UP -> orientation(); case DOWN -> reflectZ(orientation()); case NORTH -> EnumFacing.UP;
-            case SOUTH -> EnumFacing.DOWN; case EAST, WEST -> EnumFacing.SOUTH;
-        };
+        switch (facing()) {
+            case UP:
+                return orientation();
+            case DOWN:
+                return reflectZ(orientation());
+            case NORTH:
+                return EnumFacing.UP;
+            case SOUTH:
+                return EnumFacing.DOWN;
+            case EAST:
+            case WEST:
+                return EnumFacing.SOUTH;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     public boolean canPlace() {
         for (int x = 0; x < size(); x++) for (int z = 0; z < size(); z++) {
@@ -144,7 +166,9 @@ public final class BlueprintEntity extends Entity {
     }
     @Override public boolean attackEntityFrom(DamageSource source, float amount) {
         if (world.isRemote || isDead) return true;
-        if (source.getTrueSource() instanceof EntityPlayer player) {
+        Entity playerCandidate = source.getTrueSource();
+        if (playerCandidate instanceof EntityPlayer) {
+            EntityPlayer player = (EntityPlayer) playerCandidate;
             Vec3d eyes = player.getPositionEyes(1F);
             RayTraceResult hit = getEntityBoundingBox().calculateIntercept(eyes, eyes.add(player.getLook(1F).scale(6D)));
             int section = hit == null ? 0 : sectionAt(hit.hitVec.subtract(getPositionVector()));

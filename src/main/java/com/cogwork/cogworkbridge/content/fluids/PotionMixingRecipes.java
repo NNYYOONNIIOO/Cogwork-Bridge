@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import com.google.common.collect.ImmutableList;
+import java.util.Objects;
+import net.minecraftforge.common.brewing.IBrewingRecipe;
 import com.cogwork.cogworkbridge.content.processing.basin.BasinTileEntity;
 import com.cogwork.cogworkbridge.content.processing.mixer.MixingRecipes;
 import net.minecraft.init.Items;
@@ -27,7 +30,43 @@ public final class PotionMixingRecipes {
     public static final int AMOUNT = 1000;
     private static final Item[] BOTTLES = {Items.POTIONITEM, Items.SPLASH_POTION, Items.LINGERING_POTION};
 
-    public record Preview(ItemStack ingredient, FluidStack input, FluidStack output) { }
+    public static final class Preview {
+        private final ItemStack ingredient;
+        private final FluidStack input;
+        private final FluidStack output;
+
+        public Preview(ItemStack ingredient, FluidStack input, FluidStack output) {
+            this.ingredient = ingredient;
+            this.input = input;
+            this.output = output;
+        }
+
+        public ItemStack ingredient() { return ingredient; }
+        public FluidStack input() { return input; }
+        public FluidStack output() { return output; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Preview)) return false;
+            Preview other = (Preview) obj;
+            return Objects.equals(ingredient, other.ingredient)
+                    && Objects.equals(input, other.input)
+                    && Objects.equals(output, other.output);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(ingredient);
+            result = 31 * result + Objects.hashCode(input);
+            return 31 * result + Objects.hashCode(output);
+        }
+
+        @Override
+        public String toString() {
+            return "Preview[ingredient=" + ingredient + ", input=" + input + ", output=" + output + "]";
+        }
+    }
 
     private PotionMixingRecipes() { }
 
@@ -49,7 +88,7 @@ public final class PotionMixingRecipes {
         FluidStack result = PotionFluid.fromPotion(output, AMOUNT);
         if (result.isFluidEqual(input)) return null;
         return com.cogwork.cogworkbridge.content.processing.RecipeControl.allowed(new com.cogwork.cogworkbridge.content.processing.RecipeControl.View(
-                "mixing", "", List.of(List.of(ingredient)), List.of(), List.of(), List.of(input), result)) ? result : null;
+                "mixing", "", ImmutableList.of(ImmutableList.of(ingredient)), ImmutableList.of(), ImmutableList.of(), ImmutableList.of(input), result)) ? result : null;
     }
 
     @Nullable
@@ -84,9 +123,12 @@ public final class PotionMixingRecipes {
             for (Item bottle : BOTTLES) addStack(variants, PotionUtils.addPotionToItemStack(new ItemStack(bottle), type));
         }
         for (ItemStack item : knownItems) if (supported(item)) addStack(variants, item);
-        for (var recipe : BrewingRecipeRegistry.getRecipes())
-            if (recipe instanceof AbstractBrewingRecipe<?> concrete && supported(concrete.getInput()))
-                addStack(variants, concrete.getInput());
+        for (IBrewingRecipe recipe : BrewingRecipeRegistry.getRecipes())
+            if (recipe instanceof AbstractBrewingRecipe<?> && supported(((AbstractBrewingRecipe<?>) recipe).getInput()))
+                {
+                    AbstractBrewingRecipe<?> concrete = (AbstractBrewingRecipe<?>) recipe;
+                    addStack(variants, concrete.getInput());
+                }
         return new ArrayList<>(variants.values());
     }
 
@@ -96,12 +138,22 @@ public final class PotionMixingRecipes {
         for (ItemStack item : knownItems) {
             if (!item.isEmpty() && BrewingRecipeRegistry.isValidIngredient(item)) addStack(reagents, item);
         }
-        for (var recipe : BrewingRecipeRegistry.getRecipes()) {
-            if (!(recipe instanceof AbstractBrewingRecipe<?> concrete)) continue;
+        for (IBrewingRecipe recipe : BrewingRecipeRegistry.getRecipes()) {
+            if (!(recipe instanceof AbstractBrewingRecipe<?>)) continue;
+            AbstractBrewingRecipe<?> concrete = (AbstractBrewingRecipe<?>) recipe;
             Object ingredient = concrete.getIngredient();
-            if (ingredient instanceof ItemStack stack) addStack(reagents, stack);
-            else if (ingredient instanceof List<?> list)
-                for (Object option : list) if (option instanceof ItemStack stack) addStack(reagents, stack);
+            if (ingredient instanceof ItemStack) {
+                ItemStack stack = (ItemStack) ingredient;
+                addStack(reagents, stack);
+            }
+            else if (ingredient instanceof List<?>)
+                {
+                    List<?> list = (List<?>) ingredient;
+                    for (Object option : list) if (option instanceof ItemStack) {
+                    ItemStack stack = (ItemStack) option;
+                    addStack(reagents, stack);
+                }
+                }
         }
         Map<String, Preview> results = new LinkedHashMap<>();
         for (ItemStack bottle : potionInputs) {

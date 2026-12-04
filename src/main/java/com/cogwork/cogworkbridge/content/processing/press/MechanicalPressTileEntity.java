@@ -1,5 +1,9 @@
 package com.cogwork.cogworkbridge.content.processing.press;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import net.minecraft.world.World;
+import java.util.Objects;
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.processing.basin.BasinTileEntity;
 import com.cogwork.cogworkbridge.content.logistics.transport.TransportedItemHolder;
@@ -18,7 +22,38 @@ import net.minecraft.world.WorldServer;
 
 public final class MechanicalPressTileEntity extends KineticTileEntity implements TransportedItemProcessor {
     private static final String UPSTREAM_PREFIX = "upstream:";
-    private record BasinPlan(com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.MixingRecipe recipe, int[] counts) { }
+    private static final class BasinPlan {
+        private final com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.MixingRecipe recipe;
+        private final int[] counts;
+
+        private BasinPlan(com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.MixingRecipe recipe, int[] counts) {
+            this.recipe = recipe;
+            this.counts = counts;
+        }
+
+        public com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.MixingRecipe recipe() { return recipe; }
+        public int[] counts() { return counts; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof BasinPlan)) return false;
+            BasinPlan other = (BasinPlan) obj;
+            return Objects.equals(recipe, other.recipe)
+                    && Objects.equals(counts, other.counts);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(recipe);
+            return 31 * result + Objects.hashCode(counts);
+        }
+
+        @Override
+        public String toString() {
+            return "BasinPlan[recipe=" + recipe + ", counts=" + counts + "]";
+        }
+    }
     private float progress;
     private float previousProgress;
     private float renderOffset;
@@ -35,8 +70,11 @@ public final class MechanicalPressTileEntity extends KineticTileEntity implement
 
     public float workingSpeed() {
         float speed = getSpeed();
-        if (speed == 0.0F && world instanceof FakeWorld fake
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity contraption) {
+        World fakeCandidate;
+        EntityMovingWorld contraptionCandidate;
+        if (speed == 0.0F && (fakeCandidate = world) instanceof FakeWorld
+                && (contraptionCandidate = ((FakeWorld) fakeCandidate).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity contraption = (BearingContraptionEntity) contraptionCandidate;
             speed = contraption.getSpeed();
         }
         return speed;
@@ -60,14 +98,16 @@ public final class MechanicalPressTileEntity extends KineticTileEntity implement
         if (!running) {
             if (world.getTotalWorldTime() % 10L != 0L) return;
             TileEntity target = world.getTileEntity(pos.down(2));
-            if (target instanceof TransportedItemHolder holder) {
+            if (target instanceof TransportedItemHolder) {
+                TransportedItemHolder holder = (TransportedItemHolder) target;
                 holdTransportedItem(holder);
                 return;
             }
-            if (!(target instanceof BasinTileEntity basin)) {
+            if (!(target instanceof BasinTileEntity)) {
                 tryStartInWorld();
                 return;
             }
+            BasinTileEntity basin = (BasinTileEntity) target;
             BasinPlan upstream = findUpstream(basin, null);
             if (upstream != null) {
                 expectedInput = ItemStack.EMPTY; recipeId = UPSTREAM_PREFIX + upstream.recipe().id(); inputCount = 0;
@@ -114,7 +154,7 @@ public final class MechanicalPressTileEntity extends KineticTileEntity implement
 
     private BasinTileEntity findBasin() {
         TileEntity tile = world.getTileEntity(pos.down(2));
-        return tile instanceof BasinTileEntity basin ? basin : null;
+        return tile instanceof BasinTileEntity ? ((BasinTileEntity) tile) : null;
     }
 
     private void tryStartInWorld() {
@@ -155,7 +195,9 @@ public final class MechanicalPressTileEntity extends KineticTileEntity implement
                 remaining.shrink(1);
                 entity.setItem(remaining);
             }
-            if (world instanceof WorldServer server) {
+            World serverCandidate = world;
+            if (serverCandidate instanceof WorldServer) {
+                WorldServer server = (WorldServer) serverCandidate;
                 server.spawnParticle(EnumParticleTypes.ITEM_CRACK, entity.posX, entity.posY + .125D, entity.posZ,
                         15, .125D, 0D, .125D, .1D, Item.getIdFromItem(input.getItem()), input.getMetadata());
             }
@@ -186,7 +228,8 @@ public final class MechanicalPressTileEntity extends KineticTileEntity implement
 
     private void applyTransported() {
         TileEntity target = world.getTileEntity(pos.down(2));
-        if (!(target instanceof TransportedItemHolder holder)) return;
+        if (!(target instanceof TransportedItemHolder)) return;
+        TransportedItemHolder holder = (TransportedItemHolder) target;
         ItemStack input = holder.getTransportedItem();
         if (input.isEmpty() || !ItemStack.areItemsEqual(expectedInput, input)
                 || !ItemStack.areItemStackTagsEqual(expectedInput, input)) return;
@@ -208,7 +251,7 @@ public final class MechanicalPressTileEntity extends KineticTileEntity implement
         if (basin != null && recipeId.startsWith(UPSTREAM_PREFIX)) {
             BasinPlan plan = findUpstream(basin, recipeId.substring(UPSTREAM_PREFIX.length()));
             if (plan == null) return;
-            var recipe = plan.recipe();
+            UpstreamProcessingRecipes.MixingRecipe recipe = plan.recipe();
             if (!basin.processBatch(plan.counts(), java.util.Collections.singletonList(recipe.itemOutput()), false)) return;
             for (net.minecraftforge.fluids.FluidStack fluid : recipe.fluids()) basin.drainInputFluid(fluid, true);
             if (recipe.fluidOutput() != null) basin.fillOutput(recipe.fluidOutput(), true);
@@ -225,8 +268,8 @@ public final class MechanicalPressTileEntity extends KineticTileEntity implement
     }
     private BasinPlan findUpstream(BasinTileEntity basin, String wanted) {
         TileEntity heater = world.getTileEntity(pos.down(3));
-        int heat = heater instanceof com.cogwork.cogworkbridge.content.processing.burner.BlazeBurnerTileEntity burner ? burner.getProcessingHeat() : 0;
-        for (var recipe : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.compacting()) {
+        int heat = heater instanceof com.cogwork.cogworkbridge.content.processing.burner.BlazeBurnerTileEntity ? ((com.cogwork.cogworkbridge.content.processing.burner.BlazeBurnerTileEntity) heater).getProcessingHeat() : 0;
+        for (UpstreamProcessingRecipes.MixingRecipe recipe : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.compacting()) {
             if (wanted != null && !wanted.equals(recipe.id()) || heat < recipe.heat()) continue;
             int[] counts = com.cogwork.cogworkbridge.content.processing.mixer.MixingRecipes.matchItems(basin, recipe.items());
             if (counts == null) continue;

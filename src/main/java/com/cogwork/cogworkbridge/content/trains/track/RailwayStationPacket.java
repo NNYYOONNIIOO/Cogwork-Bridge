@@ -25,7 +25,8 @@ public final class RailwayStationPacket implements IMessage {
                 if(!player.world.isBlockLoaded(msg.pos)||player.getDistanceSqToCenter(msg.pos)>64D
                         || !player.canPlayerEdit(msg.pos,EnumFacing.UP,player.getHeldItemMainhand()))return;
                 TileEntity tile=player.world.getTileEntity(msg.pos);
-                if(tile instanceof RailwayTargetTile.Station station) {
+                if(tile instanceof RailwayTargetTile.Station) {
+                    RailwayTargetTile.Station station = (RailwayTargetTile.Station) tile;
                     if(msg.assemble) {
                         // A stale GUI cannot silently re-enter assembly or disassemble a train.
                         station.assemble(player);return;

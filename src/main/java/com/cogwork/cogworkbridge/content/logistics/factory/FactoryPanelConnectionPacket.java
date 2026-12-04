@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.factory;
 
+import net.minecraft.tileentity.TileEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.EnumFacing;
@@ -29,20 +30,25 @@ public final class FactoryPanelConnectionPacket implements IMessage {
         @Override public IMessage onMessage(FactoryPanelConnectionPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
+                TileEntity panelCandidate;
                 if (message.destinationSlot > 3 || message.sourceSlot > 3 || message.amount > 64
                         || !player.world.isBlockLoaded(message.destination) || player.getDistanceSq(message.destination) > 256
                         || !player.canPlayerEdit(message.destination, EnumFacing.UP, player.getHeldItemMainhand())
-                        || !(player.world.getTileEntity(message.destination) instanceof FactoryPanelTileEntity panel)) return;
+                        || !((panelCandidate = player.world.getTileEntity(message.destination)) instanceof FactoryPanelTileEntity)) return;
+                FactoryPanelTileEntity panel = (FactoryPanelTileEntity) panelCandidate;
                 if (panel.network(message.destinationSlot) == null || !com.cogwork.cogworkbridge.content.logistics.packager.LogisticsNetworkSecurity.mayInteract(player.world, panel.network(message.destinationSlot), player)) return;
                 if (message.amount == 0) { panel.clearConnections(message.destinationSlot); return; }
                 if (!player.world.isBlockLoaded(message.source) || player.getDistanceSq(message.source) > 64
                         || !player.canPlayerEdit(message.source, EnumFacing.UP, player.getHeldItemMainhand())) return;
-                if (player.world.getTileEntity(message.source) instanceof com.cogwork.cogworkbridge.content.display.DisplayLinkTileEntity link) {
+                TileEntity linkCandidate = player.world.getTileEntity(message.source);
+                if (linkCandidate instanceof com.cogwork.cogworkbridge.content.display.DisplayLinkTileEntity) {
+                    com.cogwork.cogworkbridge.content.display.DisplayLinkTileEntity link = (com.cogwork.cogworkbridge.content.display.DisplayLinkTileEntity) linkCandidate;
                     link.linkFactoryPanel(message.destination, message.destinationSlot, message.sourceSlot == 1);
                     return;
                 }
-                if (!(player.world.getTileEntity(message.source) instanceof FactoryPanelTileEntity sourcePanel)
-                        || sourcePanel.network(message.sourceSlot) == null || !com.cogwork.cogworkbridge.content.logistics.packager.LogisticsNetworkSecurity.mayInteract(player.world, sourcePanel.network(message.sourceSlot), player)) return;
+                TileEntity sourcePanelCandidate = player.world.getTileEntity(message.source);
+                if (!(sourcePanelCandidate instanceof FactoryPanelTileEntity)
+                        || ((FactoryPanelTileEntity) sourcePanelCandidate).network(message.sourceSlot) == null || !com.cogwork.cogworkbridge.content.logistics.packager.LogisticsNetworkSecurity.mayInteract(player.world, ((FactoryPanelTileEntity) sourcePanelCandidate).network(message.sourceSlot), player)) return;
                 panel.connect(message.destinationSlot, message.source, message.sourceSlot, message.amount);
             });
             return null;

@@ -28,27 +28,20 @@ gradle-app.setting
 
 # Build / run logs
 *.log
+/logs/
 
 # Local run data (worlds, options, screenshots)
 run/
 
-# Local JVM scratch files and dependency jars
-.jvm-temp/
-$null
-/libs/*.jar
-!/libs/ponder-legacy-1.7.1.jar
-/assets/
-
-# Internal task history and local audits
-/docs/todo.md
-/docs/HANDOFF*.md
-/docs/history/
-/docs/*audit*
-/docs/item-function-*
-
-# Python cache
-__pycache__/
-*.pyc
-
 # Local maintenance tools
 /tools/
+
+# Only the pinned compile-time JARs are versioned; never commit Create or other local mods.
+/libs/**/*.jar
+!/libs/CraftTweaker2-1.12-4.1.20.699.jar
+!/libs/ponder_legacy-0.3.7-beta-forge.1.jar
+/work/
+
+
+# Locally verified distribution copies
+/dist/

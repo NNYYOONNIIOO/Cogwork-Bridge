@@ -4,6 +4,7 @@ import com.cogwork.cogworkbridge.content.logistics.packager.StockTickerContainer
 import com.cogwork.cogworkbridge.content.logistics.packager.StockTickerOrderPacket;
 import com.cogwork.cogworkbridge.content.logistics.packager.StockOrder;
 import com.cogwork.cogworkbridge.network.ModNetwork;
+import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.GlStateManager;
@@ -40,7 +41,8 @@ public final class StockTickerScreen extends GuiContainer {
         super.initGui();
         address = new GuiTextField(0, fontRenderer, guiLeft + 26, guiTop + 139, 120, 12);
         address.setMaxStringLength(25);
-        if (mc.world.getTileEntity(ticker.position()) instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity tile) address.setText(tile.previousAddress());
+        Object candidateTile = mc.world.getTileEntity(ticker.position());
+        if (candidateTile instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity) address.setText(((com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity) candidateTile).previousAddress());
         suggestions = new LogisticsAddressSuggestions(address);
         amount = new GuiTextField(1, fontRenderer, guiLeft + 151, guiTop + 139, 38, 12);
         amount.setMaxStringLength(4); amount.setText("1");
@@ -73,8 +75,9 @@ public final class StockTickerScreen extends GuiContainer {
             String name = item.getDisplayName().toLowerCase(java.util.Locale.ROOT);
             String registry = item.getItem().getRegistryName() == null ? "" : item.getItem().getRegistryName().toString();
             int category = categoryOf(item, categories);
-            if (category >= 0 && mc.world.getTileEntity(ticker.position()) instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity tile
-                    && tile.categoryHidden(mc.player.getUniqueID(), category)) continue;
+            Object candidateTile;
+            if (category >= 0 && (candidateTile = mc.world.getTileEntity(ticker.position())) instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity
+                    && ((com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity) candidateTile).categoryHidden(mc.player.getUniqueID(), category)) continue;
             if ((query.isEmpty() || name.contains(query) || registry.contains(query))
                     && (selectedCategory < 0 || category == selectedCategory)) visible.add(i);
         }
@@ -90,8 +93,9 @@ public final class StockTickerScreen extends GuiContainer {
         }
     }
     private java.util.List<ItemStack> categories() {
-        return mc.world.getTileEntity(ticker.position()) instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity tile
-                ? tile.categories() : java.util.Collections.emptyList();
+        Object candidateTile = mc.world.getTileEntity(ticker.position());
+        return candidateTile instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity
+                ? ((com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity) candidateTile).categories() : java.util.Collections.emptyList();
     }
     private static int categoryOf(ItemStack item, java.util.List<ItemStack> categories) {
         for (int i = 0; i < categories.size(); i++)
@@ -100,7 +104,7 @@ public final class StockTickerScreen extends GuiContainer {
     }
     @Override public void onGuiClosed() {
         Keyboard.enableRepeatEvents(false);
-        for (var button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         super.onGuiClosed();
     }
     @Override protected void actionPerformed(net.minecraft.client.gui.GuiButton button) {
@@ -120,7 +124,7 @@ public final class StockTickerScreen extends GuiContainer {
             if (button.id == 1) {
                 order.add(new StockOrder.Line(item, requested));
                 java.util.List<StockOrder.Line> normalized = StockOrder.normalize(order); order.clear(); order.addAll(normalized);
-            } else ModNetwork.CHANNEL.sendToServer(new StockTickerOrderPacket(ticker.windowId, java.util.List.of(new StockOrder.Line(item, requested)), address.getText()));
+            } else ModNetwork.CHANNEL.sendToServer(new StockTickerOrderPacket(ticker.windowId, java.util.Collections.singletonList(new StockOrder.Line(item, requested)), address.getText()));
         } catch (NumberFormatException ignored) { }
     }
     @Override protected void keyTyped(char typed, int key) throws IOException {
@@ -148,8 +152,9 @@ public final class StockTickerScreen extends GuiContainer {
         super.mouseClicked(x, y, button);
     }
     @Override public void drawScreen(int x, int y, float partial) {
-        if (mc.world.getTileEntity(ticker.position()) instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity tile)
-            buttonList.get(3).displayString = I18n.format(tile.isLocked() ? "cogworkbridge.stock_ticker.unlock" : "cogworkbridge.stock_ticker.lock");
+        Object candidateTile = mc.world.getTileEntity(ticker.position());
+        if (candidateTile instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity)
+            buttonList.get(3).displayString = I18n.format(((com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity) candidateTile).isLocked() ? "cogworkbridge.stock_ticker.unlock" : "cogworkbridge.stock_ticker.lock");
         super.drawScreen(x, y, partial);
         if (categoryMode) {
             drawRect(guiLeft + 36, guiTop + 35, guiLeft + 218, guiTop + 136, 0xff62584a);
@@ -157,8 +162,9 @@ public final class StockTickerScreen extends GuiContainer {
             for (int row = 0; row < 5 && row + firstCategory < filters.size(); row++) {
                 ItemStack filter = filters.get(row + firstCategory); int lineY = guiTop + 36 + row * 20;
                 itemRender.renderItemAndEffectIntoGUI(filter, guiLeft + 39, lineY);
-                boolean hidden = mc.world.getTileEntity(ticker.position()) instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity tile
-                        && tile.categoryHidden(mc.player.getUniqueID(), row + firstCategory);
+                Object candidateTile2 = mc.world.getTileEntity(ticker.position());
+                boolean hidden = candidateTile2 instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity
+                        && ((com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity) candidateTile2).categoryHidden(mc.player.getUniqueID(), row + firstCategory);
                 fontRenderer.drawString(fontRenderer.trimStringToWidth(filter.getDisplayName(), 150), guiLeft + 58, lineY + 4, hidden ? 0x888888 : 0xffffff);
             }
         }

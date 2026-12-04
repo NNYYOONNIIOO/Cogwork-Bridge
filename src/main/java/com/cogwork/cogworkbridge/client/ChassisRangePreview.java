@@ -23,6 +23,7 @@ import net.minecraftforge.fml.relauncher.Side;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -34,7 +35,7 @@ public final class ChassisRangePreview {
     private static BlockPos cachedPos;
     private static long cachedTick = Long.MIN_VALUE;
     private static boolean cachedBulk;
-    private static Set<BlockPos> selected = Set.of();
+    private static Set<BlockPos> selected = Collections.emptySet();
 
     private ChassisRangePreview() { }
 
@@ -47,7 +48,8 @@ public final class ChassisRangePreview {
                 && mc.player.getHeldItemOffhand().getItem() != AllItems.WRENCH)) return;
         BlockPos pos = mc.objectMouseOver.getBlockPos();
         TileEntity tile = mc.world.getTileEntity(pos);
-        if (!(tile instanceof ChassisTileEntity chassis)) return;
+        if (!(tile instanceof ChassisTileEntity)) return;
+        ChassisTileEntity chassis = (ChassisTileEntity) tile;
         boolean bulk = Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL);
         long tick = mc.world.getTotalWorldTime();
         if (cachedWorld != mc.world || !pos.equals(cachedPos) || cachedBulk != bulk
@@ -103,7 +105,7 @@ public final class ChassisRangePreview {
 
     private static Set<BlockPos> collect(World world, ChassisTileEntity chassis, boolean bulk) {
         Set<BlockPos> blocks = new LinkedHashSet<>();
-        List<ChassisTileEntity> group = bulk ? chassis.collectChassisGroup() : List.of(chassis);
+        List<ChassisTileEntity> group = bulk ? chassis.collectChassisGroup() : Collections.singletonList(chassis);
         ChassisConnectivity.Access access = new ChassisConnectivity.Access() {
             @Override public IBlockState state(BlockPos pos) {
                 return world.isBlockLoaded(pos) ? world.getBlockState(pos) : null;

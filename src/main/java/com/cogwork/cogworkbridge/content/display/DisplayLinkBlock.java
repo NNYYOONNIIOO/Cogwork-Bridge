@@ -11,6 +11,7 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.BlockRenderLayer;
 import net.minecraft.util.EnumBlockRenderType;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
@@ -43,7 +44,7 @@ public final class DisplayLinkBlock extends BlockContainer {
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
         return ((IExtendedBlockState) state).withProperty(POWERED,
-                tile instanceof DisplayLinkTileEntity link && link.isVisuallyPowered());
+                tile instanceof DisplayLinkTileEntity && ((DisplayLinkTileEntity) tile).isVisuallyPowered());
     }
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(FACING).getIndex(); }
     @Override public IBlockState getStateFromMeta(int meta) { return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta)); }
@@ -57,24 +58,35 @@ public final class DisplayLinkBlock extends BlockContainer {
     @Override public TileEntity createNewTileEntity(World world, int meta) { return new DisplayLinkTileEntity(); }
     @Override public boolean isOpaqueCube(IBlockState state) { return false; }
     @Override public boolean isFullCube(IBlockState state) { return false; }
-    @Override public net.minecraft.util.BlockRenderLayer getRenderLayer() { return net.minecraft.util.BlockRenderLayer.TRANSLUCENT; }
+    @Override public BlockRenderLayer getRenderLayer() { return BlockRenderLayer.TRANSLUCENT; }
+    @Override public boolean canRenderInLayer(IBlockState state, BlockRenderLayer layer) {
+        return layer == BlockRenderLayer.CUTOUT_MIPPED || super.canRenderInLayer(state, layer);
+    }
     @Override public EnumBlockRenderType getRenderType(IBlockState state) { return EnumBlockRenderType.MODEL; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING)) {
-            case UP -> new AxisAlignedBB(.125, 0, .125, .875, .375, .875);
-            case DOWN -> new AxisAlignedBB(.125, .625, .125, .875, 1, .875);
-            case NORTH -> new AxisAlignedBB(.125, .125, .625, .875, .875, 1);
-            case SOUTH -> new AxisAlignedBB(.125, .125, 0, .875, .875, .375);
-            case WEST -> new AxisAlignedBB(.625, .125, .125, 1, .875, .875);
-            case EAST -> new AxisAlignedBB(0, .125, .125, .375, .875, .875);
-        };
+        switch (state.getValue(FACING)) {
+            case UP:
+                return new AxisAlignedBB(.125, 0, .125, .875, .375, .875);
+            case DOWN:
+                return new AxisAlignedBB(.125, .625, .125, .875, 1, .875);
+            case NORTH:
+                return new AxisAlignedBB(.125, .125, .625, .875, .875, 1);
+            case SOUTH:
+                return new AxisAlignedBB(.125, .125, 0, .875, .875, .375);
+            case WEST:
+                return new AxisAlignedBB(.625, .125, .125, 1, .875, .875);
+            case EAST:
+                return new AxisAlignedBB(0, .125, .125, .375, .875, .875);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                                EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.isSneaking() || !player.getHeldItem(hand).isEmpty()) return false;
         if (world.isRemote) {
             TileEntity tile = world.getTileEntity(pos);
-            if (tile instanceof DisplayLinkTileEntity link && link.hasTarget()) CogworkBridge.proxy.openDisplayLinkScreen(pos);
+            if (tile instanceof DisplayLinkTileEntity && ((DisplayLinkTileEntity) tile).hasTarget()) CogworkBridge.proxy.openDisplayLinkScreen(pos);
             else player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation("gui.cogworkbridge.display.invalid"), true);
         }
         return true;

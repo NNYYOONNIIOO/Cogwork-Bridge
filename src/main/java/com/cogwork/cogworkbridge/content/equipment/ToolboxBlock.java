@@ -38,7 +38,9 @@ public final class ToolboxBlock extends BlockContainer {
     @Override public boolean isFullCube(IBlockState state) { return false; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) { return new AxisAlignedBB(.125D, 0, .125D, .875D, .75D, .875D); }
     @Override public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack stack) {
-        if (world.getTileEntity(pos) instanceof ToolboxTileEntity tile) {
+        TileEntity tileCandidate = world.getTileEntity(pos);
+        if (tileCandidate instanceof ToolboxTileEntity) {
+            ToolboxTileEntity tile = (ToolboxTileEntity) tileCandidate;
             if (stack.hasTagCompound() && stack.getTagCompound().hasKey("Toolbox", 10)) {
                 NBTTagCompound data = stack.getTagCompound().getCompoundTag("Toolbox").copy();
                 data.setInteger("x", pos.getX()); data.setInteger("y", pos.getY()); data.setInteger("z", pos.getZ());
@@ -49,7 +51,9 @@ public final class ToolboxBlock extends BlockContainer {
     }
     private ItemStack asStack(IBlockAccess world, BlockPos pos) {
         ItemStack result = new ItemStack(this);
-        if (world.getTileEntity(pos) instanceof ToolboxTileEntity tile) {
+        TileEntity tileCandidate2 = world.getTileEntity(pos);
+        if (tileCandidate2 instanceof ToolboxTileEntity) {
+            ToolboxTileEntity tile = (ToolboxTileEntity) tileCandidate2;
             result.setTagInfo("Toolbox", tile.writeToNBT(new NBTTagCompound()));
             if (tile.hasCustomName()) result.setStackDisplayName(tile.getName());
         }
@@ -62,10 +66,16 @@ public final class ToolboxBlock extends BlockContainer {
         if (player.isSneaking() || player instanceof net.minecraftforge.common.util.FakePlayer) return false;
         int dye = SeatBlock.dyeColor(player.getHeldItem(hand));
         if (dye >= 0 && dye != color) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof ToolboxTileEntity tile) {
+            TileEntity tileCandidate3;
+            if (!world.isRemote && (tileCandidate3 = world.getTileEntity(pos)) instanceof ToolboxTileEntity) {
+                ToolboxTileEntity tile = (ToolboxTileEntity) tileCandidate3;
                 NBTTagCompound data = tile.writeToNBT(new NBTTagCompound());
                 world.setBlockState(pos, AllBlocks.TOOLBOXES[dye].getDefaultState().withProperty(FACING, state.getValue(FACING)), 3);
-                if (world.getTileEntity(pos) instanceof ToolboxTileEntity replacement) { replacement.readFromNBT(data); replacement.markDirty(); }
+                TileEntity replacementCandidate = world.getTileEntity(pos);
+                if (replacementCandidate instanceof ToolboxTileEntity) {
+                    ToolboxTileEntity replacement = (ToolboxTileEntity) replacementCandidate;
+                    replacement.readFromNBT(data); replacement.markDirty();
+                }
             }
             return true;
         }
@@ -77,6 +87,7 @@ public final class ToolboxBlock extends BlockContainer {
     }
     @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
     @Override public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
-        return world.getTileEntity(pos) instanceof ToolboxTileEntity tile ? net.minecraft.inventory.Container.calcRedstoneFromInventory(tile) : 0;
+        TileEntity tileCandidate4 = world.getTileEntity(pos);
+        return tileCandidate4 instanceof ToolboxTileEntity ? net.minecraft.inventory.Container.calcRedstoneFromInventory(((ToolboxTileEntity) tileCandidate4)) : 0;
     }
 }

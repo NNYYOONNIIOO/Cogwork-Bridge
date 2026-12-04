@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.mounted;
 
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import net.minecraft.entity.Entity;
@@ -31,8 +32,9 @@ public final class MinecartCouplingEvents {
     public static void interactAt(PlayerInteractEvent.EntityInteractSpecific event) { interact(event, event.getTarget()); }
     private static void interact(PlayerInteractEvent event, Entity target) {
         EntityPlayer player = event.getEntityPlayer();
-        if (!(target instanceof EntityMinecart cart) || cart.isDead
+        if (!(target instanceof EntityMinecart) || ((EntityMinecart) target).isDead
                 || target instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity) return;
+        EntityMinecart cart = (EntityMinecart) target;
         ItemStack held = player.getHeldItem(event.getHand());
         if (held.getItem() != AllItems.MINECART_COUPLING && held.getItem() != AllItems.WRENCH) return;
         if (player.world.isRemote) return;
@@ -56,8 +58,9 @@ public final class MinecartCouplingEvents {
                 } else {
                     SELECTIONS.remove(player);
                     Entity other = world.getEntityFromUuid(chosen);
-                    if (!(other instanceof EntityMinecart first) || first.isDead) status(player, "unloaded");
+                    if (!(other instanceof EntityMinecart) || ((EntityMinecart) other).isDead) status(player, "unloaded");
                     else {
+                        EntityMinecart first = (EntityMinecart) other;
                         int length = Math.max(2, (int) first.getDistance(cart));
                         if (length > 32) status(player, "too_far");
                         else if (data.degree(first.getUniqueID()) >= 2 || data.degree(cart.getUniqueID()) >= 2)
@@ -78,11 +81,21 @@ public final class MinecartCouplingEvents {
         player.sendStatusMessage(new TextComponentTranslation("cogworkbridge.minecart_coupling." + key), true);
     }
     @SubscribeEvent public static void tracking(PlayerEvent.StartTracking event) {
-        if (event.getEntityPlayer() instanceof EntityPlayerMP player && event.getTarget() instanceof EntityMinecart cart)
-            MinecartCouplingData.get(player.world).sync(player, cart.getUniqueID());
+        EntityPlayer playerCandidate = event.getEntityPlayer();
+        Entity cartCandidate;
+        if (playerCandidate instanceof EntityPlayerMP && (cartCandidate = event.getTarget()) instanceof EntityMinecart)
+            {
+                EntityPlayerMP player = (EntityPlayerMP) playerCandidate;
+                EntityMinecart cart = (EntityMinecart) cartCandidate;
+                MinecartCouplingData.get(player.world).sync(player, cart.getUniqueID());
+            }
     }
     @SubscribeEvent public static void tick(TickEvent.WorldTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.world instanceof WorldServer world)
-            MinecartCouplingData.get(world).tick(world);
+        World worldCandidate;
+        if (event.phase == TickEvent.Phase.END && (worldCandidate = event.world) instanceof WorldServer)
+            {
+                WorldServer world = (WorldServer) worldCandidate;
+                MinecartCouplingData.get(world).tick(world);
+            }
     }
 }

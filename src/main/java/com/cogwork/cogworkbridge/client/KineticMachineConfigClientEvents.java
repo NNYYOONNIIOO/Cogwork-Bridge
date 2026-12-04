@@ -53,7 +53,7 @@ public final class KineticMachineConfigClientEvents {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.player == null || hit == null) return false;
         KineticMachineConfig config = KineticMachineConfig.forTile(tile);
-        boolean waiting = tile instanceof MechanicalBearingTileEntity bearing && bearing.isAwaitingUpdate();
+        boolean waiting = tile instanceof MechanicalBearingTileEntity && ((MechanicalBearingTileEntity) tile).isAwaitingUpdate();
         boolean sideControl = config != null && hit.sideHit != null && !mc.player.isSneaking()
                 && (config == KineticMachineConfig.CART_ASSEMBLER
                     || mc.player.getHeldItemMainhand().isEmpty() && mc.player.getHeldItemOffhand().isEmpty())
@@ -77,8 +77,8 @@ public final class KineticMachineConfigClientEvents {
         BlockPos target = cart != null ? cart.pos : mc.objectMouseOver.getBlockPos();
         TileEntity tile = mc.world.getTileEntity(target);
         KineticMachineConfig config = KineticMachineConfig.forTile(tile);
-        boolean waiting = tile instanceof MechanicalBearingTileEntity bearing
-                && bearing.isAwaitingUpdate();
+        boolean waiting = tile instanceof MechanicalBearingTileEntity
+                && ((MechanicalBearingTileEntity) tile).isAwaitingUpdate();
         EnumFacing side = cart != null ? cart.side : mc.objectMouseOver.sideHit;
         Vec3d hit = cart != null ? cart.hit : mc.objectMouseOver.hitVec;
         IBlockState state = mc.world.getBlockState(target);
@@ -99,19 +99,23 @@ public final class KineticMachineConfigClientEvents {
         }
         if (sideControl) {
             if (config == KineticMachineConfig.MECHANICAL_BEARING) {
-                String modeKey = switch (((MechanicalBearingTileEntity) tile).getRotationMode()) {
-                    case ROTATE_PLACE -> "gui.cogworkbridge.kinetic.bearing.rotate_place";
-                    case ROTATE_PLACE_RETURNED -> "gui.cogworkbridge.kinetic.bearing.rotate_return";
-                    case ROTATE_NEVER_PLACE -> "gui.cogworkbridge.kinetic.bearing.never_place";
-                };
+                String modeKey;
+                switch (((MechanicalBearingTileEntity) tile).getRotationMode()) {
+                    case ROTATE_PLACE: modeKey = "gui.cogworkbridge.kinetic.bearing.rotate_place"; break;
+                    case ROTATE_PLACE_RETURNED: modeKey = "gui.cogworkbridge.kinetic.bearing.rotate_return"; break;
+                    case ROTATE_NEVER_PLACE: modeKey = "gui.cogworkbridge.kinetic.bearing.never_place"; break;
+                    default: throw new IncompatibleClassChangeError();
+                }
                 lines.add(I18n.format("gui.cogworkbridge.kinetic.bearing.current",
                         I18n.format(modeKey)));
             } else if (config == KineticMachineConfig.MECHANICAL_ROLLER) {
-                String modeKey = switch (((MechanicalRollerTileEntity) tile).getMode()) {
-                    case TUNNEL_PAVE -> "gui.cogworkbridge.kinetic.roller.tunnel_pave";
-                    case STRAIGHT_FILL -> "gui.cogworkbridge.kinetic.roller.straight_fill";
-                    case WIDE_FILL -> "gui.cogworkbridge.kinetic.roller.wide_fill";
-                };
+                String modeKey;
+                switch (((MechanicalRollerTileEntity) tile).getMode()) {
+                    case TUNNEL_PAVE: modeKey = "gui.cogworkbridge.kinetic.roller.tunnel_pave"; break;
+                    case STRAIGHT_FILL: modeKey = "gui.cogworkbridge.kinetic.roller.straight_fill"; break;
+                    case WIDE_FILL: modeKey = "gui.cogworkbridge.kinetic.roller.wide_fill"; break;
+                    default: throw new IncompatibleClassChangeError();
+                }
                 lines.add(I18n.format("gui.cogworkbridge.kinetic.roller.current", I18n.format(modeKey)));
             } else if (config == KineticMachineConfig.MECHANICAL_ARM) {
                 lines.add(I18n.format("gui.cogworkbridge.arm.current",
@@ -295,8 +299,10 @@ public final class KineticMachineConfigClientEvents {
             return side.getAxis() == facing.getAxis() ? null
                     : center.subtract(new Vec3d(facing.getDirectionVec()).scale(0.125D));
         }
+        Object candidatePiston;
         if (config == KineticMachineConfig.MECHANICAL_PISTON
-                && state.getBlock() instanceof com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock piston) {
+                && (candidatePiston = state.getBlock()) instanceof com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock) {
+                    com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock piston = (com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock) candidatePiston;
             EnumFacing facing = state.getValue(com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock.FACING);
             return side.getAxis() == facing.getAxis() || side.getAxis() == piston.getAxis(state)
                     ? null : center.subtract(new Vec3d(facing.getDirectionVec()).scale(2D / 16D));
@@ -323,9 +329,10 @@ public final class KineticMachineConfigClientEvents {
             }
             return center.subtract(new Vec3d(facing.getDirectionVec()).scale(0.0625D));
         }
+        Object candidateController;
         if (config == KineticMachineConfig.SPEED_CONTROLLER
-                && state.getBlock() instanceof SpeedControllerBlock controller
-                && side.getAxis().isHorizontal() && side.getAxis() != controller.getAxis(state)) {
+                && (candidateController = state.getBlock()) instanceof SpeedControllerBlock
+                && side.getAxis().isHorizontal() && side.getAxis() != ((SpeedControllerBlock) candidateController).getAxis(state)) {
             return center.add(0.0D, 3.0D / 16.0D, 0.0D);
         }
         if (config == KineticMachineConfig.MECHANICAL_ROLLER
@@ -348,11 +355,12 @@ public final class KineticMachineConfigClientEvents {
         double x = Math.abs(center.x - hit.x);
         double y = Math.abs(center.y - hit.y);
         double z = Math.abs(center.z - hit.z);
-        return switch (side.getAxis()) {
-            case X -> y <= 0.25D && z <= 0.25D;
-            case Y -> x <= 0.25D && z <= 0.25D;
-            case Z -> x <= 0.25D && y <= 0.25D;
-        };
+        switch (side.getAxis()) {
+            case X: return y <= 0.25D && z <= 0.25D;
+            case Y: return x <= 0.25D && z <= 0.25D;
+            case Z: return x <= 0.25D && y <= 0.25D;
+            default: throw new IncompatibleClassChangeError();
+        }
     }
 
     @SubscribeEvent

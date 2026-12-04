@@ -27,8 +27,11 @@ public final class MechanicalRollerRenderer extends TileEntitySpecialRenderer<Me
         EnumFacing facing = state.getValue(MechanicalRollerBlock.FACING);
         float speed = 0.0F;
         World timeWorld = world;
-        if (world instanceof FakeWorld fakeWorld
-                && fakeWorld.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity contraption) {
+        Object candidateContraption;
+        if (world instanceof FakeWorld
+                && (candidateContraption = ((FakeWorld) world).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    FakeWorld fakeWorld = (FakeWorld) world;
+                    BearingContraptionEntity contraption = (BearingContraptionEntity) candidateContraption;
             speed = tile.movingAnimationSpeed(contraption, facing);
             timeWorld = fakeWorld.getParentWorld();
         }

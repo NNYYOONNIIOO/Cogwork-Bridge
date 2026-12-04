@@ -28,8 +28,10 @@ public final class TurntableClientEvents {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.player == null || mc.world == null || mc.playerController == null || mc.isGamePaused() || !mc.player.onGround) return;
         BlockPos pos = new BlockPos(mc.player.posX, mc.player.posY - .2D, mc.player.posZ);
+        Object candidateTable;
         if (!(mc.world.getBlockState(pos).getBlock() instanceof TurntableBlock)
-                || !(mc.world.getTileEntity(pos) instanceof TurntableTileEntity table)) return;
+                || !((candidateTable = mc.world.getTileEntity(pos)) instanceof TurntableTileEntity)) return;
+        TurntableTileEntity table = (TurntableTileEntity) candidateTable;
 
         float speed = table.getSpeed() * (2F / 3F) * elapsedTicks;
         if (speed == 0F) return;

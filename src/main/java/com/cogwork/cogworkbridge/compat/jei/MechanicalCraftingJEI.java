@@ -43,7 +43,7 @@ public final class MechanicalCraftingJEI {
     public static void register(IModRegistry registry) {
         registry.handleRecipes(Wrapper.class, recipe -> recipe, UID);
         List<Wrapper> recipes = new ArrayList<>();
-        for (var recipe : UpstreamProcessingRecipes.mechanicalCrafting()) recipes.add(new Wrapper(recipe));
+        for (UpstreamProcessingRecipes.MechanicalRecipe recipe : UpstreamProcessingRecipes.mechanicalCrafting()) recipes.add(new Wrapper(recipe));
         registry.addRecipes(recipes, UID);
         registry.addRecipeCatalyst(new ItemStack(AllBlocks.MECHANICAL_CRAFTER), UID);
     }
@@ -78,7 +78,7 @@ public final class MechanicalCraftingJEI {
         @Override public IDrawable getIcon() { return null; }
 
         @Override public void setRecipe(IRecipeLayout layout, Wrapper wrapper, IIngredients ingredients) {
-            var recipe = wrapper.recipe;
+            UpstreamProcessingRecipes.MechanicalRecipe recipe = wrapper.recipe;
             float scale = Math.min(1F, 96F / (19F * Math.max(recipe.width(), recipe.height())));
             int size = Math.max(1, Math.round(16F * scale));
             float step = 19F * scale;

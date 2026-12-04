@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.display;
 
+import net.minecraft.block.Block;
+import java.util.Objects;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
@@ -48,7 +50,38 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
     private BlockPos lastOutputTarget;
     private int lastOutputStart = -1;
     private final List<LinkedPanel> linkedPanels = new ArrayList<>();
-    private record LinkedPanel(BlockPos pos, int slot) { }
+    private static final class LinkedPanel {
+        private final BlockPos pos;
+        private final int slot;
+
+        private LinkedPanel(BlockPos pos, int slot) {
+            this.pos = pos;
+            this.slot = slot;
+        }
+
+        public BlockPos pos() { return pos; }
+        public int slot() { return slot; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof LinkedPanel)) return false;
+            LinkedPanel other = (LinkedPanel) obj;
+            return Objects.equals(pos, other.pos)
+                    && slot == other.slot;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            return 31 * result + slot;
+        }
+
+        @Override
+        public String toString() {
+            return "LinkedPanel[pos=" + pos + ", slot=" + slot + "]";
+        }
+    }
 
     public int getMode() { return mode; }
     public boolean isVisuallyPowered() { return observedPower; }
@@ -141,17 +174,19 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
         if (source instanceof KineticTileEntity) { modes.add(1); modes.add(2); }
         if (source instanceof com.cogwork.cogworkbridge.content.kinetics.clock.CuckooClockTileEntity) modes.add(20);
         if (source instanceof NixieTubeTileEntity) modes.add(9);
+        Block contactCandidate;
         if (source instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactTileEntity
-                && world.getBlockState(getSourcePosition()).getBlock() instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactBlock contact
-                && contact.isElevator()) modes.add(17);
+                && (contactCandidate = world.getBlockState(getSourcePosition()).getBlock()) instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactBlock
+                && ((com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactBlock) contactCandidate).isElevator()) modes.add(17);
         if (source instanceof net.minecraft.tileentity.TileEntityEnchantmentTable) modes.add(13);
         if (source instanceof net.minecraft.tileentity.TileEntityCommandBlock) modes.add(14);
         if (source instanceof com.cogwork.cogworkbridge.content.logistics.tunnel.BeltTunnelTileEntity) { modes.add(15); modes.add(16); }
+        Block detectorCandidate;
         if (source instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity
-                && world.getBlockState(getSourcePosition()).getBlock() instanceof com.cogwork.cogworkbridge.content.redstone.DetectorBlock detector
-                && !detector.isThreshold()) modes.add(18);
+                && (detectorCandidate = world.getBlockState(getSourcePosition()).getBlock()) instanceof com.cogwork.cogworkbridge.content.redstone.DetectorBlock
+                && !((com.cogwork.cogworkbridge.content.redstone.DetectorBlock) detectorCandidate).isThreshold()) modes.add(18);
         if (!linkedPanels.isEmpty() || source instanceof com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity) modes.add(19);
-        if (source instanceof com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity tank && tank.isBoiler()) modes.add(10);
+        if (source instanceof com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity && ((com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity) source).isBoiler()) modes.add(10);
         TileEntity contents = contentTile(getSourcePosition());
         EnumFacing contentsSide = contentSide(getSourcePosition(), facing);
         boolean fluids = contents != null && (contents.hasCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, contentsSide)
@@ -164,17 +199,18 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
             if (!(source instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity)) modes.add(7);
             modes.add(11);
         }
-        if (fluids || items || source instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity detector
-                && detector.targetType() != 0) modes.add(8);
+        if (fluids || items || source instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity
+                && ((com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity) source).targetType() != 0) modes.add(8);
         Collections.sort(modes);
         return modes;
     }
     public void setTarget(BlockPos target) { offset = target.subtract(pos); changed(); }
     /** Connect a selected factory gauge on the same surface to this display link. */
     public boolean linkFactoryPanel(BlockPos panelPos, int slot, boolean remove) {
+        TileEntity panelCandidate;
         if (world == null || world.isRemote || slot < 0 || slot > 3 || !world.isBlockLoaded(panelPos)
-                || !(world.getTileEntity(panelPos) instanceof com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity panel)
-                || !panel.active(slot) || pos.distanceSq(panelPos) >= 256
+                || !((panelCandidate = world.getTileEntity(panelPos)) instanceof com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity)
+                || !((com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity) panelCandidate).active(slot) || pos.distanceSq(panelPos) >= 256
                 || !(world.getBlockState(pos).getBlock() instanceof DisplayLinkBlock)
                 || !(world.getBlockState(panelPos).getBlock() instanceof com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelBlock)) return false;
         EnumFacing facing = world.getBlockState(pos).getValue(DisplayLinkBlock.FACING);
@@ -249,11 +285,12 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
         if (!world.isBlockLoaded(sourcePos) || !world.isBlockLoaded(targetPos)) return;
         if (!externallyPowered()) return;
         TileEntity target = world.getTileEntity(targetPos);
+        TileEntity tankCandidate;
         List<String> values = mode >= 21 && mode <= 23 ? com.cogwork.cogworkbridge.content.trains.track.RailwayDisplayData.read(world.getTileEntity(sourcePos),mode,label,getTargetColumns(),trainNamePercent,platformChars)
                 : mode == 14 ? readScoreboard()
                 : mode == 19 ? factoryStatus(sourcePos)
-                : mode == 10 && world.getTileEntity(sourcePos) instanceof com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity tank
-                ? boilerStatus(tank)
+                : mode == 10 && (tankCandidate = world.getTileEntity(sourcePos)) instanceof com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity
+                ? boilerStatus(((com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity) tankCandidate))
                 : mode == 11 || mode == 12
                 ? readList(sourcePos, facing, mode == 12)
                 : Collections.singletonList(readSource(sourcePos, facing));
@@ -273,18 +310,23 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
             if (reservationTarget != null) {
                 if (i == 0) reserveLine(reservationTarget, line);
                 else if (lineReserved(reservationTarget, line)
-                        || target instanceof DisplayBoardTileEntity board && board.isLineManual(line)) break;
+                        || target instanceof DisplayBoardTileEntity && ((DisplayBoardTileEntity) target).isLineManual(line)) break;
             }
             wroteAdvancementLine |= target instanceof DisplayTarget || LecternDisplayTarget.supports(target) || target instanceof TileEntitySign;
-            if (target instanceof DisplayTarget display) display.acceptDisplayText(line, value);
+            if (target instanceof DisplayTarget) {
+                DisplayTarget display = (DisplayTarget) target;
+                display.acceptDisplayText(line, value);
+            }
             else if (LecternDisplayTarget.supports(target)) LecternDisplayTarget.accept(target, line, value);
-            else if (target instanceof TileEntitySign sign && line < sign.signText.length
-                    && !sign.signText[line].getUnformattedText().equals(value)) {
+            else if (target instanceof TileEntitySign && line < ((TileEntitySign) target).signText.length
+                    && !((TileEntitySign) target).signText[line].getUnformattedText().equals(value)) {
+                        TileEntitySign sign = (TileEntitySign) target;
                 sign.signText[line] = new TextComponentString(value);
                 signChanged = true;
             }
         }
-        if (signChanged && target instanceof TileEntitySign sign) {
+        if (signChanged && target instanceof TileEntitySign) {
+            TileEntitySign sign = (TileEntitySign) target;
             sign.markDirty();
             world.notifyBlockUpdate(targetPos, world.getBlockState(targetPos), world.getBlockState(targetPos), 3);
         }
@@ -324,9 +366,9 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
         if (!owner.equals(pos)) {
             if (!world.isBlockLoaded(owner)) return true;
             TileEntity other = world.getTileEntity(owner);
-            if (other instanceof DisplayLinkTileEntity link && link.hasTarget() && link.getTargetLine() == line
-                    && world.isBlockLoaded(link.getTargetPosition())
-                    && reservationTarget(world.getTileEntity(link.getTargetPosition())) == target) return true;
+            if (other instanceof DisplayLinkTileEntity && ((DisplayLinkTileEntity) other).hasTarget() && ((DisplayLinkTileEntity) other).getTargetLine() == line
+                    && world.isBlockLoaded(((DisplayLinkTileEntity) other).getTargetPosition())
+                    && reservationTarget(world.getTileEntity(((DisplayLinkTileEntity) other).getTargetPosition())) == target) return true;
         }
         reservations.removeTag(key);
         if (reservations.isEmpty()) data.removeTag("CogworkBridgeDisplayLinks");
@@ -346,11 +388,19 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
         if (!linkedPanels.isEmpty()) {
             for (LinkedPanel entry : linkedPanels) {
                 if (!world.isBlockLoaded(entry.pos())) continue;
-                if (world.getTileEntity(entry.pos()) instanceof com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity panel)
-                    appendFactoryStatus(result, panel, entry.slot());
+                TileEntity panelCandidate2 = world.getTileEntity(entry.pos());
+                if (panelCandidate2 instanceof com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity)
+                    {
+                        com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity panel = (com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity) panelCandidate2;
+                        appendFactoryStatus(result, panel, entry.slot());
+                    }
             }
-        } else if (world.getTileEntity(sourcePos) instanceof com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity panel) {
+        } else {
+            TileEntity panelCandidate3 = world.getTileEntity(sourcePos);
+            if (panelCandidate3 instanceof com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity) {
+            com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity panel = (com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity) panelCandidate3;
             for (int slot = 0; slot < 4; slot++) appendFactoryStatus(result, panel, slot);
+        }
         }
         return result;
     }
@@ -391,8 +441,9 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
                 ? com.cogwork.cogworkbridge.content.redstone.DetectorBlock.target(world.getBlockState(sourcePos)).getOpposite() : fallback;
     }
     private ItemStack contentFilter(BlockPos sourcePos) {
-        return world.getTileEntity(sourcePos) instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity detector
-                ? detector.getFilter() : ItemStack.EMPTY;
+        TileEntity detectorCandidate2 = world.getTileEntity(sourcePos);
+        return detectorCandidate2 instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity
+                ? ((com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity) detectorCandidate2).getFilter() : ItemStack.EMPTY;
     }
     private List<String> readList(BlockPos sourcePos, EnumFacing side, boolean fluids) {
         TileEntity tile = contentTile(sourcePos);
@@ -414,9 +465,12 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
                 ItemStack stack = handler.getStackInSlot(i);
                 if (!stack.isEmpty() && com.cogwork.cogworkbridge.content.fluids.ListFilterItem.matchesItem(filter, stack)) counts.merge(stack.getDisplayName(), (long) stack.getCount(), Long::sum);
             }
-            else if (tile instanceof IInventory inventory) for (int i = 0; i < inventory.getSizeInventory(); i++) {
+            else if (tile instanceof IInventory) {
+                IInventory inventory = (IInventory) tile;
+                for (int i = 0; i < inventory.getSizeInventory(); i++) {
                 ItemStack stack = inventory.getStackInSlot(i);
                 if (!stack.isEmpty() && com.cogwork.cogworkbridge.content.fluids.ListFilterItem.matchesItem(filter, stack)) counts.merge(stack.getDisplayName(), (long) stack.getCount(), Long::sum);
+            }
             }
         }
         List<Map.Entry<String, Long>> ordered = new ArrayList<>(counts.entrySet());
@@ -446,30 +500,40 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
             return "";
         }
         if (selected == 0) {
+            Block contactCandidate2;
             if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactTileEntity
-                    && world.getBlockState(sourcePos).getBlock() instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactBlock contact
-                    && contact.isElevator()) selected = 17;
+                    && (contactCandidate2 = world.getBlockState(sourcePos).getBlock()) instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactBlock
+                    && ((com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactBlock) contactCandidate2).isElevator()) selected = 17;
             else if (tile instanceof NixieTubeTileEntity) selected = 9;
             else if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.clock.CuckooClockTileEntity) selected = 6;
             else if (tile instanceof KineticTileEntity) selected = 1;
-            else if (tile instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity detector
-                    && detector.targetType() != 0) selected = 8;
+            else if (tile instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity
+                    && ((com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity) tile).targetType() != 0) selected = 8;
             else if (tile != null && tile.hasCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side)) selected = 4;
             else if (tile != null && (tile.hasCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side) || tile instanceof IInventory)) selected = 5;
             else selected = 3;
         }
-        if (selected == 1 && tile instanceof KineticTileEntity kinetic)
-            return String.format(Locale.ROOT, "%.0f RPM", alternateFormat ? kinetic.getSpeed() : Math.abs(kinetic.getSpeed()));
-        if (selected == 2 && tile instanceof KineticTileEntity kinetic) {
+        if (selected == 1 && tile instanceof KineticTileEntity)
+            {
+                KineticTileEntity kinetic = (KineticTileEntity) tile;
+                return String.format(Locale.ROOT, "%.0f RPM", alternateFormat ? kinetic.getSpeed() : Math.abs(kinetic.getSpeed()));
+            }
+        if (selected == 2 && tile instanceof KineticTileEntity) {
+            KineticTileEntity kinetic = (KineticTileEntity) tile;
             float stress = kinetic.getNetworkStress(), capacity = kinetic.getNetworkCapacity();
             double fraction = capacity <= 0 ? 0 : stress / capacity;
-            return switch (rateInterval) {
-                case 0 -> progressBar(fraction);
-                case 1 -> String.format(Locale.ROOT, "%.0f%%", 100D * fraction);
-                case 2 -> String.format(Locale.ROOT, "%.0f SU", stress);
-                case 3 -> String.format(Locale.ROOT, "%.0f SU", capacity);
-                default -> String.format(Locale.ROOT, "%.0f SU", capacity - stress);
-            };
+            switch (rateInterval) {
+                case 0:
+                    return progressBar(fraction);
+                case 1:
+                    return String.format(Locale.ROOT, "%.0f%%", 100D * fraction);
+                case 2:
+                    return String.format(Locale.ROOT, "%.0f SU", stress);
+                case 3:
+                    return String.format(Locale.ROOT, "%.0f SU", capacity);
+                default:
+                    return String.format(Locale.ROOT, "%.0f SU", capacity - stress);
+            }
         }
         if (selected == 3) {
             int power = world.getRedstonePowerFromNeighbors(sourcePos);
@@ -481,7 +545,8 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
             }
             return alternateFormat ? progressBar(power / 15D) : Integer.toString(power);
         }
-        if (selected == 8 && tile instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity detector && detector.targetType() != 0) {
+        if (selected == 8 && tile instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity && ((com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity) tile).targetType() != 0) {
+            com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity detector = (com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity) tile;
             double fraction = detector.getMaximum() <= 0 ? 0D : Math.max(0D, detector.getAmount()) / detector.getMaximum();
             return alternateFormat ? progressBar(fraction) : String.format(Locale.ROOT, "%.0f%%", 100D * fraction);
         }
@@ -509,13 +574,17 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
             if (handler != null) for (int i = 0; i < handler.getSlots(); i++) {
                 ItemStack stack = handler.getStackInSlot(i);
                 if (com.cogwork.cogworkbridge.content.fluids.ListFilterItem.matchesItem(filter, stack)) count += stack.getCount();
-            } else if (tile instanceof IInventory inv) for (int i = 0; i < inv.getSizeInventory(); i++) {
+            } else if (tile instanceof IInventory) {
+                IInventory inv = (IInventory) tile;
+                for (int i = 0; i < inv.getSizeInventory(); i++) {
                 ItemStack stack = inv.getStackInSlot(i);
                 if (com.cogwork.cogworkbridge.content.fluids.ListFilterItem.matchesItem(filter, stack)) count += stack.getCount();
             }
+            }
             return Integer.toString(count);
         }
-        if (selected == 20 && tile instanceof com.cogwork.cogworkbridge.content.kinetics.clock.CuckooClockTileEntity clock) {
+        if (selected == 20 && tile instanceof com.cogwork.cogworkbridge.content.kinetics.clock.CuckooClockTileEntity) {
+            com.cogwork.cogworkbridge.content.kinetics.clock.CuckooClockTileEntity clock = (com.cogwork.cogworkbridge.content.kinetics.clock.CuckooClockTileEntity) tile;
             if (clock.getSpeed() == 0) return "--:--";
             if (stopwatchStart < 0) { stopwatchStart=world.getTotalWorldTime(); markDirty(); }
             long seconds=Math.max(0,world.getTotalWorldTime()-stopwatchStart)/20;
@@ -523,7 +592,7 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
             return hours==0 ? String.format(Locale.ROOT,"%2d:%02d",minutes,seconds) : String.format(Locale.ROOT,"%2d:%02d:%02d",hours,minutes,seconds);
         }
         if (selected == 6) {
-            if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.clock.CuckooClockTileEntity clock && clock.getSpeed()==0) return "--:--";
+            if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.clock.CuckooClockTileEntity && ((com.cogwork.cogworkbridge.content.kinetics.clock.CuckooClockTileEntity) tile).getSpeed()==0) return "--:--";
             long ticks = Math.floorMod(world.getWorldTime() + 6000L, 24000L);
             long hours = ticks / 1000L, minutes = (ticks % 1000L) * 60L / 1000L;
             if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.clock.CuckooClockTileEntity) minutes = minutes / 5L * 5L;
@@ -537,11 +606,14 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
             for (int i = 0; i < 32 && world.isBlockLoaded(current); i++, current = current.offset(side.getOpposite())) {
                 TileEntity candidate = world.getTileEntity(current);
                 ItemStack stack;
-                if (candidate instanceof com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity belt) {
+                if (candidate instanceof com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity) {
+                    com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity belt = (com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity) candidate;
                     stack = Math.abs(belt.renderPosition(1F) - .5F) <= .25F ? belt.getCarried() : ItemStack.EMPTY;
-                } else if (candidate instanceof com.cogwork.cogworkbridge.content.logistics.transport.TransportedItemHolder holder) {
+                } else if (candidate instanceof com.cogwork.cogworkbridge.content.logistics.transport.TransportedItemHolder) {
+                    com.cogwork.cogworkbridge.content.logistics.transport.TransportedItemHolder holder = (com.cogwork.cogworkbridge.content.logistics.transport.TransportedItemHolder) candidate;
                     stack = holder.getTransportedItem();
-                } else if (candidate instanceof com.cogwork.cogworkbridge.content.logistics.ejector.EjectorTileEntity ejector) {
+                } else if (candidate instanceof com.cogwork.cogworkbridge.content.logistics.ejector.EjectorTileEntity) {
+                    com.cogwork.cogworkbridge.content.logistics.ejector.EjectorTileEntity ejector = (com.cogwork.cogworkbridge.content.logistics.ejector.EjectorTileEntity) candidate;
                     stack = ejector.getStackInSlot(0);
                 } else break;
                 if (!stack.isEmpty()) combined.append(stack.getDisplayName());
@@ -553,7 +625,8 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
                     ItemStack stack = handler.getStackInSlot(i);
                     if (!stack.isEmpty()) return stack.getDisplayName();
                 }
-            } else if (tile instanceof IInventory inventory) {
+            } else if (tile instanceof IInventory) {
+                IInventory inventory = (IInventory) tile;
                 for (int i = 0; i < inventory.getSizeInventory(); i++) {
                     ItemStack stack = inventory.getStackInSlot(i);
                     if (!stack.isEmpty()) return stack.getDisplayName();
@@ -581,7 +654,8 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
                 double fraction = fill / handler.getSlots();
                 return alternateFormat ? progressBar(fraction) : String.format(Locale.ROOT, "%.0f%%", 100D * fraction);
             }
-            if (tile instanceof IInventory inventory && inventory.getSizeInventory() > 0) {
+            if (tile instanceof IInventory && ((IInventory) tile).getSizeInventory() > 0) {
+                IInventory inventory = (IInventory) tile;
                 double fill = 0;
                 for (int i = 0; i < inventory.getSizeInventory(); i++) {
                     ItemStack stack = inventory.getStackInSlot(i);
@@ -591,13 +665,25 @@ public final class DisplayLinkTileEntity extends TileEntity implements ITickable
                 return alternateFormat ? progressBar(fraction) : String.format(Locale.ROOT, "%.0f%%", 100D * fraction);
             }
         }
-        if (selected == 9 && tile instanceof NixieTubeTileEntity tube) return tube.fullText();
-        if (selected == 17 && tile instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactTileEntity contact)
-            return contact.getCurrentFloor();
-        if (selected == 18 && tile instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity detector)
-            return detector.observedPackageAddress();
-        if (selected == 10 && tile instanceof com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity tank && tank.isBoiler())
-            return String.format(Locale.ROOT, "%.0f%%", tank.getBoilerEfficiency() * 100F);
+        if (selected == 9 && tile instanceof NixieTubeTileEntity) {
+            NixieTubeTileEntity tube = (NixieTubeTileEntity) tile;
+            return tube.fullText();
+        }
+        if (selected == 17 && tile instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactTileEntity)
+            {
+                com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactTileEntity contact = (com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactTileEntity) tile;
+                return contact.getCurrentFloor();
+            }
+        if (selected == 18 && tile instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity)
+            {
+                com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity detector = (com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity) tile;
+                return detector.observedPackageAddress();
+            }
+        if (selected == 10 && tile instanceof com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity && ((com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity) tile).isBoiler())
+            {
+                com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity tank = (com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity) tile;
+                return String.format(Locale.ROOT, "%.0f%%", tank.getBoilerEfficiency() * 100F);
+            }
         if (selected == 13 && tile instanceof net.minecraft.tileentity.TileEntityEnchantmentTable) {
             float power = 0;
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {

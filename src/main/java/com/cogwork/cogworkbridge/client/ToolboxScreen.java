@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 
@@ -27,7 +28,7 @@ public final class ToolboxScreen extends GuiContainer {
         if (button.id == 1) ModNetwork.CHANNEL.sendToServer(new ToolboxActionPacket(2, container.toolbox().getPos(), 0, mc.player.inventory.currentItem));
     }
     @Override public void onGuiClosed() {
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         super.onGuiClosed();
     }
     @Override protected void drawGuiContainerBackgroundLayer(float partial, int mouseX, int mouseY) {
@@ -38,7 +39,7 @@ public final class ToolboxScreen extends GuiContainer {
         drawTexturedModalRect(guiLeft, guiTop + 147, 0, 0, 176, 108);
         ToolboxTileEntity box = container.toolbox();
         for (int i = 0; i < 8; i++) {
-            var slot = container.getSlot(i * 4);
+            Slot slot = container.getSlot(i * 4);
             ItemStack filter = box.filter(i);
             if (slot.getStack().isEmpty() && !filter.isEmpty()) {
                 GlStateManager.pushMatrix(); GlStateManager.enableDepth();
@@ -52,7 +53,7 @@ public final class ToolboxScreen extends GuiContainer {
         for (int i = 0; i < 8; i++) {
             int count = container.toolbox().count(i);
             if (count <= 0) continue;
-            var slot = container.getSlot(i * 4);
+            Slot slot = container.getSlot(i * 4);
             String text = Integer.toString(count);
             fontRenderer.drawStringWithShadow(text, slot.xPos + 17 - fontRenderer.getStringWidth(text), slot.yPos + 9, 0xffffff);
         }

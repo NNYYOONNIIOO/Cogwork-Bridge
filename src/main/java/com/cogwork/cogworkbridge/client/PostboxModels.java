@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
@@ -36,15 +37,21 @@ public final class PostboxModels {
             for (ResourceLocation texture : openModel(block).getTextures()) event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         for (PackagePortBlock block : AllBlocks.POSTBOXES) for (EnumFacing facing : EnumFacing.Plane.HORIZONTAL) {
             ModelResourceLocation key = new ModelResourceLocation(block.getRegistryName(), "facing=" + facing.getName());
             IBakedModel closed = event.getModelRegistry().getObject(key); if (closed == null) continue;
-            int rotation = switch (facing) { case EAST -> 90; case SOUTH -> 180; case WEST -> 270; default -> 0; };
+            int rotation;
+            switch (facing) {
+                case EAST: rotation = 90; break;
+                case SOUTH: rotation = 180; break;
+                case WEST: rotation = 270; break;
+                default: rotation = 0; break;
+            }
             IBakedModel open = openModel(block).bake(ModelRotation.getModelRotation(0, rotation), DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
             event.getModelRegistry().putObject(key, new BakedModelWrapper<IBakedModel>(closed) {
                 @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-                    Boolean value = state instanceof IExtendedBlockState extended ? extended.getValue(PackagePortBlock.OPEN) : null;
+                    Boolean value = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(PackagePortBlock.OPEN) : null;
                     return (Boolean.TRUE.equals(value) ? open : originalModel).getQuads(state, side, random);
                 }
             });

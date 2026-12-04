@@ -54,7 +54,7 @@ public final class DisplayLinkScreen extends GuiScreen {
         left = (width - 235) / 2; top = (height - 162) / 2;
         label = new GuiTextField(0, fontRenderer, left + 65, top + 53, 125, 12);
         label.setEnableBackgroundDrawing(false); label.setMaxStringLength(64); label.setText(savedLabel);
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         buttonList.clear(); buttonList.add(new CreateIconButton(0, left + 202, top + 138, 0, 1));
     }
     private void selectMode(int delta) {
@@ -112,7 +112,7 @@ public final class DisplayLinkScreen extends GuiScreen {
     @Override public void onGuiClosed() {
         if (initialized && mc.player != null)
             ModNetwork.CHANNEL.sendToServer(new DisplayLinkConfigPacket(pos, mode, line, label == null ? savedLabel : label.getText(), alternateFormat, rateInterval,namePercent,platformChars));
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         super.onGuiClosed();
     }
     @Override public void drawScreen(int mouseX, int mouseY, float partialTicks) {

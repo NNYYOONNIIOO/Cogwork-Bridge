@@ -40,7 +40,7 @@ public final class EncasedCogwheelBlock extends CogwheelBlock {
     @Override
     public IBlockState getExtendedState(IBlockState state, IBlockAccess access, BlockPos pos) {
         TileEntity tile = access.getTileEntity(pos);
-        int mask = tile instanceof EncasedCogwheelTileEntity cog ? cog.modelPorts(getAxis(state)) : 0;
+        int mask = tile instanceof EncasedCogwheelTileEntity ? ((EncasedCogwheelTileEntity) tile).modelPorts(getAxis(state)) : 0;
         return ((IExtendedBlockState) state).withProperty(OPEN_PORTS, mask)
                 .withProperty(ConnectedTextureData.CONTEXT, ConnectedTextureData.capture(access, pos, state));
     }
@@ -66,7 +66,7 @@ public final class EncasedCogwheelBlock extends CogwheelBlock {
             return false;
         }
         TileEntity tile = world.getTileEntity(pos);
-        return tile instanceof EncasedCogwheelTileEntity cog && cog.isOpen(side);
+        return tile instanceof EncasedCogwheelTileEntity && ((EncasedCogwheelTileEntity) tile).isOpen(side);
     }
 
     @Override

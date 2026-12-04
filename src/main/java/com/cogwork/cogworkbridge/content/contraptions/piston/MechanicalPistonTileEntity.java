@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.contraptions.piston;
 
+import com.google.common.collect.ImmutableSet;
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.CarriedBearingAssembly;
@@ -58,7 +60,7 @@ public final class MechanicalPistonTileEntity extends KineticTileEntity implemen
         if (world == null || !(world.getBlockState(pos).getBlock() instanceof MechanicalPistonBlock)) return 0;
         EnumFacing direction = world.getBlockState(pos).getValue(MechanicalPistonBlock.FACING);
         IBlockState front = world.getBlockState(pos.offset(direction));
-        return front.getBlock() instanceof PistonPoleBlock pole
+        return front.getBlock() instanceof PistonPoleBlock
                 && front.getValue(PistonPoleBlock.FACING).getAxis() == direction.getAxis() ? 1 : 0;
     }
 
@@ -72,7 +74,8 @@ public final class MechanicalPistonTileEntity extends KineticTileEntity implemen
                 && state.getValue(PistonPoleBlock.FACING).getAxis() == direction.getAxis();
     }
     private static boolean isHead(IBlockState state, EnumFacing direction) {
-        return state.getBlock() instanceof PistonPoleBlock pole && pole.isHead()
+        Block poleCandidate = state.getBlock();
+        return poleCandidate instanceof PistonPoleBlock && ((PistonPoleBlock) poleCandidate).isHead()
                 && state.getValue(PistonPoleBlock.FACING) == direction;
     }
     private float movementSpeed(EnumFacing direction) {
@@ -83,7 +86,9 @@ public final class MechanicalPistonTileEntity extends KineticTileEntity implemen
 
     private void assemble() {
         IBlockState base = world.getBlockState(pos);
-        if (!(base.getBlock() instanceof MechanicalPistonBlock piston) || getSpeed() == 0F) return;
+        Block pistonCandidate = base.getBlock();
+        if (!(pistonCandidate instanceof MechanicalPistonBlock) || getSpeed() == 0F) return;
+        MechanicalPistonBlock piston = (MechanicalPistonBlock) pistonCandidate;
         EnumFacing direction = base.getValue(MechanicalPistonBlock.FACING);
         List<BlockPos> poles = new ArrayList<>();
         int front = 0, back = 0;
@@ -145,7 +150,7 @@ public final class MechanicalPistonTileEntity extends KineticTileEntity implemen
         com.cogwork.cogworkbridge.content.decoration.SeatBlock.transferOccupants(entity, structure);
             com.cogwork.cogworkbridge.content.advancement.AllAdvancements.assembled(world, pos, structure);
         carried.removeFromWorld();
-        structure.removeFromWorld(world, true, Set.of(pos));
+        structure.removeFromWorld(world, true, ImmutableSet.of(pos));
         contraptionId = entity.getUniqueID();
         initialExtension = front;
         extensionLength = length;

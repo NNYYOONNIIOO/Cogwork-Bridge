@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -15,7 +14,6 @@ import java.io.IOException;
 
 /** Hold-to-adjust seven-way tunnel selection, using Create's value board. */
 public final class BrassTunnelConfigScreen extends GuiScreen {
-    private static final ResourceLocation SETTINGS = new ResourceLocation("create", "textures/gui/value_settings.png");
     private static final int BAR_WIDTH = 150;
     private final BlockPos pos;
     private int mode, initialMouseX, initialMouseY;
@@ -24,15 +22,14 @@ public final class BrassTunnelConfigScreen extends GuiScreen {
 
     public BrassTunnelConfigScreen(BlockPos pos) {
         this.pos = pos.toImmutable();
-        if (Minecraft.getMinecraft().world.getTileEntity(pos) instanceof BrassTunnelTileEntity tunnel) mode = tunnel.getMode();
+        Object candidateTunnel = Minecraft.getMinecraft().world.getTileEntity(pos);
+        if (candidateTunnel instanceof BrassTunnelTileEntity) mode = ((BrassTunnelTileEntity) candidateTunnel).getMode();
     }
     @Override public void initGui() {
         left = (width - 238) / 2; top = (height - 65) / 2;
         int cursorX = left + 74 + Math.round(mode * BAR_WIDTH / 6F);
         int cursorY = top + 30;
-        Mouse.setCursorPosition(cursorX * mc.displayWidth / Math.max(1, width),
-                cursorY * mc.displayHeight / Math.max(1, height));
-        Mouse.poll();
+        ValueSettingsRender.warpCursor(mc, width, height, cursorX, cursorY);
         initialMouseX = Mouse.getX() * width / Math.max(1, mc.displayWidth);
         initialMouseY = height - 1 - Mouse.getY() * height / Math.max(1, mc.displayHeight);
     }
@@ -61,8 +58,7 @@ public final class BrassTunnelConfigScreen extends GuiScreen {
     }
     @Override public void drawScreen(int x, int y, float partial) {
         drawDefaultBackground();
-        GlStateManager.color(1, 1, 1, 1); GlStateManager.enableBlend();
-        mc.getTextureManager().bindTexture(SETTINGS);
+        ValueSettingsRender.begin(mc);
         drawScaledCustomSizeModalRect(left, top, 80, 9, 1, 1, 238, 65, 256F, 256F);
         drawScaledCustomSizeModalRect(left + 4, top + 24, 0, 31, 161, 11, 64, 11, 256F, 256F);
         drawScaledCustomSizeModalRect(left + 74, top + 25, 7, 0, 249, 8, BAR_WIDTH, 8, 256F, 256F);
@@ -77,6 +73,7 @@ public final class BrassTunnelConfigScreen extends GuiScreen {
         fontRenderer.drawString(title, left + (238 - fontRenderer.getStringWidth(title)) / 2, top + 7, 0xDDDDDD);
         String hint = I18n.format("gui.cogworkbridge.kinetic.release_to_confirm", mc.gameSettings.keyBindUseItem.getDisplayName());
         fontRenderer.drawString(hint, left + (238 - fontRenderer.getStringWidth(hint)) / 2, top + 48, 0xDDDDDD);
+        GlStateManager.color(1, 1, 1, 1);
         super.drawScreen(x, y, partial);
     }
     @Override public boolean doesGuiPauseGame() { return false; }

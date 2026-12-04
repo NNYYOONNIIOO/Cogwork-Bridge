@@ -24,7 +24,7 @@ public final class TableClothTileEntity extends TileEntity {
     private ItemStack price = ItemStack.EMPTY;
     private int priceCount = 1;
     public boolean isShop() { return !StockOrder.read(shop.getTagList("Items", 10)).isEmpty(); }
-    public NBTTagCompound shopData() { var data=shop.copy();if(!price.isEmpty())data.setTag("Price",price.serializeNBT());data.setInteger("PriceCount",priceCount);return data; }
+    public NBTTagCompound shopData() { NBTTagCompound data=shop.copy();if(!price.isEmpty())data.setTag("Price",price.serializeNBT());data.setInteger("PriceCount",priceCount);return data; }
     public java.util.UUID owner() { return owner; }
     public ItemStack price() { ItemStack copy = price.copy(); if (!copy.isEmpty()) copy.setCount(priceCount); return copy; }
     public int priceCount() { return priceCount; }
@@ -37,8 +37,9 @@ public final class TableClothTileEntity extends TileEntity {
     public boolean validShop() {
         if (world == null || !shop.getBoolean("Valid") || !shop.hasUniqueId("Network")) return false;
         BlockPos ticker = BlockPos.fromLong(shop.getLong("Ticker"));
-        return world.isBlockLoaded(ticker) && world.getTileEntity(ticker) instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity target
-                && target.getNetwork().equals(shop.getUniqueId("Network"));
+        TileEntity targetCandidate;
+        return world.isBlockLoaded(ticker) && (targetCandidate = world.getTileEntity(ticker)) instanceof com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity
+                && ((com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity) targetCandidate).getNetwork().equals(shop.getUniqueId("Network"));
     }
     public void setPrice(ItemStack stack, EntityPlayer player) {
         if (!maySetPrice(player) || stack.getItem() instanceof com.cogwork.cogworkbridge.content.fluids.ListFilterItem

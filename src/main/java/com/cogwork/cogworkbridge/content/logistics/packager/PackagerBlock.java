@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import net.minecraft.item.Item;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import net.minecraft.block.Block;
@@ -40,7 +41,7 @@ public class PackagerBlock extends BlockContainer {
     @Override protected BlockStateContainer createBlockState() { return new ExtendedBlockState(this, new IProperty<?>[]{FACING}, new IUnlistedProperty<?>[]{STATUS}); }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        int status = tile instanceof PackagerTileEntity packager ? packager.linked() ? 2 : packager.isPowered() ? 1 : 0 : 0;
+        int status = tile instanceof PackagerTileEntity ? ((PackagerTileEntity) tile).linked() ? 2 : ((PackagerTileEntity) tile).isPowered() ? 1 : 0 : 0;
         if (tile != null && tile.getTileData().getCompoundTag("TutorialState").getString("linked").equals("true")) status = 2;
         return ((IExtendedBlockState) state).withProperty(STATUS, status);
     }
@@ -49,7 +50,7 @@ public class PackagerBlock extends BlockContainer {
     @Override public IBlockState withRotation(IBlockState state, Rotation rotation) { return state.withProperty(FACING, rotation.rotate(state.getValue(FACING))); }
     @Override public IBlockState getStateForPlacement(World world, BlockPos pos, EnumFacing side, float x, float y, float z, int meta, EntityLivingBase placer) {
         for (EnumFacing facing : EnumFacing.values()) {
-            var tile = world.getTileEntity(pos.offset(facing));
+            TileEntity tile = world.getTileEntity(pos.offset(facing));
             if (tile != null && !(tile instanceof PackagerTileEntity)
                     && tile.hasCapability(net.minecraftforge.items.CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, facing.getOpposite()))
                 return getDefaultState().withProperty(FACING, facing.getOpposite());
@@ -64,9 +65,12 @@ public class PackagerBlock extends BlockContainer {
     @Override public net.minecraft.util.BlockRenderLayer getRenderLayer() { return net.minecraft.util.BlockRenderLayer.CUTOUT_MIPPED; }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
         ItemStack held = player.getHeldItem(hand);
+        Item itemCandidate;
+        TileEntity tileCandidate;
         if (held.getItem() == AllItems.WRENCH || held.getItem() instanceof StockLinkItem
-                || held.getItem() instanceof ItemBlock item && item.getBlock() == com.cogwork.cogworkbridge.registry.AllBlocks.PACKAGE_FROGPORT
-                || !(world.getTileEntity(pos) instanceof PackagerTileEntity tile)) return false;
+                || (itemCandidate = held.getItem()) instanceof ItemBlock && ((ItemBlock) itemCandidate).getBlock() == com.cogwork.cogworkbridge.registry.AllBlocks.PACKAGE_FROGPORT
+                || !((tileCandidate = world.getTileEntity(pos)) instanceof PackagerTileEntity)) return false;
+        PackagerTileEntity tile = (PackagerTileEntity) tileCandidate;
         if (world.isRemote) return true;
         if (!tile.canInteract()) return true;
         if (!tile.getBox().isEmpty()) ItemHandlerHelper.giveItemToPlayer(player, tile.takeBox());
@@ -77,13 +81,23 @@ public class PackagerBlock extends BlockContainer {
         return true;
     }
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block, BlockPos from) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof PackagerTileEntity tile) tile.updateRedstone();
+        TileEntity tileCandidate2;
+        if (!world.isRemote && (tileCandidate2 = world.getTileEntity(pos)) instanceof PackagerTileEntity) {
+            PackagerTileEntity tile = (PackagerTileEntity) tileCandidate2;
+            tile.updateRedstone();
+        }
     }
     @Override public void onBlockAdded(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof PackagerTileEntity tile) tile.updateRedstone();
+        TileEntity tileCandidate3;
+        if (!world.isRemote && (tileCandidate3 = world.getTileEntity(pos)) instanceof PackagerTileEntity) {
+            PackagerTileEntity tile = (PackagerTileEntity) tileCandidate3;
+            tile.updateRedstone();
+        }
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof PackagerTileEntity tile) {
+        TileEntity tileCandidate4;
+        if (!world.isRemote && (tileCandidate4 = world.getTileEntity(pos)) instanceof PackagerTileEntity) {
+            PackagerTileEntity tile = (PackagerTileEntity) tileCandidate4;
             ItemStack box = tile.takeBox();
             if (!box.isEmpty()) InventoryHelper.spawnItemStack(world, pos.getX(), pos.getY(), pos.getZ(), box);
             tile.dropQueued();
@@ -92,6 +106,7 @@ public class PackagerBlock extends BlockContainer {
     }
     @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
     @Override public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
-        return world.getTileEntity(pos) instanceof PackagerTileEntity tile && (!tile.getBox().isEmpty() || tile.getAnimation() > 0) ? 15 : 0;
+        TileEntity tileCandidate5 = world.getTileEntity(pos);
+        return tileCandidate5 instanceof PackagerTileEntity && (!((PackagerTileEntity) tileCandidate5).getBox().isEmpty() || ((PackagerTileEntity) tileCandidate5).getAnimation() > 0) ? 15 : 0;
     }
 }

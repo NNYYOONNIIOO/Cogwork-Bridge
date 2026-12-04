@@ -17,12 +17,12 @@ public final class BlueprintRenderer extends Render<BlueprintEntity> {
     @Override public void doRender(BlueprintEntity entity, double x, double y, double z, float yaw, float partial) {
         GlStateManager.pushMatrix(); GlStateManager.translate(x, y, z);
         switch (entity.facing()) {
-            case DOWN -> GlStateManager.rotate(180, 1, 0, 0);
-            case NORTH -> GlStateManager.rotate(-90, 1, 0, 0);
-            case SOUTH -> GlStateManager.rotate(90, 1, 0, 0);
-            case WEST -> GlStateManager.rotate(90, 0, 0, 1);
-            case EAST -> GlStateManager.rotate(-90, 0, 0, 1);
-            case UP -> { }
+            case DOWN: GlStateManager.rotate(180, 1, 0, 0); break;
+            case NORTH: GlStateManager.rotate(-90, 1, 0, 0); break;
+            case SOUTH: GlStateManager.rotate(90, 1, 0, 0); break;
+            case WEST: GlStateManager.rotate(90, 0, 0, 1); break;
+            case EAST: GlStateManager.rotate(-90, 0, 0, 1); break;
+            case UP: break;
         }
         if (entity.facing().getAxis() == EnumFacing.Axis.Y) GlStateManager.rotate(-entity.orientation().getHorizontalAngle(), 0, 1, 0);
         GlStateManager.translate(-.5D, 0, -.5D);

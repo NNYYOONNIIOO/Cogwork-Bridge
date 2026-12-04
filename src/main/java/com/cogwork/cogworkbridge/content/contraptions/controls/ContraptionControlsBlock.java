@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.controls;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
 import net.minecraft.block.Block;
@@ -47,14 +48,24 @@ public final class ContraptionControlsBlock extends BlockContainer {
     @Override public EnumBlockRenderType getRenderType(IBlockState state) { return EnumBlockRenderType.MODEL; }
     @Override public net.minecraft.util.BlockRenderLayer getRenderLayer() { return net.minecraft.util.BlockRenderLayer.CUTOUT; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING)) { case NORTH -> NORTH; case SOUTH -> SOUTH; case WEST -> WEST; default -> EAST; };
+        switch (state.getValue(FACING)) {
+            case NORTH:
+                return NORTH;
+            case SOUTH:
+                return SOUTH;
+            case WEST:
+                return WEST;
+            default:
+                return EAST;
+        }
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                                EnumHand hand, EnumFacing side, float x, float y, float z) {
         ItemStack held = player.getHeldItem(hand);
         if (held.getItem() == AllItems.WRENCH) return false;
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof ContraptionControlsTileEntity controls)) return false;
+        if (!(tile instanceof ContraptionControlsTileEntity)) return false;
+        ContraptionControlsTileEntity controls = (ContraptionControlsTileEntity) tile;
         // The inclined slot configures the filter; the rest is the control button.
         if (!(world instanceof FakeWorld)) {
             if (isFilterSlot(state.getValue(FACING), x, y, z)
@@ -73,12 +84,18 @@ public final class ContraptionControlsBlock extends BlockContainer {
             return true;
         }
         FakeWorld fake = (FakeWorld) world;
-        if (fake.getMobileChunk().getEntityMovingWorld() instanceof
-                com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity entity
-                && entity.isElevator()) {
-            if (!world.isRemote && fake.getParentWorld().getTileEntity(entity.getElevatorController()) instanceof
-                    com.cogwork.cogworkbridge.content.contraptions.elevator.ElevatorPulleyTileEntity pulley)
-                pulley.confirmFloor();
+        EntityMovingWorld entityCandidate = fake.getMobileChunk().getEntityMovingWorld();
+        if (entityCandidate instanceof
+                com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity
+                && ((com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) entityCandidate).isElevator()) {
+                    com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity entity = (com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) entityCandidate;
+            TileEntity pulleyCandidate;
+            if (!world.isRemote && (pulleyCandidate = fake.getParentWorld().getTileEntity(entity.getElevatorController())) instanceof
+                    com.cogwork.cogworkbridge.content.contraptions.elevator.ElevatorPulleyTileEntity)
+                {
+                    com.cogwork.cogworkbridge.content.contraptions.elevator.ElevatorPulleyTileEntity pulley = (com.cogwork.cogworkbridge.content.contraptions.elevator.ElevatorPulleyTileEntity) pulleyCandidate;
+                    pulley.confirmFloor();
+                }
             return true;
         }
         if (!world.isRemote) {
@@ -92,15 +109,31 @@ public final class ContraptionControlsBlock extends BlockContainer {
     private static boolean isFilterSlot(EnumFacing facing, float x, float y, float z) {
         float lateral, depth;
         switch (facing) {
-            case EAST -> { lateral = z; depth = x; }
-            case SOUTH -> { lateral = 1F - x; depth = 1F - z; }
-            case WEST -> { lateral = 1F - z; depth = 1F - x; }
-            default -> { lateral = x; depth = z; }
+            case EAST: {
+                lateral = z; depth = x;
+                break;
+            }
+            case SOUTH: {
+                lateral = 1F - x; depth = 1F - z;
+                break;
+            }
+            case WEST: {
+                lateral = 1F - z; depth = 1F - x;
+                break;
+            }
+            default: {
+                lateral = x; depth = z;
+                break;
+            }
         }
         return lateral >= .30F && lateral <= .70F && y >= .68F && depth >= .20F && depth <= .57F;
     }
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block, BlockPos from) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof ContraptionControlsTileEntity controls) controls.updatePower();
+        TileEntity controlsCandidate;
+        if (!world.isRemote && (controlsCandidate = world.getTileEntity(pos)) instanceof ContraptionControlsTileEntity) {
+            ContraptionControlsTileEntity controls = (ContraptionControlsTileEntity) controlsCandidate;
+            controls.updatePower();
+        }
     }
     private static final java.util.Map<EnumFacing, com.cogwork.cogworkbridge.util.BlockShape> COLLISION = com.cogwork.cogworkbridge.util.BlockShape.pixels(
             0,0,6,2,16,16, 14,0,6,16,16,16, 0,0,14,16,16,16, 0,0,7,16,12,16).horizontal(EnumFacing.NORTH);

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.waterwheel;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.kinetic.KineticNetworkManager;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
 import com.cogwork.cogworkbridge.kinetic.Rotation;
@@ -38,15 +39,43 @@ public final class LargeWaterWheelTileEntity extends KineticTileEntity {
             IBlockState fluid = world.getBlockState(target);
             Vec3d flow;
             if (fluid.getBlock() instanceof BlockLiquid) flow = fluid.getBlock().modifyAcceleration(world, target, null, Vec3d.ZERO);
-            else if (fluid.getBlock() instanceof net.minecraftforge.fluids.BlockFluidBase forgeFluid) flow = forgeFluid.getFlowVector(world, target);
+            else {
+                Block forgeFluidCandidate = fluid.getBlock();
+                if (forgeFluidCandidate instanceof net.minecraftforge.fluids.BlockFluidBase) {
+                net.minecraftforge.fluids.BlockFluidBase forgeFluid = (net.minecraftforge.fluids.BlockFluidBase) forgeFluidCandidate;
+                flow = forgeFluid.getFlowVector(world, target);
+            }
             else continue;
+            }
             Vec3d radial = new Vec3d(offset).normalize();
-            Vec3d tangent = switch (axis) {
-                case X -> new Vec3d(0, -radial.z, radial.y);
-                case Y -> new Vec3d(radial.z, 0, -radial.x);
-                case Z -> new Vec3d(-radial.y, radial.x, 0);
-            };
-            Vec3d plane = switch (axis) { case X -> new Vec3d(0, flow.y, flow.z); case Y -> new Vec3d(flow.x, 0, flow.z); case Z -> new Vec3d(flow.x, flow.y, 0); };
+            Vec3d tangent;
+            switch (axis) {
+                case X:
+                    tangent = new Vec3d(0, -radial.z, radial.y);
+                    break;
+                case Y:
+                    tangent = new Vec3d(radial.z, 0, -radial.x);
+                    break;
+                case Z:
+                    tangent = new Vec3d(-radial.y, radial.x, 0);
+                    break;
+                default:
+                    throw new AssertionError("Unexpected switch value");
+            }
+            Vec3d plane;
+            switch (axis) {
+                case X:
+                    plane = new Vec3d(0, flow.y, flow.z);
+                    break;
+                case Y:
+                    plane = new Vec3d(flow.x, 0, flow.z);
+                    break;
+                case Z:
+                    plane = new Vec3d(flow.x, flow.y, 0);
+                    break;
+                default:
+                    throw new AssertionError("Unexpected switch value");
+            }
             double dot = plane.normalize().dotProduct(tangent);
             if (Math.abs(dot) > .5D) {
                 score += (int) Math.signum(dot);

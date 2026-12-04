@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.contraptions.elevator;
 
+import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
+import net.minecraft.tileentity.TileEntity;
 import io.netty.buffer.ByteBuf;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -41,13 +44,20 @@ public final class ElevatorContactConfigPacket implements IMessage {
                 if (message.contraptionId < 0) {
                     if (!player.world.isBlockLoaded(message.pos) || player.getDistanceSqToCenter(message.pos) > 64D
                             || !player.canPlayerEdit(message.pos, EnumFacing.UP, player.getHeldItemMainhand())) return;
-                    if (player.world.getBlockState(message.pos).getBlock() instanceof RedstoneContactBlock block
-                            && block.isElevator() && player.world.getTileEntity(message.pos) instanceof RedstoneContactTileEntity tile)
-                        tile.configure(message.shortName, message.longName, message.doorMode);
+                    Block blockCandidate = player.world.getBlockState(message.pos).getBlock();
+                    TileEntity tileCandidate;
+                    if (blockCandidate instanceof RedstoneContactBlock
+                            && ((RedstoneContactBlock) blockCandidate).isElevator() && (tileCandidate = player.world.getTileEntity(message.pos)) instanceof RedstoneContactTileEntity)
+                        {
+                            RedstoneContactTileEntity tile = (RedstoneContactTileEntity) tileCandidate;
+                            tile.configure(message.shortName, message.longName, message.doorMode);
+                        }
                     return;
                 }
-                if (!(player.world.getEntityByID(message.contraptionId) instanceof BearingContraptionEntity contraption)
-                        || !contraption.hasContraptionData()) return;
+                Entity contraptionCandidate = player.world.getEntityByID(message.contraptionId);
+                if (!(contraptionCandidate instanceof BearingContraptionEntity)
+                        || !((BearingContraptionEntity) contraptionCandidate).hasContraptionData()) return;
+                BearingContraptionEntity contraption = (BearingContraptionEntity) contraptionCandidate;
                 net.minecraft.util.math.Vec3d center = contraption.localBlockCenterToWorld(message.pos);
                 BlockPos worldPos = new BlockPos(center);
                 if (player.getDistanceSq(center.x, center.y, center.z) > 64D
@@ -56,9 +66,14 @@ public final class ElevatorContactConfigPacket implements IMessage {
                         || !contraption.startInteractionSession()) return;
                 try {
                     net.minecraft.world.World carried = contraption.getInteractionWorld();
-                    if (carried.getBlockState(message.pos).getBlock() instanceof RedstoneContactBlock block
-                            && block.isElevator() && carried.getTileEntity(message.pos) instanceof RedstoneContactTileEntity tile)
-                        tile.configure(message.shortName, message.longName, message.doorMode);
+                    Block blockCandidate2 = carried.getBlockState(message.pos).getBlock();
+                    TileEntity tileCandidate2;
+                    if (blockCandidate2 instanceof RedstoneContactBlock
+                            && ((RedstoneContactBlock) blockCandidate2).isElevator() && (tileCandidate2 = carried.getTileEntity(message.pos)) instanceof RedstoneContactTileEntity)
+                        {
+                            RedstoneContactTileEntity tile = (RedstoneContactTileEntity) tileCandidate2;
+                            tile.configure(message.shortName, message.longName, message.doorMode);
+                        }
                 } finally {
                     contraption.commitInteractionChanges();
                     contraption.finishInteractionSession();

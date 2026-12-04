@@ -45,11 +45,19 @@ public final class ElevatorPulleyBlock extends KineticBlock {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                                EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.isSneaking() || !player.getHeldItem(hand).isEmpty()) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof ElevatorPulleyTileEntity pulley) pulley.clicked();
+        TileEntity pulleyCandidate;
+        if (!world.isRemote && (pulleyCandidate = world.getTileEntity(pos)) instanceof ElevatorPulleyTileEntity) {
+            ElevatorPulleyTileEntity pulley = (ElevatorPulleyTileEntity) pulleyCandidate;
+            pulley.clicked();
+        }
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof ElevatorPulleyTileEntity pulley) pulley.removePulley();
+        TileEntity pulleyCandidate2;
+        if (!world.isRemote && (pulleyCandidate2 = world.getTileEntity(pos)) instanceof ElevatorPulleyTileEntity) {
+            ElevatorPulleyTileEntity pulley = (ElevatorPulleyTileEntity) pulleyCandidate2;
+            pulley.removePulley();
+        }
         super.breakBlock(world, pos, state);
     }
     private static final java.util.Map<net.minecraft.util.EnumFacing, com.cogwork.cogworkbridge.util.BlockShape> COLLISION = com.cogwork.cogworkbridge.util.BlockShape.pixels(0,0,0,16,16,2, 0,0,14,16,16,16, 2,0,2,14,14,14).horizontal(net.minecraft.util.EnumFacing.EAST);

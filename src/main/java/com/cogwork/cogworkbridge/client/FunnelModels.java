@@ -71,13 +71,16 @@ public final class FunnelModels {
             ModelResourceLocation key = new ModelResourceLocation(block.getRegistryName(), "facing=" + facing.getName());
             IBakedModel original = event.getModelRegistry().getObject(key);
             if (original == null) continue;
-            ModelRotation rotation = switch (facing) {
-                case DOWN -> ModelRotation.X180_Y180;
-                case UP, SOUTH -> ModelRotation.X0_Y180;
-                case EAST -> ModelRotation.X0_Y90;
-                case WEST -> ModelRotation.X0_Y270;
-                case NORTH -> ModelRotation.X0_Y0;
-            };
+            ModelRotation rotation;
+            switch (facing) {
+                case DOWN: rotation = ModelRotation.X180_Y180; break;
+                case UP:
+                case SOUTH: rotation = ModelRotation.X0_Y180; break;
+                case EAST: rotation = ModelRotation.X0_Y90; break;
+                case WEST: rotation = ModelRotation.X0_Y270; break;
+                case NORTH: rotation = ModelRotation.X0_Y0; break;
+                default: throw new IncompatibleClassChangeError();
+            }
             Map<String, IBakedModel> models = new HashMap<>();
             for (String mode : MODES) models.put(mode,
                     model(name(brass, facing.getAxis().isVertical(), mode)).bake(rotation, DefaultVertexFormats.BLOCK,
@@ -92,7 +95,8 @@ public final class FunnelModels {
         private final Map<String, IBakedModel> models;
         private FunnelModel(IBakedModel original, Map<String, IBakedModel> models) { super(original); this.models = models; }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            if (state instanceof IExtendedBlockState extended) {
+            if (state instanceof IExtendedBlockState) {
+                IExtendedBlockState extended = (IExtendedBlockState) state;
                 IBakedModel model = models.get(extended.getValue(FunnelBlock.MODEL));
                 if (model != null) return model.getQuads(state, side, random);
             }

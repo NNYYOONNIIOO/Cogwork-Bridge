@@ -28,7 +28,10 @@ public final class SchematicFluids {
         Block block = state.getBlock();
         if (block == Blocks.WATER || block == Blocks.FLOWING_WATER) return FluidRegistry.WATER;
         if (block == Blocks.LAVA || block == Blocks.FLOWING_LAVA) return FluidRegistry.LAVA;
-        if (block instanceof IFluidBlock fluidBlock) return fluidBlock.getFluid();
+        if (block instanceof IFluidBlock) {
+            IFluidBlock fluidBlock = (IFluidBlock) block;
+            return fluidBlock.getFluid();
+        }
         return FluidRegistry.lookupFluidForBlock(block);
     }
 
@@ -37,12 +40,16 @@ public final class SchematicFluids {
         Block block = state.getBlock();
         if (fluidOf(state) == null) return 0;
         if (block instanceof BlockLiquid) return state.getValue(BlockLiquid.LEVEL) == 0 ? Fluid.BUCKET_VOLUME : 0;
-        if (block instanceof BlockFluidFinite finite) {
+        if (block instanceof BlockFluidFinite) {
+            BlockFluidFinite finite = (BlockFluidFinite) block;
             int capacity = Math.max(1, finite.getMaxRenderHeightMeta() + 1);
             return Math.max(1, (state.getValue(BlockFluidBase.LEVEL) + 1) * Fluid.BUCKET_VOLUME / capacity);
         }
-        if (block instanceof BlockFluidBase fluidBlock)
-            return state.getValue(BlockFluidBase.LEVEL) == fluidBlock.getMaxRenderHeightMeta() ? Fluid.BUCKET_VOLUME : 0;
+        if (block instanceof BlockFluidBase)
+            {
+                BlockFluidBase fluidBlock = (BlockFluidBase) block;
+                return state.getValue(BlockFluidBase.LEVEL) == fluidBlock.getMaxRenderHeightMeta() ? Fluid.BUCKET_VOLUME : 0;
+            }
         return Fluid.BUCKET_VOLUME;
     }
 

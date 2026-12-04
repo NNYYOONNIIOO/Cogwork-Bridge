@@ -28,7 +28,10 @@ public final class DisplayLinkConfigPacket implements IMessage {
                 if (!player.world.isBlockLoaded(message.pos) || !player.canPlayerEdit(message.pos, net.minecraft.util.EnumFacing.UP, player.getHeldItemMainhand())
                         || player.getDistanceSqToCenter(message.pos) > 64D) return;
                 TileEntity tile = player.world.getTileEntity(message.pos);
-                if (tile instanceof DisplayLinkTileEntity link) {link.configureRailwayColumns(message.namePercent,message.platformChars);link.configure(message.mode, message.line, message.label, message.alternateFormat, message.rateInterval);}
+                if (tile instanceof DisplayLinkTileEntity) {
+                    DisplayLinkTileEntity link = (DisplayLinkTileEntity) tile;
+                    link.configureRailwayColumns(message.namePercent,message.platformChars);link.configure(message.mode, message.line, message.label, message.alternateFormat, message.rateInterval);
+                }
             });
             return null;
         }

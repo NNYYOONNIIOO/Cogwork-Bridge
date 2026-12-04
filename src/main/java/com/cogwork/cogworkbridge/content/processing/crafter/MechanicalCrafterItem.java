@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.processing.crafter;
 
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
@@ -17,7 +18,9 @@ public final class MechanicalCrafterItem extends ItemBlock {
     public boolean placeBlockAt(ItemStack stack, EntityPlayer player, World world, BlockPos pos,
                                 EnumFacing side, float hitX, float hitY, float hitZ, IBlockState state) {
         if (!super.placeBlockAt(stack, player, world, pos, side, hitX, hitY, hitZ, state)) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof MechanicalCrafterTileEntity crafter) {
+        TileEntity crafterCandidate;
+        if (!world.isRemote && (crafterCandidate = world.getTileEntity(pos)) instanceof MechanicalCrafterTileEntity) {
+            MechanicalCrafterTileEntity crafter = (MechanicalCrafterTileEntity) crafterCandidate;
             EnumFacing facing = world.getBlockState(pos).getValue(MechanicalCrafterBlock.FACING);
             crafter.setPointing(MechanicalCrafterDirection.relativeTo(facing, side.getOpposite()));
         }

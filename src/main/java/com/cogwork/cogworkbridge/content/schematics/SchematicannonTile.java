@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.schematics;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import com.cogwork.cogworkbridge.content.equipment.clipboard.ClipboardData;
@@ -100,13 +101,17 @@ public final class SchematicannonTile extends SchematicInventoryTile implements 
     }
     public SchematicannonTile() { super(5); }
     @Override public boolean accepts(int slot, ItemStack stack) {
-        return switch (slot) {
-            case 0 -> stack.getItem() == AllItems.SCHEMATIC;
-            case 2 -> stack.getItem() == Items.BOOK || stack.getItem() == Items.WRITABLE_BOOK
-                    || stack.getItem() == Items.WRITTEN_BOOK || stack.getItem() == Item.getItemFromBlock(AllBlocks.CLIPBOARD);
-            case 4 -> stack.getItem() == Items.GUNPOWDER;
-            default -> false;
-        };
+        switch (slot) {
+            case 0:
+                return stack.getItem() == AllItems.SCHEMATIC;
+            case 2:
+                return stack.getItem() == Items.BOOK || stack.getItem() == Items.WRITABLE_BOOK
+                        || stack.getItem() == Items.WRITTEN_BOOK || stack.getItem() == Item.getItemFromBlock(AllBlocks.CLIPBOARD);
+            case 4:
+                return stack.getItem() == Items.GUNPOWDER;
+            default:
+                return false;
+        }
     }
     public boolean isRunning() { return running; }
     public boolean skipMissing() { return skipMissing; }
@@ -500,7 +505,8 @@ public final class SchematicannonTile extends SchematicInventoryTile implements 
             return true;
         }
         private boolean plant(net.minecraft.world.World world) {
-            if (!(world instanceof net.minecraft.world.WorldServer serverWorld)) return false;
+            if (!(world instanceof net.minecraft.world.WorldServer)) return false;
+            net.minecraft.world.WorldServer serverWorld = (net.minecraft.world.WorldServer) world;
             ItemStack seed = material.copy();
             if (seed.isEmpty()) {
                 try { seed = state.getBlock().getItem(world, target, state); }
@@ -595,7 +601,10 @@ public final class SchematicannonTile extends SchematicInventoryTile implements 
     }
     @Nullable private static PropertyInteger ageProperty(IBlockState state) {
         for (IProperty<?> property : state.getPropertyKeys())
-            if (property instanceof PropertyInteger age && "age".equals(age.getName()) && age.getAllowedValues().contains(0)) return age;
+            if (property instanceof PropertyInteger && "age".equals(((PropertyInteger) property).getName()) && ((PropertyInteger) property).getAllowedValues().contains(0)) {
+                PropertyInteger age = (PropertyInteger) property;
+                return age;
+            }
         return null;
     }
     private static boolean samePlant(IBlockState existing, IBlockState desired) {
@@ -625,7 +634,7 @@ public final class SchematicannonTile extends SchematicInventoryTile implements 
             if (item == Items.AIR) return null;
             picked = new ItemStack(item, 1, block.damageDropped(state));
         }
-        int amount = block instanceof net.minecraft.block.BlockSlab slab && slab.isDouble() ? 2
+        int amount = block instanceof net.minecraft.block.BlockSlab && ((net.minecraft.block.BlockSlab) block).isDouble() ? 2
                 : block instanceof net.minecraft.block.BlockSnow ? state.getValue(net.minecraft.block.BlockSnow.LAYERS) : 1;
         picked.setCount(amount); return picked;
     }
@@ -645,12 +654,52 @@ public final class SchematicannonTile extends SchematicInventoryTile implements 
         List<ItemStack> result = new ArrayList<>();
         if (!base.isEmpty()) result.add(base.copy());
         try {
-            if (state.getBlock() instanceof SchematicMaterialProvider provider)
-                for (ItemStack extra : provider.schematicMaterials(state, data)) if (!extra.isEmpty()) result.add(extra.copy());
+            Block providerCandidate = state.getBlock();
+            if (providerCandidate instanceof SchematicMaterialProvider)
+                {
+                    SchematicMaterialProvider provider = (SchematicMaterialProvider) providerCandidate;
+                    for (ItemStack extra : provider.schematicMaterials(state, data)) if (!extra.isEmpty()) result.add(extra.copy());
+                }
         } catch (RuntimeException ex) { return null; }
         return result;
     }
-    private record MaterialExtraction(IItemHandler handler, int slot, ItemStack expected) { }
+    private static final class MaterialExtraction {
+        private final IItemHandler handler;
+        private final int slot;
+        private final ItemStack expected;
+
+        private MaterialExtraction(IItemHandler handler, int slot, ItemStack expected) {
+            this.handler = handler;
+            this.slot = slot;
+            this.expected = expected;
+        }
+
+        public IItemHandler handler() { return handler; }
+        public int slot() { return slot; }
+        public ItemStack expected() { return expected; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof MaterialExtraction)) return false;
+            MaterialExtraction other = (MaterialExtraction) obj;
+            return Objects.equals(handler, other.handler)
+                    && slot == other.slot
+                    && Objects.equals(expected, other.expected);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(handler);
+            result = 31 * result + slot;
+            return 31 * result + Objects.hashCode(expected);
+        }
+
+        @Override
+        public String toString() {
+            return "MaterialExtraction[handler=" + handler + ", slot=" + slot + ", expected=" + expected + "]";
+        }
+    }
     /** Simulate the whole set against shared slot reservations before consuming any of it. */
     @Nullable private List<ItemStack> takeRequirements(List<ItemStack> required, boolean simulate) {
         if (creativeSupply()) return Collections.emptyList();

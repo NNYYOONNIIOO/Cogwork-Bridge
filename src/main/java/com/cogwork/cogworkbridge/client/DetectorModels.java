@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
@@ -38,7 +39,7 @@ public final class DetectorModels {
         }
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         for (DetectorBlock block : new DetectorBlock[]{AllBlocks.CONTENT_OBSERVER, AllBlocks.STOCKPILE_SWITCH})
             for (DetectorBlock.Target target : DetectorBlock.Target.values()) for (EnumFacing facing : EnumFacing.Plane.HORIZONTAL) {
                 ModelResourceLocation key = new ModelResourceLocation(block.getRegistryName(), "facing=" + facing.getName() + ",target=" + target.getName());
@@ -49,7 +50,7 @@ public final class DetectorModels {
                 for (int i = 0; i < count; i++) models[i] = model(block.isThreshold(), target, i).bake(ModelRotation.getModelRotation(x, y), DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
                 event.getModelRegistry().putObject(key, new BakedModelWrapper<IBakedModel>(base) {
                     @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long rand) {
-                        Integer value = state instanceof IExtendedBlockState extended ? extended.getValue(DetectorBlock.LEVEL) : null;
+                        Integer value = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(DetectorBlock.LEVEL) : null;
                         int index = value == null ? 0 : Math.min(count - 1, value); return models[index].getQuads(state, side, rand);
                     }
                 });

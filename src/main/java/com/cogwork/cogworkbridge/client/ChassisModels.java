@@ -102,7 +102,7 @@ public final class ChassisModels {
     }
 
     private static int sticky(@Nullable IBlockState state) {
-        Integer value = state instanceof IExtendedBlockState extended ? extended.getValue(ChassisBlock.STICKY) : null;
+        Integer value = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(ChassisBlock.STICKY) : null;
         return value == null ? 0 : value;
     }
 

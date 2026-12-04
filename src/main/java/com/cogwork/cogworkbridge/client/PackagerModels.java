@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
@@ -39,7 +40,7 @@ public final class PackagerModels {
         }
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         for (PackagerBlock block : new PackagerBlock[]{AllBlocks.PACKAGER, AllBlocks.REPACKAGER}) for (EnumFacing facing : EnumFacing.VALUES) {
             ModelResourceLocation key = new ModelResourceLocation(block.getRegistryName(), "facing=" + facing.getName());
             IBakedModel base = event.getModelRegistry().getObject(key); if (base == null) continue;
@@ -50,7 +51,7 @@ public final class PackagerModels {
             IBakedModel linked = block instanceof RepackagerBlock ? powered : model(name, vertical, "_linked").bake(ModelRotation.getModelRotation(0, y), DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
             event.getModelRegistry().putObject(key, new BakedModelWrapper<IBakedModel>(base) {
                 @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-                    Integer value = state instanceof IExtendedBlockState extended ? extended.getValue(PackagerBlock.STATUS) : null;
+                    Integer value = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(PackagerBlock.STATUS) : null;
                     return (value == null || value == 0 ? originalModel : value == 1 ? powered : linked).getQuads(state, side, random);
                 }
             });

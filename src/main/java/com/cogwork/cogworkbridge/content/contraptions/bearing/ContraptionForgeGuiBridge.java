@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.Container;
@@ -16,13 +17,18 @@ public final class ContraptionForgeGuiBridge {
 
     public static boolean open(Object playerObject, Object mod, int id,
                                Object worldObject, int x, int y, int z) {
-        if (!(playerObject instanceof EntityPlayerMP player) || player instanceof FakePlayer
-                || !(worldObject instanceof World local)) return false;
+        if (!(playerObject instanceof EntityPlayerMP) || ((EntityPlayerMP) playerObject) instanceof FakePlayer
+                || !(worldObject instanceof World)) return false;
+        EntityPlayerMP player = (EntityPlayerMP) playerObject;
+        World local = (World) worldObject;
         BearingContraptionEntity entity;
-        if (local instanceof FakeWorld fake
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity bearing) {
+        EntityMovingWorld bearingCandidate;
+        if (local instanceof FakeWorld
+                && (bearingCandidate = ((FakeWorld) local).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity bearing = (BearingContraptionEntity) bearingCandidate;
             entity = bearing;
-        } else if (local instanceof ContraptionWorld carried && carried.getBearingContraption() != null) {
+        } else if (local instanceof ContraptionWorld && ((ContraptionWorld) local).getBearingContraption() != null) {
+            ContraptionWorld carried = (ContraptionWorld) local;
             entity = carried.getBearingContraption();
         } else return false;
         ModContainer owner = FMLCommonHandler.instance().findContainerFor(mod);

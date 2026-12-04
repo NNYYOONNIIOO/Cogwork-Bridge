@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.input.Keyboard;
@@ -16,7 +15,6 @@ import java.io.IOException;
 
 /** Quantity board styled with the same value-settings texture as Create. */
 public final class BrassFunnelConfigScreen extends GuiScreen {
-    private static final ResourceLocation SETTINGS = new ResourceLocation("create", "textures/gui/value_settings.png");
     private static final int BAR_WIDTH = 150;
     private final BlockPos pos;
     private int amount;
@@ -29,7 +27,9 @@ public final class BrassFunnelConfigScreen extends GuiScreen {
 
     public BrassFunnelConfigScreen(BlockPos pos) {
         this.pos = pos.toImmutable();
-        if (Minecraft.getMinecraft().world.getTileEntity(pos) instanceof FunnelTileEntity funnel) {
+        Object candidateFunnel = Minecraft.getMinecraft().world.getTileEntity(pos);
+        if (candidateFunnel instanceof FunnelTileEntity) {
+            FunnelTileEntity funnel = (FunnelTileEntity) candidateFunnel;
             amount = funnel.getAmount();
             exact = funnel.isExact();
         } else amount = 1;
@@ -39,9 +39,7 @@ public final class BrassFunnelConfigScreen extends GuiScreen {
         guiLeft = (width - xSize) / 2;
         guiTop = (height - ySize) / 2;
         int x = coordinate(amount), y = rowTop() + (exact ? 16 : 5);
-        Mouse.setCursorPosition(x * mc.displayWidth / Math.max(1, width),
-                (height - 1 - y) * mc.displayHeight / Math.max(1, height));
-        Mouse.poll();
+        ValueSettingsRender.warpCursor(mc, width, height, x, y);
         initialMouseX = Mouse.getX() * width / Math.max(1, mc.displayWidth);
         initialMouseY = height - 1 - Mouse.getY() * height / Math.max(1, mc.displayHeight);
     }
@@ -112,29 +110,26 @@ public final class BrassFunnelConfigScreen extends GuiScreen {
 
     @Override public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
-        GlStateManager.color(1, 1, 1, 1);
-        GlStateManager.enableBlend();
-        mc.getTextureManager().bindTexture(SETTINGS);
+        ValueSettingsRender.begin(mc);
         stretch(guiLeft, guiTop, xSize, ySize, 80, 9, 1, 1);
         int top = rowTop();
         drawFrame(barLeft() - 4, top - 3, BAR_WIDTH + 8, 27);
         stretch(barLeft() - 1, top, BAR_WIDTH + 2, 21, 75, 9, 1, 1);
         for (int row = 0; row < 2; row++) {
             int y = top + row * 11;
-            mc.getTextureManager().bindTexture(SETTINGS);
             stretch(guiLeft + 4, y, 64, 11, 0, 31, 161, 11);
             stretch(barLeft(), y + 1, BAR_WIDTH, 8, 7, 0, 249, 8);
             for (int value : new int[]{1, 16, 32, 48, 64})
                 drawTexturedModalRect(coordinate(value) - 3, y + 1, 0, 0, 7, 8);
             String label = I18n.format(row == 0 ? "cogworkbridge.logistics.up_to" : "cogworkbridge.logistics.exact");
             fontRenderer.drawString(fontRenderer.trimStringToWidth(label, 58), guiLeft + 7, y + 1, 0x442000);
+            ValueSettingsRender.bind(mc);
         }
         int selectedX = coordinate(amount);
         int selectedY = top + (exact ? 11 : 0) - 2;
         String value = (exact ? "=" : "≤") + amount;
         int textWidth = fontRenderer.getStringWidth(value) + 4;
         int x = selectedX - textWidth / 2;
-        mc.getTextureManager().bindTexture(SETTINGS);
         drawTexturedModalRect(x - 3, selectedY, 0, 9, 3, 14);
         stretch(x, selectedY, textWidth, 14, 4, 9, 56, 14);
         drawTexturedModalRect(x + textWidth, selectedY, 61, 9, 3, 14);
@@ -144,6 +139,7 @@ public final class BrassFunnelConfigScreen extends GuiScreen {
         String hint = I18n.format("gui.cogworkbridge.kinetic.release_to_confirm",
                 mc.gameSettings.keyBindUseItem.getDisplayName());
         fontRenderer.drawString(hint, guiLeft + (xSize - fontRenderer.getStringWidth(hint)) / 2, guiTop + 55, 0xDDDDDD);
+        GlStateManager.color(1, 1, 1, 1);
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 

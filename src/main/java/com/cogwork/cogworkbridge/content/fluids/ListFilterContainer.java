@@ -70,14 +70,25 @@ public final class ListFilterContainer extends Container {
     /** Options: deny, allow, respect data, ignore data, clear. */
     public void applyOption(int option) {
         switch (option) {
-            case 0 -> blacklist = true;
-            case 1 -> blacklist = false;
-            case 2 -> respectData = true;
-            case 3 -> respectData = false;
-            case 4 -> {
+            case 0:
+                blacklist = true;
+                break;
+            case 1:
+                blacklist = false;
+                break;
+            case 2:
+                respectData = true;
+                break;
+            case 3:
+                respectData = false;
+                break;
+            case 4: {
                 for (int i = 0; i < ghost.getSizeInventory(); i++) ghost.setInventorySlotContents(i, ItemStack.EMPTY);
+                break;
             }
-            default -> { return; }
+            default: {
+                return;
+            }
         }
         save();
     }

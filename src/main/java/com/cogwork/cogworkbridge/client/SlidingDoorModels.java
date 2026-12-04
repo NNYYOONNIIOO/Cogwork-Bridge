@@ -26,7 +26,8 @@ public final class SlidingDoorModels {
     private SlidingDoorModels() { }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
         for (ResourceLocation key : new ArrayList<>(event.getModelRegistry().getKeys())) {
-            if (!(key instanceof ModelResourceLocation model) || model.getVariant().equals("inventory") || !Reference.MOD_ID.equals(model.getNamespace())) continue;
+            if (!(key instanceof ModelResourceLocation) || ((ModelResourceLocation) key).getVariant().equals("inventory") || !Reference.MOD_ID.equals(((ModelResourceLocation) key).getNamespace())) continue;
+            ModelResourceLocation model = (ModelResourceLocation) key;
             Block block = BlockFamily.get(model.getPath());
             if (!(block instanceof PaletteDoor)) continue;
             IBakedModel original = event.getModelRegistry().getObject(model);
@@ -36,7 +37,7 @@ public final class SlidingDoorModels {
     private static class DoorModel extends BakedModelWrapper<IBakedModel> {
         DoorModel(IBakedModel original) { super(original); }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            if (state instanceof IExtendedBlockState extended && Boolean.TRUE.equals(extended.getValue(PaletteDoor.SPECIAL))) return Collections.emptyList();
+            if (state instanceof IExtendedBlockState && Boolean.TRUE.equals(((IExtendedBlockState) state).getValue(PaletteDoor.SPECIAL))) return Collections.emptyList();
             return originalModel.getQuads(state, side, random);
         }
     }

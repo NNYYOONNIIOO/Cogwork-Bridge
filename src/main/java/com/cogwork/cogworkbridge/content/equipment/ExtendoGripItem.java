@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import net.minecraft.entity.Entity;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import com.cogwork.cogworkbridge.registry.ModCreativeTab;
@@ -26,7 +27,38 @@ import java.util.UUID;
 public final class ExtendoGripItem extends Item {
     private static final UUID REACH_ID = UUID.fromString("d50ff755-d7aa-4e82-a35c-710ec0f1d00e");
     private static final int BACKTANK_ACTIONS = 1000;
-    private record PendingKnockback(long tick, float bonus) { }
+    private static final class PendingKnockback {
+        private final long tick;
+        private final float bonus;
+
+        private PendingKnockback(long tick, float bonus) {
+            this.tick = tick;
+            this.bonus = bonus;
+        }
+
+        public long tick() { return tick; }
+        public float bonus() { return bonus; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof PendingKnockback)) return false;
+            PendingKnockback other = (PendingKnockback) obj;
+            return tick == other.tick
+                    && Float.compare(bonus, other.bonus) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Long.hashCode(tick);
+            return 31 * result + Float.hashCode(bonus);
+        }
+
+        @Override
+        public String toString() {
+            return "PendingKnockback[tick=" + tick + ", bonus=" + bonus + "]";
+        }
+    }
     private static final java.util.Map<net.minecraft.entity.EntityLivingBase, PendingKnockback> KNOCKBACK = new java.util.WeakHashMap<>();
 
     public ExtendoGripItem() {
@@ -61,7 +93,11 @@ public final class ExtendoGripItem extends Item {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onPlace(BlockEvent.PlaceEvent event) {
-        if (!event.isCanceled() && event.getEntity() instanceof EntityPlayer player) consume(player);
+        Entity playerCandidate;
+        if (!event.isCanceled() && (playerCandidate = event.getEntity()) instanceof EntityPlayer) {
+            EntityPlayer player = (EntityPlayer) playerCandidate;
+            consume(player);
+        }
     }
 
     public static boolean isHolding(EntityPlayer player) {
@@ -73,9 +109,15 @@ public final class ExtendoGripItem extends Item {
     public static void rememberAttack(LivingAttackEvent event) {
         if (event.getEntityLiving().world.isRemote) return;
         KNOCKBACK.remove(event.getEntityLiving());
-        if (!event.isCanceled() && event.getSource().getTrueSource() instanceof EntityPlayer attacker) consume(attacker);
-        if (!event.isCanceled() && event.getSource().getImmediateSource() instanceof EntityPlayer player
-                && isHolding(player)) {
+        Entity attackerCandidate;
+        if (!event.isCanceled() && (attackerCandidate = event.getSource().getTrueSource()) instanceof EntityPlayer) {
+            EntityPlayer attacker = (EntityPlayer) attackerCandidate;
+            consume(attacker);
+        }
+        Entity playerCandidate2;
+        if (!event.isCanceled() && (playerCandidate2 = event.getSource().getImmediateSource()) instanceof EntityPlayer
+                && isHolding(((EntityPlayer) playerCandidate2))) {
+                    EntityPlayer player = (EntityPlayer) playerCandidate2;
             int grips = (player.getHeldItemMainhand().getItem() == AllItems.EXTENDO_GRIP ? 1 : 0)
                     + (player.getHeldItemOffhand().getItem() == AllItems.EXTENDO_GRIP ? 1 : 0);
             KNOCKBACK.put(event.getEntityLiving(), new PendingKnockback(player.world.getTotalWorldTime(), grips * 2F));

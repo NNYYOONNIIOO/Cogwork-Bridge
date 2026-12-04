@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.processing;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.content.processing.basin.BasinBlock;
 import com.cogwork.cogworkbridge.content.logistics.depot.DepotBlock;
 import com.cogwork.cogworkbridge.content.logistics.ejector.EjectorBlock;
@@ -73,8 +74,9 @@ public final class AssemblyOperatorItemBlock extends ItemBlock {
         if (face != EnumFacing.UP) return false;
         Block block = world.getBlockState(pos).getBlock();
         if (block instanceof BeltBlock) {
-            return world.getTileEntity(pos) instanceof BeltTileEntity belt
-                    && belt.step().getY() == 0 && !belt.step().equals(BlockPos.ORIGIN)
+            TileEntity beltCandidate = world.getTileEntity(pos);
+            return beltCandidate instanceof BeltTileEntity
+                    && ((BeltTileEntity) beltCandidate).step().getY() == 0 && !((BeltTileEntity) beltCandidate).step().equals(BlockPos.ORIGIN)
                     && ((BeltBlock) block).getAxis(world.getBlockState(pos)) != EnumFacing.Axis.Y;
         }
         return block instanceof BasinBlock || block instanceof DepotBlock || block instanceof EjectorBlock;

@@ -11,15 +11,83 @@ import net.minecraft.util.math.Vec3d;
 /**
  * Client-only target information for one contraption block.
  */
-public record ContraptionMiningSession(
-        int sequence,
-        int entityId,
-        BlockPos localPos,
-        EnumFacing side,
-        float interactionAngle,
-        Vec3d worldHit,
-        net.minecraft.item.ItemStack tool,
-        BearingContraption.Snapshot snapshot) {
+public final class ContraptionMiningSession {
+    private final int sequence;
+    private final int entityId;
+    private final BlockPos localPos;
+    private final EnumFacing side;
+    private final float interactionAngle;
+    private final Vec3d worldHit;
+    private final net.minecraft.item.ItemStack tool;
+    private final BearingContraption.Snapshot snapshot;
+
+    public ContraptionMiningSession(
+            int sequence,
+            int entityId,
+            BlockPos localPos,
+            EnumFacing side,
+            float interactionAngle,
+            Vec3d worldHit,
+            net.minecraft.item.ItemStack tool,
+            BearingContraption.Snapshot snapshot) {
+        this.sequence = sequence;
+        this.entityId = entityId;
+        this.localPos = localPos;
+        this.side = side;
+        this.interactionAngle = interactionAngle;
+        this.worldHit = worldHit;
+        this.tool = tool;
+        this.snapshot = snapshot;
+    }
+
+    public int sequence() { return sequence; }
+    public int entityId() { return entityId; }
+    public BlockPos localPos() { return localPos; }
+    public EnumFacing side() { return side; }
+    public float interactionAngle() { return interactionAngle; }
+    public Vec3d worldHit() { return worldHit; }
+    public net.minecraft.item.ItemStack tool() { return tool; }
+    public BearingContraption.Snapshot snapshot() { return snapshot; }
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) return true;
+        if (!(other instanceof ContraptionMiningSession)) return false;
+        ContraptionMiningSession that = (ContraptionMiningSession) other;
+        return sequence == that.sequence
+                && entityId == that.entityId
+                && java.util.Objects.equals(localPos, that.localPos)
+                && java.util.Objects.equals(side, that.side)
+                && Float.compare(interactionAngle, that.interactionAngle) == 0
+                && java.util.Objects.equals(worldHit, that.worldHit)
+                && java.util.Objects.equals(tool, that.tool)
+                && java.util.Objects.equals(snapshot, that.snapshot);
+    }
+
+    @Override
+    public int hashCode() {
+        int hash = Integer.hashCode(sequence);
+        hash = 31 * hash + Integer.hashCode(entityId);
+        hash = 31 * hash + java.util.Objects.hashCode(localPos);
+        hash = 31 * hash + java.util.Objects.hashCode(side);
+        hash = 31 * hash + Float.hashCode(interactionAngle);
+        hash = 31 * hash + java.util.Objects.hashCode(worldHit);
+        hash = 31 * hash + java.util.Objects.hashCode(tool);
+        hash = 31 * hash + java.util.Objects.hashCode(snapshot);
+        return hash;
+    }
+
+    @Override
+    public String toString() {
+        return "ContraptionMiningSession[sequence=" + sequence
+                + ", entityId=" + entityId
+                + ", localPos=" + localPos
+                + ", side=" + side
+                + ", interactionAngle=" + interactionAngle
+                + ", worldHit=" + worldHit
+                + ", tool=" + tool
+                + ", snapshot=" + snapshot + ']';
+    }
 
     private static int nextSequence;
 
@@ -62,10 +130,11 @@ public record ContraptionMiningSession(
             return null;
         }
         net.minecraft.entity.Entity entity = player.world.getEntityByID(entityId);
-        if (!(entity instanceof BearingContraptionEntity contraption)
-                || !contraption.hasContraptionData()) {
+        if (!(entity instanceof BearingContraptionEntity)
+                || !((BearingContraptionEntity) entity).hasContraptionData()) {
             return null;
         }
+        BearingContraptionEntity contraption = (BearingContraptionEntity) entity;
         return contraption;
     }
 

@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.decoration.palette;
 
+import net.minecraft.item.Item;
+import java.util.Objects;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import javax.annotation.Nullable;
 import net.minecraft.block.Block;
@@ -59,7 +61,7 @@ public abstract class CopycatBlock extends Block implements com.cogwork.cogworkb
     @Nullable @Override public TileEntity createTileEntity(World world, IBlockState state) { return new CopycatTile(); }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        IBlockState material = tile instanceof CopycatTile copycat ? copycat.material() : Blocks.AIR.getDefaultState();
+        IBlockState material = tile instanceof CopycatTile ? ((CopycatTile) tile).material() : Blocks.AIR.getDefaultState();
         int occlusion = 0;
         if (material.getBlock() != Blocks.AIR) {
             AxisAlignedBB shape = bounds(state);
@@ -67,7 +69,11 @@ public abstract class CopycatBlock extends Block implements com.cogwork.cogworkb
                 BlockPos otherPos = pos.offset(face);
                 IBlockState other = world.getBlockState(otherPos);
                 AxisAlignedBB otherShape = FULL_BLOCK_AABB;
-                if (other.getBlock() instanceof CopycatBlock copycat && world.getTileEntity(otherPos) instanceof CopycatTile otherTile) {
+                Block copycatCandidate = other.getBlock();
+                TileEntity otherTileCandidate;
+                if (copycatCandidate instanceof CopycatBlock && (otherTileCandidate = world.getTileEntity(otherPos)) instanceof CopycatTile) {
+                    CopycatBlock copycat = (CopycatBlock) copycatCandidate;
+                    CopycatTile otherTile = (CopycatTile) otherTileCandidate;
                     otherShape = copycat.bounds(other); other = otherTile.material();
                 }
                 if ((other.isOpaqueCube() || other == material) && coversFace(shape, otherShape, face))
@@ -90,13 +96,58 @@ public abstract class CopycatBlock extends Block implements com.cogwork.cogworkb
         return true;
     }
     /** A material sees neighbouring coplanar copycats as their material, not as iron panels. */
-    private record MaterialAccess(IBlockAccess delegate, BlockPos origin, IBlockState material, AxisAlignedBB shape) implements IBlockAccess {
+    private static final class MaterialAccess implements IBlockAccess {
+        private final IBlockAccess delegate;
+        private final BlockPos origin;
+        private final IBlockState material;
+        private final AxisAlignedBB shape;
+
+        private MaterialAccess(IBlockAccess delegate, BlockPos origin, IBlockState material, AxisAlignedBB shape) {
+            this.delegate = delegate;
+            this.origin = origin;
+            this.material = material;
+            this.shape = shape;
+        }
+
+        public IBlockAccess delegate() { return delegate; }
+        public BlockPos origin() { return origin; }
+        public IBlockState material() { return material; }
+        public AxisAlignedBB shape() { return shape; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof MaterialAccess)) return false;
+            MaterialAccess other = (MaterialAccess) obj;
+            return Objects.equals(delegate, other.delegate)
+                    && Objects.equals(origin, other.origin)
+                    && Objects.equals(material, other.material)
+                    && Objects.equals(shape, other.shape);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(delegate);
+            result = 31 * result + Objects.hashCode(origin);
+            result = 31 * result + Objects.hashCode(material);
+            return 31 * result + Objects.hashCode(shape);
+        }
+
+        @Override
+        public String toString() {
+            return "MaterialAccess[delegate=" + delegate + ", origin=" + origin + ", material=" + material
+                    + ", shape=" + shape + "]";
+        }
+
         @Override public IBlockState getBlockState(BlockPos pos) {
             if (origin.equals(pos)) return material;
             IBlockState state = delegate.getBlockState(pos);
-            if (state.getBlock() instanceof CopycatBlock copycat) {
+            Block copycatCandidate2 = state.getBlock();
+            if (copycatCandidate2 instanceof CopycatBlock) {
+                CopycatBlock copycat = (CopycatBlock) copycatCandidate2;
                 if (!shape.equals(copycat.bounds(state))) return Blocks.AIR.getDefaultState();
-                return delegate.getTileEntity(pos) instanceof CopycatTile tile ? tile.material() : Blocks.AIR.getDefaultState();
+                TileEntity tileCandidate = delegate.getTileEntity(pos);
+                return tileCandidate instanceof CopycatTile ? ((CopycatTile) tileCandidate).material() : Blocks.AIR.getDefaultState();
             }
             return state;
         }
@@ -114,12 +165,14 @@ public abstract class CopycatBlock extends Block implements com.cogwork.cogworkb
     @Override public boolean shouldSideBeRendered(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return true; }
     @Override public int getLightValue(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof CopycatTile copycat) || copycat.material().getBlock() == Blocks.AIR) return 0;
+        if (!(tile instanceof CopycatTile) || ((CopycatTile) tile).material().getBlock() == Blocks.AIR) return 0;
+        CopycatTile copycat = (CopycatTile) tile;
         return copycat.material().getLightValue(world, pos);
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing face, float x, float y, float z) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof CopycatTile copycat)) return false;
+        if (!(tile instanceof CopycatTile)) return false;
+        CopycatTile copycat = (CopycatTile) tile;
         ItemStack held = player.getHeldItem(hand);
         if (held.getItem() == AllItems.WRENCH && copycat.material().getBlock() != Blocks.AIR) {
             if (!world.isRemote) { ItemStack old = copycat.takeMaterial(); if (!player.capabilities.isCreativeMode && !old.isEmpty()) ItemHandlerHelper.giveItemToPlayer(player, old); }
@@ -141,7 +194,10 @@ public abstract class CopycatBlock extends Block implements com.cogwork.cogworkb
         return true;
     }
     @Override public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack stack) {
-        if (world.isRemote || !(placer instanceof EntityPlayer player) || !(world.getTileEntity(pos) instanceof CopycatTile tile)) return;
+        TileEntity tileCandidate2;
+        if (world.isRemote || !(placer instanceof EntityPlayer) || !((tileCandidate2 = world.getTileEntity(pos)) instanceof CopycatTile)) return;
+        EntityPlayer player = (EntityPlayer) placer;
+        CopycatTile tile = (CopycatTile) tileCandidate2;
         ItemStack offhand = player.getHeldItemOffhand();
         IBlockState material = acceptedMaterial(offhand, state, EnumFacing.getDirectionFromEntityLiving(pos, placer), player, .5F);
         if (material == null || tile.material().getBlock() != Blocks.AIR) return;
@@ -149,7 +205,9 @@ public abstract class CopycatBlock extends Block implements com.cogwork.cogworkb
         if (!player.capabilities.isCreativeMode) offhand.shrink(1);
     }
     @Nullable private IBlockState acceptedMaterial(ItemStack held, IBlockState copycatState, EnumFacing face, EntityPlayer player, float hitY) {
-        if (held.isEmpty() || !(held.getItem() instanceof ItemBlock item)) return null;
+        Item itemCandidate;
+        if (held.isEmpty() || !((itemCandidate = held.getItem()) instanceof ItemBlock)) return null;
+        ItemBlock item = (ItemBlock) itemCandidate;
         Block block = item.getBlock();
         IBlockState material = block.getStateFromMeta(item.getMetadata(held.getMetadata()));
         if (block instanceof CopycatBlock || block.hasTileEntity(material)) return null;
@@ -163,9 +221,13 @@ public abstract class CopycatBlock extends Block implements com.cogwork.cogworkb
         }
         if (!material.isFullCube() && !(this instanceof Panel && isBars(material))) return null;
         for (IProperty<?> property : material.getPropertyKeys()) {
-            if (property instanceof PropertyDirection direction && direction.getName().equals("facing")
-                    && direction.getAllowedValues().contains(face)) material = material.withProperty(direction, face);
-            else if (property instanceof PropertyEnum<?> axis && axis.getValueClass() == EnumFacing.Axis.class && axis.getName().equals("axis")) {
+            if (property instanceof PropertyDirection && ((PropertyDirection) property).getName().equals("facing")
+                    && ((PropertyDirection) property).getAllowedValues().contains(face)) {
+                        PropertyDirection direction = (PropertyDirection) property;
+                        material = material.withProperty(direction, face);
+                    }
+            else if (property instanceof PropertyEnum<?> && ((PropertyEnum<?>) property).getValueClass() == EnumFacing.Axis.class && ((PropertyEnum<?>) property).getName().equals("axis")) {
+                PropertyEnum<?> axis = (PropertyEnum<?>) property;
                 @SuppressWarnings("unchecked") PropertyEnum<EnumFacing.Axis> orientation = (PropertyEnum<EnumFacing.Axis>) axis;
                 if (orientation.getAllowedValues().contains(face.getAxis())) material = material.withProperty(orientation, face.getAxis());
             }
@@ -176,8 +238,12 @@ public abstract class CopycatBlock extends Block implements com.cogwork.cogworkb
         if (material.getBlock() instanceof BlockTrapDoor && material.getValue(BlockTrapDoor.OPEN))
             return material.cycleProperty(BlockTrapDoor.HALF);
         for (IProperty<?> property : material.getPropertyKeys()) {
-            if (property instanceof PropertyDirection direction && direction.getName().equals("facing")) return material.cycleProperty(direction);
-            if (property instanceof PropertyEnum<?> axis && axis.getValueClass() == EnumFacing.Axis.class && axis.getName().equals("axis")) {
+            if (property instanceof PropertyDirection && ((PropertyDirection) property).getName().equals("facing")) {
+                PropertyDirection direction = (PropertyDirection) property;
+                return material.cycleProperty(direction);
+            }
+            if (property instanceof PropertyEnum<?> && ((PropertyEnum<?>) property).getValueClass() == EnumFacing.Axis.class && ((PropertyEnum<?>) property).getName().equals("axis")) {
+                PropertyEnum<?> axis = (PropertyEnum<?>) property;
                 @SuppressWarnings("unchecked") PropertyEnum<EnumFacing.Axis> orientation = (PropertyEnum<EnumFacing.Axis>) axis;
                 return material.cycleProperty(orientation);
             }
@@ -188,11 +254,19 @@ public abstract class CopycatBlock extends Block implements com.cogwork.cogworkb
         return material.getBlock() instanceof BlockPane && material.getMaterial() == Material.IRON;
     }
     @Override public void onBlockHarvested(World world, BlockPos pos, IBlockState state, EntityPlayer player) {
-        if (!world.isRemote && player.capabilities.isCreativeMode && world.getTileEntity(pos) instanceof CopycatTile tile) tile.takeMaterial();
+        TileEntity tileCandidate3;
+        if (!world.isRemote && player.capabilities.isCreativeMode && (tileCandidate3 = world.getTileEntity(pos)) instanceof CopycatTile) {
+            CopycatTile tile = (CopycatTile) tileCandidate3;
+            tile.takeMaterial();
+        }
         super.onBlockHarvested(world, pos, state, player);
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof CopycatTile tile && !tile.consumed().isEmpty()) spawnAsEntity(world, pos, tile.consumed().copy());
+        TileEntity tileCandidate4;
+        if (!world.isRemote && (tileCandidate4 = world.getTileEntity(pos)) instanceof CopycatTile && !((CopycatTile) tileCandidate4).consumed().isEmpty()) {
+            CopycatTile tile = (CopycatTile) tileCandidate4;
+            spawnAsEntity(world, pos, tile.consumed().copy());
+        }
         super.breakBlock(world, pos, state);
     }
     public abstract AxisAlignedBB bounds(IBlockState state);

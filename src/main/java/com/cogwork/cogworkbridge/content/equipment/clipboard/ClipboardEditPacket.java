@@ -49,7 +49,8 @@ public final class ClipboardEditPacket implements IMessage {
                     if (!player.world.isBlockLoaded(message.target) || player.getDistanceSqToCenter(message.target) > 100D
                             || !player.world.isBlockModifiable(player, message.target)) return;
                     TileEntity tile = player.world.getTileEntity(message.target);
-                    if (tile instanceof ClipboardTileEntity clipboard) {
+                    if (tile instanceof ClipboardTileEntity) {
+                        ClipboardTileEntity clipboard = (ClipboardTileEntity) tile;
                         NBTTagCompound data = clipboard.content();
                         ClipboardData.applyEdit(data, message.page, message.lines, message.checked, message.icons);
                         clipboard.setContent(data);

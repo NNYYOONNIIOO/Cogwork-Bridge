@@ -46,7 +46,8 @@ final class BoilerData {
             if (world.isBlockLoaded(heater)) {
                 IBlockState state = world.getBlockState(heater);
                 TileEntity tile = world.getTileEntity(heater);
-                if (tile instanceof BlazeBurnerTileEntity burner) {
+                if (tile instanceof BlazeBurnerTileEntity) {
+                    BlazeBurnerTileEntity burner = (BlazeBurnerTileEntity) tile;
                     int level = burner.getProcessingHeat();
                     nextHeat += level;
                     if (level == 0 && burner.isOccupied()) nextPassive = true;
@@ -66,7 +67,9 @@ final class BoilerData {
         }
         for (int x = -1; x <= tank.getWidth(); x++) for (int z = -1; z <= tank.getWidth(); z++) for (int y = 0; y < tank.getHeight(); y++) {
             BlockPos p = base.add(x, y, z);
-            if (world.getTileEntity(p) instanceof com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity whistle) {
+            TileEntity whistleCandidate = world.getTileEntity(p);
+            if (whistleCandidate instanceof com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity) {
+                com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity whistle = (com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity) whistleCandidate;
                 BlockPos attached = p.offset(com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleBlock.attachedDirection(world.getBlockState(p)));
                 if (attached.getX() >= base.getX() && attached.getX() < base.getX()+tank.getWidth() && attached.getZ() >= base.getZ() && attached.getZ() < base.getZ()+tank.getWidth())
                     pitches.add(whistle.size() * 100 + whistle.pitch());

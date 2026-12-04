@@ -22,7 +22,7 @@ public final class PackageAttackTransformer implements IClassTransformer {
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
         int[] replacements = {0};
-        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+        reader.accept(new ClassVisitor(Opcodes.ASM5, writer) {
             @Override public MethodVisitor visitMethod(int access, String methodName, String descriptor,
                                                        String signature, String[] exceptions) {
                 MethodVisitor method = super.visitMethod(access, methodName, descriptor, signature, exceptions);
@@ -31,7 +31,7 @@ public final class PackageAttackTransformer implements IClassTransformer {
                         || Type.getReturnType(descriptor).getSort() != Type.VOID
                         || !USE_PACKET.equals(FMLDeobfuscatingRemapper.INSTANCE.map(args[0].getInternalName())))
                     return method;
-                return new MethodVisitor(Opcodes.ASM9, method) {
+                return new MethodVisitor(Opcodes.ASM5, method) {
                     @Override public void visitTypeInsn(int opcode, String type) {
                         if (opcode != Opcodes.INSTANCEOF
                                 || !ITEM_ENTITY.equals(FMLDeobfuscatingRemapper.INSTANCE.map(type))) {

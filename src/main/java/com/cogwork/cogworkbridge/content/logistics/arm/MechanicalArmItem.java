@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.arm;
 
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
@@ -50,7 +51,9 @@ public final class MechanicalArmItem extends ItemBlock {
             EnumFacing side, float x, float y, float z, IBlockState state) {
         NBTTagList selected = stack.hasTagCompound() ? stack.getTagCompound().getTagList(POINTS, 10).copy() : new NBTTagList();
         if (!super.placeBlockAt(stack, player, world, pos, side, x, y, z, state)) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof MechanicalArmTileEntity arm) {
+        TileEntity armCandidate;
+        if (!world.isRemote && (armCandidate = world.getTileEntity(pos)) instanceof MechanicalArmTileEntity) {
+            MechanicalArmTileEntity arm = (MechanicalArmTileEntity) armCandidate;
             arm.setPoints(selected, world.provider.getDimension());
             if (stack.hasTagCompound()) stack.getTagCompound().removeTag(POINTS);
         }

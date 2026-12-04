@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import com.google.common.collect.ImmutableSet;
 import com.cogwork.cogworkbridge.content.contraptions.glue.GlueBox;
 import com.cogwork.cogworkbridge.content.contraptions.glue.GridPos;
 
@@ -86,7 +87,7 @@ public final class QuarterTurnGrid {
             rotated.add(new GridPos(anchorX + mapped.x(),
                     anchorY + mapped.y(), anchorZ + mapped.z()));
         }
-        return Set.copyOf(rotated);
+        return ImmutableSet.copyOf(rotated);
     }
 
     public enum Axis {
@@ -95,6 +96,41 @@ public final class QuarterTurnGrid {
         Z
     }
 
-    public record GridPos3(int x, int y, int z) {
+    public static final class GridPos3 {
+        private final int x;
+        private final int y;
+        private final int z;
+
+        public GridPos3(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        public int x() { return x; }
+        public int y() { return y; }
+        public int z() { return z; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof GridPos3)) return false;
+            GridPos3 other = (GridPos3) obj;
+            return x == other.x
+                    && y == other.y
+                    && z == other.z;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = x;
+            result = 31 * result + y;
+            return 31 * result + z;
+        }
+
+        @Override
+        public String toString() {
+            return "GridPos3[x=" + x + ", y=" + y + ", z=" + z + "]";
+        }
     }
 }

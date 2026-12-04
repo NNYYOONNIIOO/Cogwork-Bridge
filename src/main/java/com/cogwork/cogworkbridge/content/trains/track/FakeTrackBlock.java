@@ -29,12 +29,18 @@ public final class FakeTrackBlock extends BlockContainer {
         // TrackCollisionEvents collects extended curve surfaces for both sides.
     }
     @Override public boolean removedByPlayer(IBlockState state,World world,BlockPos pos,EntityPlayer player,boolean willHarvest) {
-        if(!world.isRemote&&player.capabilities.isCreativeMode&&world.getTileEntity(pos) instanceof FakeTrackTile tile)
-            tile.suppressDropsForCreative();
+        TileEntity tileCandidate;
+        if(!world.isRemote&&player.capabilities.isCreativeMode&&(tileCandidate = world.getTileEntity(pos)) instanceof FakeTrackTile)
+            {
+                FakeTrackTile tile = (FakeTrackTile) tileCandidate;
+                tile.suppressDropsForCreative();
+            }
         return super.removedByPlayer(state,world,pos,player,willHarvest);
     }
     @Override public void breakBlock(World world,BlockPos pos,IBlockState state) {
-        if(!world.isRemote&&world.getTileEntity(pos) instanceof FakeTrackTile tile&&!tile.suppressBreak()) {
+        TileEntity tileCandidate2;
+        if(!world.isRemote&&(tileCandidate2 = world.getTileEntity(pos)) instanceof FakeTrackTile&&!((FakeTrackTile) tileCandidate2).suppressBreak()) {
+            FakeTrackTile tile = (FakeTrackTile) tileCandidate2;
             RailwayNetworkData graph=RailwayNetworkData.get(world);
             for(FakeTrackTile.Link link:tile.links()) {
                 TrackCurve curve=graph.findCurve(link.first(),link.second());

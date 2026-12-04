@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.math.BlockPos;
@@ -27,30 +29,40 @@ public final class ListFilterGuiHandler implements IGuiHandler {
     public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
         if (id == SCHEMATIC_TABLE_GUI || id == SCHEMATICANNON_GUI) {
             BlockPos pos = new BlockPos(x, y, z);
-            if (world.getTileEntity(pos) instanceof com.cogwork.cogworkbridge.content.schematics.SchematicInventoryTile tile
-                    && (id == SCHEMATICANNON_GUI) == (tile instanceof com.cogwork.cogworkbridge.content.schematics.SchematicannonTile)
+            TileEntity tileCandidate = world.getTileEntity(pos);
+            if (tileCandidate instanceof com.cogwork.cogworkbridge.content.schematics.SchematicInventoryTile
+                    && (id == SCHEMATICANNON_GUI) == (((com.cogwork.cogworkbridge.content.schematics.SchematicInventoryTile) tileCandidate) instanceof com.cogwork.cogworkbridge.content.schematics.SchematicannonTile)
                     && player.getDistanceSq(pos) <= 64D)
-                return new com.cogwork.cogworkbridge.content.schematics.SchematicContainer(player.inventory, world, pos, tile);
+                {
+                    com.cogwork.cogworkbridge.content.schematics.SchematicInventoryTile tile = (com.cogwork.cogworkbridge.content.schematics.SchematicInventoryTile) tileCandidate;
+                    return new com.cogwork.cogworkbridge.content.schematics.SchematicContainer(player.inventory, world, pos, tile);
+                }
             return null;
         }
         if (id == TOOLBOX_GUI) {
             BlockPos pos = new BlockPos(x, y, z);
-            return world.getTileEntity(pos) instanceof com.cogwork.cogworkbridge.content.equipment.ToolboxTileEntity toolbox && player.getDistanceSq(pos) <= 64D
-                    ? new com.cogwork.cogworkbridge.content.equipment.ToolboxContainer(player.inventory, toolbox, player) : null;
+            TileEntity toolboxCandidate = world.getTileEntity(pos);
+            return toolboxCandidate instanceof com.cogwork.cogworkbridge.content.equipment.ToolboxTileEntity && player.getDistanceSq(pos) <= 64D
+                    ? new com.cogwork.cogworkbridge.content.equipment.ToolboxContainer(player.inventory, ((com.cogwork.cogworkbridge.content.equipment.ToolboxTileEntity) toolboxCandidate), player) : null;
         }
         if (id == BLUEPRINT_GUI)
-            return world.getEntityByID(x) instanceof com.cogwork.cogworkbridge.content.equipment.BlueprintEntity blueprint && player.getDistanceSq(blueprint) <= 64D
-                    && y >= 0 && y < blueprint.size() * blueprint.size()
-                    ? new com.cogwork.cogworkbridge.content.equipment.BlueprintContainer(player.inventory, blueprint, y) : null;
+            {
+                Entity blueprintCandidate = world.getEntityByID(x);
+                return blueprintCandidate instanceof com.cogwork.cogworkbridge.content.equipment.BlueprintEntity && player.getDistanceSq(((com.cogwork.cogworkbridge.content.equipment.BlueprintEntity) blueprintCandidate)) <= 64D
+                    && y >= 0 && y < ((com.cogwork.cogworkbridge.content.equipment.BlueprintEntity) blueprintCandidate).size() * ((com.cogwork.cogworkbridge.content.equipment.BlueprintEntity) blueprintCandidate).size()
+                    ? new com.cogwork.cogworkbridge.content.equipment.BlueprintContainer(player.inventory, ((com.cogwork.cogworkbridge.content.equipment.BlueprintEntity) blueprintCandidate), y) : null;
+            }
         if (id == REDSTONE_REQUESTER_GUI) {
             BlockPos pos = new BlockPos(x, y, z);
-            return player.getDistanceSq(pos) <= 64 && world.getTileEntity(pos) instanceof com.cogwork.cogworkbridge.content.logistics.packager.RedstoneRequesterTileEntity requester
-                    ? new com.cogwork.cogworkbridge.content.logistics.packager.RedstoneRequesterContainer(player.inventory, world, pos, requester) : null;
+            TileEntity requesterCandidate;
+            return player.getDistanceSq(pos) <= 64 && (requesterCandidate = world.getTileEntity(pos)) instanceof com.cogwork.cogworkbridge.content.logistics.packager.RedstoneRequesterTileEntity
+                    ? new com.cogwork.cogworkbridge.content.logistics.packager.RedstoneRequesterContainer(player.inventory, world, pos, ((com.cogwork.cogworkbridge.content.logistics.packager.RedstoneRequesterTileEntity) requesterCandidate)) : null;
         }
         if (id == PACKAGE_PORT_GUI) {
             BlockPos pos = new BlockPos(x, y, z);
-            return player.getDistanceSq(pos) <= 64 && world.getTileEntity(pos) instanceof com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity port
-                    ? new com.cogwork.cogworkbridge.content.logistics.port.PackagePortContainer(player.inventory, world, pos, port) : null;
+            TileEntity portCandidate;
+            return player.getDistanceSq(pos) <= 64 && (portCandidate = world.getTileEntity(pos)) instanceof com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity
+                    ? new com.cogwork.cogworkbridge.content.logistics.port.PackagePortContainer(player.inventory, world, pos, ((com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity) portCandidate)) : null;
         }
         if (id == STOCK_TICKER_GUI) {
             BlockPos pos = new BlockPos(x, y, z);

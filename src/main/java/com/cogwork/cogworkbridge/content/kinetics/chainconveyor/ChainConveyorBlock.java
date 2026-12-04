@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.chainconveyor;
 
+import net.minecraft.item.Item;
 import com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
@@ -57,11 +58,14 @@ public final class ChainConveyorBlock extends KineticBlock {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing face, float x, float y, float z) {
         ItemStack held = player.getHeldItem(hand);
-        if (!(world.getTileEntity(pos) instanceof ChainConveyorTileEntity wheel)) return false;
+        TileEntity wheelCandidate = world.getTileEntity(pos);
+        if (!(wheelCandidate instanceof ChainConveyorTileEntity)) return false;
+        ChainConveyorTileEntity wheel = (ChainConveyorTileEntity) wheelCandidate;
         if (isChain(held)) {
             return true;
         }
-        if (held.getItem() instanceof ItemBlock item && item.getBlock() == AllBlocks.PACKAGE_FROGPORT) {
+        Item itemCandidate = held.getItem();
+        if (itemCandidate instanceof ItemBlock && ((ItemBlock) itemCandidate).getBlock() == AllBlocks.PACKAGE_FROGPORT) {
             if (!world.isRemote) {
                 NBTTagCompound selection = new NBTTagCompound(); selection.setLong("Pos", pos.toLong());
                 selection.setInteger("Dimension", world.provider.getDimension());
@@ -85,12 +89,20 @@ public final class ChainConveyorBlock extends KineticBlock {
     }
 
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof ChainConveyorTileEntity wheel) wheel.destroy();
+        TileEntity wheelCandidate2;
+        if (!world.isRemote && (wheelCandidate2 = world.getTileEntity(pos)) instanceof ChainConveyorTileEntity) {
+            ChainConveyorTileEntity wheel = (ChainConveyorTileEntity) wheelCandidate2;
+            wheel.destroy();
+        }
         super.breakBlock(world, pos, state);
     }
     @Override public boolean removedByPlayer(IBlockState state, World world, BlockPos pos, EntityPlayer player, boolean willHarvest) {
-        if (!world.isRemote && player.capabilities.isCreativeMode && world.getTileEntity(pos) instanceof ChainConveyorTileEntity wheel)
-            wheel.suppressChainDrops();
+        TileEntity wheelCandidate3;
+        if (!world.isRemote && player.capabilities.isCreativeMode && (wheelCandidate3 = world.getTileEntity(pos)) instanceof ChainConveyorTileEntity)
+            {
+                ChainConveyorTileEntity wheel = (ChainConveyorTileEntity) wheelCandidate3;
+                wheel.suppressChainDrops();
+            }
         return super.removedByPlayer(state, world, pos, player, willHarvest);
     }
 }

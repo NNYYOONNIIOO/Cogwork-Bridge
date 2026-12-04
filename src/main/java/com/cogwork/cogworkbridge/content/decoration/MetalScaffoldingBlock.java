@@ -87,8 +87,8 @@ public final class MetalScaffoldingBlock extends Block {
         }
     }
     @Override public void onEntityCollision(World world, BlockPos pos, IBlockState state, Entity entity) {
-        if (!(entity instanceof EntityLivingBase) || entity instanceof EntityPlayer player
-                && (player.isSpectator() || player.capabilities.isFlying)) return;
+        if (!(entity instanceof EntityLivingBase) || entity instanceof EntityPlayer
+                && (((EntityPlayer) entity).isSpectator() || ((EntityPlayer) entity).capabilities.isFlying)) return;
         if (entity.getEntityBoundingBox().minY >= pos.getY() && entity.getEntityBoundingBox().minY < pos.getY() + 1D) {
             entity.fallDistance = 0;
             if (entity instanceof EntityPlayer && entity.isSneaking()) entity.motionY = Math.max(entity.motionY, -.15D);

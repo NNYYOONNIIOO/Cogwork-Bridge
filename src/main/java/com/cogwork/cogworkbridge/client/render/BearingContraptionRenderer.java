@@ -33,9 +33,11 @@ public class BearingContraptionRenderer extends Render<BearingContraptionEntity>
     @Override
     public void doRender(BearingContraptionEntity entity, double x, double y, double z,
                          float entityYaw, float partialTicks) {
-        if (!(entity.getMovingWorldChunk() instanceof MobileChunkClient mobileChunk)) {
+        Object candidateMobileChunk = entity.getMovingWorldChunk();
+        if (!(candidateMobileChunk instanceof MobileChunkClient)) {
             return;
         }
+        MobileChunkClient mobileChunk = (MobileChunkClient) candidateMobileChunk;
         if (entity.isNested() && entity.getParentContraption() == null) {
             return;
         }
@@ -115,9 +117,9 @@ public class BearingContraptionRenderer extends Render<BearingContraptionEntity>
 
     private static void rotate(ContraptionTransform.Axis axis, float angle) {
         switch (axis) {
-            case X -> GlStateManager.rotate(angle, 1.0F, 0.0F, 0.0F);
-            case Y -> GlStateManager.rotate(angle, 0.0F, 1.0F, 0.0F);
-            case Z -> GlStateManager.rotate(angle, 0.0F, 0.0F, 1.0F);
+            case X: GlStateManager.rotate(angle, 1.0F, 0.0F, 0.0F); break;
+            case Y: GlStateManager.rotate(angle, 0.0F, 1.0F, 0.0F); break;
+            case Z: GlStateManager.rotate(angle, 0.0F, 0.0F, 1.0F); break;
         }
     }
 

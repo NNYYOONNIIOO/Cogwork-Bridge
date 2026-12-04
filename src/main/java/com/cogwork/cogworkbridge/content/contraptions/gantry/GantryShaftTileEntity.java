@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.contraptions.gantry;
 
+import com.google.common.collect.ImmutableList;
+import net.minecraft.tileentity.TileEntity;
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.CarriedBearingAssembly;
@@ -27,7 +30,54 @@ public final class GantryShaftTileEntity extends KineticTileEntity implements Li
     private final List<Travel> travellers = new ArrayList<>();
     private final Map<UUID,ContraptionEntityReference> entityReferences=new HashMap<>();
     private boolean visualLocked;
-    private record Travel(UUID id, BlockPos anchor, EnumFacing mount, EnumFacing direction, SequencedTravel sequence) { }
+    private static final class Travel {
+        private final UUID id;
+        private final BlockPos anchor;
+        private final EnumFacing mount;
+        private final EnumFacing direction;
+        private final SequencedTravel sequence;
+
+        private Travel(UUID id, BlockPos anchor, EnumFacing mount, EnumFacing direction, SequencedTravel sequence) {
+            this.id = id;
+            this.anchor = anchor;
+            this.mount = mount;
+            this.direction = direction;
+            this.sequence = sequence;
+        }
+
+        public UUID id() { return id; }
+        public BlockPos anchor() { return anchor; }
+        public EnumFacing mount() { return mount; }
+        public EnumFacing direction() { return direction; }
+        public SequencedTravel sequence() { return sequence; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Travel)) return false;
+            Travel other = (Travel) obj;
+            return Objects.equals(id, other.id)
+                    && Objects.equals(anchor, other.anchor)
+                    && Objects.equals(mount, other.mount)
+                    && Objects.equals(direction, other.direction)
+                    && Objects.equals(sequence, other.sequence);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(id);
+            result = 31 * result + Objects.hashCode(anchor);
+            result = 31 * result + Objects.hashCode(mount);
+            result = 31 * result + Objects.hashCode(direction);
+            return 31 * result + Objects.hashCode(sequence);
+        }
+
+        @Override
+        public String toString() {
+            return "Travel[id=" + id + ", anchor=" + anchor + ", mount=" + mount + ", direction=" + direction
+                    + ", sequence=" + sequence + "]";
+        }
+    }
     @Override public boolean ownsLinearContraption(UUID id) {
         for (Travel travel : travellers) if (travel.id.equals(id)) return true;
         return false;
@@ -66,7 +116,7 @@ public final class GantryShaftTileEntity extends KineticTileEntity implements Li
         float speed = MathHelper.clamp(-getSpeed() / 512F, -.49F, .49F);
         if (speed == 0 || !shaftAt(pos.offset(speed > 0 ? direction : direction.getOpposite()), direction)) return;
         BlockPos front = carriage.offset(mount);
-        List<BlockPos> roots = world.isAirBlock(front) ? List.of(carriage) : List.of(carriage, front);
+        List<BlockPos> roots = world.isAirBlock(front) ? ImmutableList.of(carriage) : ImmutableList.of(carriage, front);
         BearingContraption structure = BearingContraption.captureLinear(world, pos, carriage, roots, positions ->
                 ContraptionGuiProxy.closeCapturedBlock(world.getMinecraftServer(), positions, world.provider.getDimension()));
         if (structure == null || structure.isEmpty()) return;
@@ -118,10 +168,12 @@ public final class GantryShaftTileEntity extends KineticTileEntity implements Li
             if (entity == null) continue;
             float offset = entity.getVerticalOffset();
             BlockPos shaftPos = travel.anchor.offset(travel.direction, Math.round(offset)).offset(travel.mount.getOpposite());
+            TileEntity shaftCandidate;
             if (!shaftAt(shaftPos, travel.direction) || locked(shaftPos, travel.direction)
-                    || !(world.getTileEntity(shaftPos) instanceof GantryShaftTileEntity shaft) || shaft.getSpeed() == 0) {
+                    || !((shaftCandidate = world.getTileEntity(shaftPos)) instanceof GantryShaftTileEntity) || ((GantryShaftTileEntity) shaftCandidate).getSpeed() == 0) {
                 settle(entity); continue;
             }
+            GantryShaftTileEntity shaft = (GantryShaftTileEntity) shaftCandidate;
             if (shaft != this) {
                 // Keep ownership in the same loaded chunk as the carriage.
                 // The next shaft performs its next movement step on its own tick.

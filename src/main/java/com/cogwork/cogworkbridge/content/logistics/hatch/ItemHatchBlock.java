@@ -75,8 +75,9 @@ public final class ItemHatchBlock extends BlockContainer {
         return state.withProperty(FACING, mirror.mirror(state.getValue(FACING)));
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return state instanceof IExtendedBlockState extended ? extended.withProperty(OPEN,
-                world.getTileEntity(pos) instanceof ItemHatchTileEntity hatch && hatch.isOpen()) : state;
+        TileEntity hatchCandidate;
+        return state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).withProperty(OPEN,
+                (hatchCandidate = world.getTileEntity(pos)) instanceof ItemHatchTileEntity && ((ItemHatchTileEntity) hatchCandidate).isOpen()) : state;
     }
     @Override public TileEntity createNewTileEntity(World world, int meta) { return new ItemHatchTileEntity(); }
     @Override public EnumBlockRenderType getRenderType(IBlockState state) { return EnumBlockRenderType.MODEL; }
@@ -136,7 +137,9 @@ public final class ItemHatchBlock extends BlockContainer {
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float x, float y, float z) {
-        if (!(world.getTileEntity(pos) instanceof ItemHatchTileEntity hatch) || player instanceof FakePlayer) return false;
+        TileEntity hatchCandidate2 = world.getTileEntity(pos);
+        if (!(hatchCandidate2 instanceof ItemHatchTileEntity) || player instanceof FakePlayer) return false;
+        ItemHatchTileEntity hatch = (ItemHatchTileEntity) hatchCandidate2;
         ItemStack held = player.getHeldItem(hand);
         if (held.getItem() == AllItems.WRENCH) return false;
         EnumFacing facing = state.getValue(FACING);
@@ -177,8 +180,12 @@ public final class ItemHatchBlock extends BlockContainer {
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof ItemHatchTileEntity hatch
-                && ListFilterItem.isFilterItem(hatch.getFilter())) ItemTransfer.drop(world, pos, hatch.getFilter());
+        TileEntity hatchCandidate3;
+        if (!world.isRemote && (hatchCandidate3 = world.getTileEntity(pos)) instanceof ItemHatchTileEntity
+                && ListFilterItem.isFilterItem(((ItemHatchTileEntity) hatchCandidate3).getFilter())) {
+                    ItemHatchTileEntity hatch = (ItemHatchTileEntity) hatchCandidate3;
+                    ItemTransfer.drop(world, pos, hatch.getFilter());
+                }
         super.breakBlock(world, pos, state);
     }
     @SubscribeEvent(priority = EventPriority.LOW)

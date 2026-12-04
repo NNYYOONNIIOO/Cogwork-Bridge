@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.transport;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.content.logistics.chute.SmartChuteTileEntity;
 import com.cogwork.cogworkbridge.content.logistics.ejector.EjectorTileEntity;
 import com.cogwork.cogworkbridge.content.logistics.arm.MechanicalArmTileEntity;
@@ -28,7 +29,8 @@ public final class LogisticsAmountPacket implements IMessage {
                 if (message.pos == null || Math.abs(message.delta) != 1
                         || player.getDistanceSq(message.pos) > 64 || !player.world.isBlockLoaded(message.pos)) return;
                 TileEntity tile = player.world.getTileEntity(message.pos); int value;
-                if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity assembler) {
+                if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity) {
+                    com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity assembler = (com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity) tile;
                     if (!player.world.isBlockModifiable(player, message.pos) || player.isSneaking()) return;
                     net.minecraft.util.math.Vec3d eyes = player.getPositionEyes(1F);
                     net.minecraft.util.math.RayTraceResult hit = player.world.rayTraceBlocks(eyes,
@@ -53,20 +55,24 @@ public final class LogisticsAmountPacket implements IMessage {
                             eyes.add(player.getLook(1F).scale(player.getEntityAttribute(net.minecraft.entity.player.EntityPlayer.REACH_DISTANCE).getAttributeValue())),
                             false, true, false);
                     net.minecraft.block.state.IBlockState state = player.world.getBlockState(message.pos);
+                    Block kineticCandidate;
                     if (hit == null || !message.pos.equals(hit.getBlockPos())
-                            || !(state.getBlock() instanceof com.cogwork.cogworkbridge.kinetic.KineticBlock kinetic)
-                            || hit.sideHit.getAxis() == kinetic.getAxis(state)) return;
-                    if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonTileEntity piston) {
+                            || !((kineticCandidate = state.getBlock()) instanceof com.cogwork.cogworkbridge.kinetic.KineticBlock)
+                            || hit.sideHit.getAxis() == ((com.cogwork.cogworkbridge.kinetic.KineticBlock) kineticCandidate).getAxis(state)) return;
+                    if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonTileEntity) {
+                        com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonTileEntity piston = (com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonTileEntity) tile;
                         if (hit.sideHit.getAxis() == state.getValue(com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonBlock.FACING).getAxis()) return;
                         piston.setMovementMode(piston.getMovementMode() + message.delta);
                         player.sendStatusMessage(new TextComponentTranslation("cogworkbridge.pulley.mode." + piston.getMovementMode()), true);
-                    } else if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.ClockworkBearingTileEntity clock) {
+                    } else if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.ClockworkBearingTileEntity) {
+                        com.cogwork.cogworkbridge.content.contraptions.bearing.ClockworkBearingTileEntity clock = (com.cogwork.cogworkbridge.content.contraptions.bearing.ClockworkBearingTileEntity) tile;
                         clock.setMode(clock.getMode() + message.delta);
                         player.sendStatusMessage(new TextComponentTranslation("cogworkbridge.clockwork.mode." + clock.getMode()), true);
                     }
                     return;
                 }
-                if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.pulley.RopePulleyTileEntity pulley) {
+                if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.pulley.RopePulleyTileEntity) {
+                    com.cogwork.cogworkbridge.content.contraptions.pulley.RopePulleyTileEntity pulley = (com.cogwork.cogworkbridge.content.contraptions.pulley.RopePulleyTileEntity) tile;
                     if (!player.world.isBlockModifiable(player, message.pos) || player.isSneaking()) return;
                     net.minecraft.util.math.Vec3d eyes = player.getPositionEyes(1F);
                     net.minecraft.util.math.RayTraceResult hit = player.world.rayTraceBlocks(eyes,
@@ -77,7 +83,8 @@ public final class LogisticsAmountPacket implements IMessage {
                     player.sendStatusMessage(new TextComponentTranslation("cogworkbridge.pulley.mode." + pulley.getMovementMode()), true);
                     return;
                 }
-                if (tile instanceof ChassisTileEntity chassis) {
+                if (tile instanceof ChassisTileEntity) {
+                    ChassisTileEntity chassis = (ChassisTileEntity) tile;
                     boolean wrench = player.getHeldItemMainhand().getItem() == AllItems.WRENCH
                             || player.getHeldItemOffhand().getItem() == AllItems.WRENCH;
                     if (!wrench || !player.world.isBlockModifiable(player, message.pos)) return;
@@ -91,7 +98,8 @@ public final class LogisticsAmountPacket implements IMessage {
                     player.sendStatusMessage(new TextComponentTranslation("cogworkbridge.chassis.range", chassis.getRange()), true);
                     return;
                 }
-                if (tile instanceof EjectorTileEntity ejector) {
+                if (tile instanceof EjectorTileEntity) {
+                    EjectorTileEntity ejector = (EjectorTileEntity) tile;
                     boolean wrench = player.getHeldItemMainhand().getItem() == AllItems.WRENCH
                             || player.getHeldItemOffhand().getItem() == AllItems.WRENCH;
                     if (!wrench) return;
@@ -102,9 +110,11 @@ public final class LogisticsAmountPacket implements IMessage {
                 }
                 if (!player.isSneaking() || !player.getHeldItemMainhand().isEmpty()
                         || !player.getHeldItemOffhand().isEmpty()) return;
-                if (tile instanceof SmartChuteTileEntity chute) {
+                if (tile instanceof SmartChuteTileEntity) {
+                    SmartChuteTileEntity chute = (SmartChuteTileEntity) tile;
                     value = Math.max(0, Math.min(64, chute.getAmount() + message.delta)); chute.setAmount(value);
-                } else if (tile instanceof MechanicalArmTileEntity arm) {
+                } else if (tile instanceof MechanicalArmTileEntity) {
+                    MechanicalArmTileEntity arm = (MechanicalArmTileEntity) tile;
                     if (message.delta == 0) return;
                     arm.changeMode(player, message.delta);
                     return;

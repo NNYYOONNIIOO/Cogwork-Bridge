@@ -67,7 +67,9 @@ public final class HosePulleyRenderer extends TileEntitySpecialRenderer<HosePull
                        float partialTicks, int destroyStage, float alpha) {
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof HosePulleyBlock pulley)) return;
+        Object candidatePulley = state.getBlock();
+        if (!(candidatePulley instanceof HosePulleyBlock)) return;
+        HosePulleyBlock pulley = (HosePulleyBlock) candidatePulley;
         EnumFacing.Axis shaftAxis = pulley.getAxis(state);
         BlockPos renderPos = tile.getContraptionRenderPos() == null ? tile.getPos() : tile.getContraptionRenderPos();
         float offset = Math.max(0.0F, tile.getCableOffset(partialTicks));

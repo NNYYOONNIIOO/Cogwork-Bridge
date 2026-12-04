@@ -16,7 +16,8 @@ public final class LecternDisplayTarget {
     public static boolean supports(TileEntity tile) { return tile instanceof TileEntityLectern; }
 
     public static void accept(TileEntity tile, int page, String text) {
-        if (!(tile instanceof TileEntityLectern lectern) || page < 0 || page >= 50) return;
+        if (!(tile instanceof TileEntityLectern) || page < 0 || page >= 50) return;
+        TileEntityLectern lectern = (TileEntityLectern) tile;
         ItemStack old = lectern.getBook();
         if (old.isEmpty() || old.getItem() != Items.WRITABLE_BOOK && old.getItem() != Items.WRITTEN_BOOK) return;
         boolean signing = old.getItem() == Items.WRITABLE_BOOK;

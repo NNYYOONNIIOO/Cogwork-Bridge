@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.mounted;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.network.ModNetwork;
 import net.minecraft.entity.Entity;
@@ -33,7 +34,43 @@ public final class MinecartCouplingData extends WorldSavedData {
         return data;
     }
 
-    public record Link(UUID first, UUID second, int length) {
+    public static final class Link {
+        private final UUID first;
+        private final UUID second;
+        private final int length;
+
+        public Link(UUID first, UUID second, int length) {
+            this.first = first;
+            this.second = second;
+            this.length = length;
+        }
+
+        public UUID first() { return first; }
+        public UUID second() { return second; }
+        public int length() { return length; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Link)) return false;
+            Link other = (Link) obj;
+            return Objects.equals(first, other.first)
+                    && Objects.equals(second, other.second)
+                    && length == other.length;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(first);
+            result = 31 * result + Objects.hashCode(second);
+            return 31 * result + length;
+        }
+
+        @Override
+        public String toString() {
+            return "Link[first=" + first + ", second=" + second + ", length=" + length + "]";
+        }
+
         public boolean contains(UUID id) { return first.equals(id) || second.equals(id); }
         public UUID other(UUID id) { return first.equals(id) ? second : first; }
     }
@@ -72,7 +109,8 @@ public final class MinecartCouplingData extends WorldSavedData {
     private static Map<UUID,UUID> structuralLinks(World world) {
         Map<UUID,UUID> result = new HashMap<>();
         for (Entity entity : world.loadedEntityList) {
-            if (!(entity instanceof BearingContraptionEntity mounted) || mounted.isDead || !mounted.hasCoupledCart()) continue;
+            if (!(entity instanceof BearingContraptionEntity) || ((BearingContraptionEntity) entity).isDead || !((BearingContraptionEntity) entity).hasCoupledCart()) continue;
+            BearingContraptionEntity mounted = (BearingContraptionEntity) entity;
             EntityMinecart first = mounted.getMountedCart();
             EntityMinecart second = first == null ? null : mounted.getOtherMountedCart(first.getUniqueID());
             if (first == null || second == null) continue;
@@ -104,8 +142,8 @@ public final class MinecartCouplingData extends WorldSavedData {
 
     private static int structuralDegree(World world, UUID id) {
         for (Entity entity : world.loadedEntityList)
-            if (entity instanceof BearingContraptionEntity mounted && !mounted.isDead
-                    && mounted.hasCoupledCart() && mounted.isMountedTo(id)) return 1;
+            if (entity instanceof BearingContraptionEntity && !((BearingContraptionEntity) entity).isDead
+                    && ((BearingContraptionEntity) entity).hasCoupledCart() && ((BearingContraptionEntity) entity).isMountedTo(id)) return 1;
         return 0;
     }
 
@@ -127,7 +165,8 @@ public final class MinecartCouplingData extends WorldSavedData {
 
     @Nullable private EntityMinecart loaded(WorldServer world, UUID id) {
         Entity entity = world.getEntityFromUuid(id);
-        if (!(entity instanceof EntityMinecart cart)) return null;
+        if (!(entity instanceof EntityMinecart)) return null;
+        EntityMinecart cart = (EntityMinecart) entity;
         seen.put(id, new WeakReference<>(cart));
         return cart;
     }

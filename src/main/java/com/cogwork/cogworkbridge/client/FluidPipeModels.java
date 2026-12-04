@@ -163,7 +163,8 @@ public final class FluidPipeModels {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing face, long random) {
-            if (!(state instanceof IExtendedBlockState extended)) return originalModel.getQuads(state, face, random);
+            if (!(state instanceof IExtendedBlockState)) return originalModel.getQuads(state, face, random);
+            IExtendedBlockState extended = (IExtendedBlockState) state;
             List<BakedQuad> quads = new ArrayList<>();
             addAttachments(quads, extended, face, random, connections, connectors, rims, drains);
             for (EnumFacing.Axis axis : EnumFacing.Axis.values()) {
@@ -199,7 +200,8 @@ public final class FluidPipeModels {
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing face, long random) {
             List<BakedQuad> base = originalModel.getQuads(state, face, random);
-            if (!(state instanceof IExtendedBlockState extended)) return base;
+            if (!(state instanceof IExtendedBlockState)) return base;
+            IExtendedBlockState extended = (IExtendedBlockState) state;
             List<BakedQuad> quads = new ArrayList<>(base);
             addAttachments(quads, extended, face, random, connections, connectors, rims, drains);
             return quads;
@@ -264,7 +266,8 @@ public final class FluidPipeModels {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing face, long random) {
-            if (!(state instanceof IExtendedBlockState extended)) return originalModel.getQuads(state, face, random);
+            if (!(state instanceof IExtendedBlockState)) return originalModel.getQuads(state, face, random);
+            IExtendedBlockState extended = (IExtendedBlockState) state;
             List<BakedQuad> quads = new ArrayList<>();
             for (EnumFacing side : EnumFacing.values()) {
                 boolean connected = Boolean.TRUE.equals(extended.getValue(FluidPipeBlock.CONNECTIONS.get(side)));

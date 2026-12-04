@@ -58,8 +58,8 @@ public final class RedstoneContactModels {
         private final IBakedModel powered, dim;
         Model(IBakedModel base, IBakedModel powered, IBakedModel dim) { super(base); this.powered = powered; this.dim = dim; }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            Boolean active = state instanceof IExtendedBlockState extended ? extended.getValue(RedstoneContactBlock.POWERING) : null;
-            Boolean calling = state instanceof IExtendedBlockState extended ? extended.getValue(RedstoneContactBlock.CALLING) : null;
+            Boolean active = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(RedstoneContactBlock.POWERING) : null;
+            Boolean calling = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(RedstoneContactBlock.CALLING) : null;
             return (Boolean.TRUE.equals(active) ? powered : Boolean.TRUE.equals(calling) ? dim : originalModel).getQuads(state, side, random);
         }
     }

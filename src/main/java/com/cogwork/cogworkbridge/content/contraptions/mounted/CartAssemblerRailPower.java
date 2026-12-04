@@ -20,8 +20,11 @@ public final class CartAssemblerRailPower {
     /** Called by the vanilla powered-rail hook; -1 leaves vanilla behavior intact. */
     public static int intercept(Object caller, Object worldObject, Object posObject,
                                 boolean forward, int distance, Object axisObject) {
-        if (!(worldObject instanceof World world) || !(posObject instanceof BlockPos pos)
-                || !(axisObject instanceof BlockRailBase.EnumRailDirection axis)) return -1;
+        if (!(worldObject instanceof World) || !(posObject instanceof BlockPos)
+                || !(axisObject instanceof BlockRailBase.EnumRailDirection)) return -1;
+        World world = (World) worldObject;
+        BlockPos pos = (BlockPos) posObject;
+        BlockRailBase.EnumRailDirection axis = (BlockRailBase.EnumRailDirection) axisObject;
         IBlockState state = world.getBlockState(pos);
         if (!(state.getBlock() instanceof CartAssemblerBlock)) return -1;
         int kind = caller == Blocks.GOLDEN_RAIL ? POWERED : caller == Blocks.ACTIVATOR_RAIL ? ACTIVATOR : 0;
@@ -49,29 +52,41 @@ public final class CartAssemblerRailPower {
         boolean checkBelow = true;
         BlockRailBase.EnumRailDirection axis;
         switch (shape) {
-            case NORTH_SOUTH -> { dz = forward ? 1 : -1; axis = BlockRailBase.EnumRailDirection.NORTH_SOUTH; }
-            case EAST_WEST -> { dx = forward ? -1 : 1; axis = BlockRailBase.EnumRailDirection.EAST_WEST; }
-            case ASCENDING_EAST -> {
+            case NORTH_SOUTH: {
+                dz = forward ? 1 : -1; axis = BlockRailBase.EnumRailDirection.NORTH_SOUTH;
+                break;
+            }
+            case EAST_WEST: {
+                dx = forward ? -1 : 1; axis = BlockRailBase.EnumRailDirection.EAST_WEST;
+                break;
+            }
+            case ASCENDING_EAST: {
                 dx = forward ? -1 : 1;
                 if (!forward) { dy = 1; checkBelow = false; }
                 axis = BlockRailBase.EnumRailDirection.EAST_WEST;
+                break;
             }
-            case ASCENDING_WEST -> {
+            case ASCENDING_WEST: {
                 dx = forward ? -1 : 1;
                 if (forward) { dy = 1; checkBelow = false; }
                 axis = BlockRailBase.EnumRailDirection.EAST_WEST;
+                break;
             }
-            case ASCENDING_NORTH -> {
+            case ASCENDING_NORTH: {
                 dz = forward ? 1 : -1;
                 if (!forward) { dy = 1; checkBelow = false; }
                 axis = BlockRailBase.EnumRailDirection.NORTH_SOUTH;
+                break;
             }
-            case ASCENDING_SOUTH -> {
+            case ASCENDING_SOUTH: {
                 dz = forward ? 1 : -1;
                 if (forward) { dy = 1; checkBelow = false; }
                 axis = BlockRailBase.EnumRailDirection.NORTH_SOUTH;
+                break;
             }
-            default -> { return false; }
+            default: {
+                return false;
+            }
         }
         BlockPos next = pos.add(dx, dy, dz);
         return sourceAt(world, next, forward, distance, axis, kind)
@@ -100,7 +115,10 @@ public final class CartAssemblerRailPower {
         if (block == Blocks.ACTIVATOR_RAIL) return ACTIVATOR;
         if (block instanceof CartAssemblerBlock) {
             TileEntity tile = world.getTileEntity(pos);
-            if (tile instanceof CartAssemblerTileEntity assembler) return assembler.getRailType();
+            if (tile instanceof CartAssemblerTileEntity) {
+                CartAssemblerTileEntity assembler = (CartAssemblerTileEntity) tile;
+                return assembler.getRailType();
+            }
         }
         return 0;
     }
@@ -112,10 +130,17 @@ public final class CartAssemblerRailPower {
     }
 
     private static int horizontalAxis(BlockRailBase.EnumRailDirection shape) {
-        return switch (shape) {
-            case NORTH_SOUTH, ASCENDING_NORTH, ASCENDING_SOUTH -> 0;
-            case EAST_WEST, ASCENDING_EAST, ASCENDING_WEST -> 1;
-            default -> -1;
-        };
+        switch (shape) {
+            case NORTH_SOUTH:
+            case ASCENDING_NORTH:
+            case ASCENDING_SOUTH:
+                return 0;
+            case EAST_WEST:
+            case ASCENDING_EAST:
+            case ASCENDING_WEST:
+                return 1;
+            default:
+                return -1;
+        }
     }
 }

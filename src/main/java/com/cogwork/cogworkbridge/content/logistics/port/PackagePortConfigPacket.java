@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.port;
 
+import net.minecraft.inventory.Container;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
@@ -19,9 +20,13 @@ public final class PackagePortConfigPacket implements IMessage {
         @Override public IMessage onMessage(PackagePortConfigPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (message.address.length() <= 25 && player.openContainer instanceof PackagePortContainer container
-                        && container.windowId == message.window && container.canInteractWith(player))
-                    container.port().configure(message.address, message.accepts);
+                Container containerCandidate;
+                if (message.address.length() <= 25 && (containerCandidate = player.openContainer) instanceof PackagePortContainer
+                        && ((PackagePortContainer) containerCandidate).windowId == message.window && ((PackagePortContainer) containerCandidate).canInteractWith(player))
+                    {
+                        PackagePortContainer container = (PackagePortContainer) containerCandidate;
+                        container.port().configure(message.address, message.accepts);
+                    }
             });
             return null;
         }

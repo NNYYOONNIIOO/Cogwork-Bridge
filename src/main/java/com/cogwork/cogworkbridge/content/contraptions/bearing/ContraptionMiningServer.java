@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import net.minecraft.entity.player.EntityPlayer;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.network.ModNetwork;
@@ -51,12 +52,13 @@ public final class ContraptionMiningServer {
             return;
         }
         Entity found = player.world.getEntityByID(entityId);
-        if (!(found instanceof BearingContraptionEntity entity)
-                || entity.isDead || !entity.hasContraptionData()
-                || entity.getContraption() == null || entity.getMovingWorldChunk() == null) {
+        if (!(found instanceof BearingContraptionEntity)
+                || ((BearingContraptionEntity) found).isDead || !((BearingContraptionEntity) found).hasContraptionData()
+                || ((BearingContraptionEntity) found).getContraption() == null || ((BearingContraptionEntity) found).getMovingWorldChunk() == null) {
             reject(player, sequence, entityId, localPos);
             return;
         }
+        BearingContraptionEntity entity = (BearingContraptionEntity) found;
         BearingContraption.Snapshot snapshot = entity.getContraption()
                 .snapshotAtLocal(localPos).orElse(null);
         if (snapshot == null) {
@@ -129,7 +131,7 @@ public final class ContraptionMiningServer {
             BearingContraptionInteractionHandler.handleBreak(
                     player, entityId, localPos, side, angle, hit);
             boolean removed = entity.getContraption() == null
-                    || entity.getContraption().snapshotAtLocal(localPos).isEmpty();
+                    || !entity.getContraption().snapshotAtLocal(localPos).isPresent();
             stop(playerId, removed ? ContraptionMiningProgressPacket.COMPLETED
                     : ContraptionMiningProgressPacket.CANCELLED);
             return;
@@ -192,7 +194,9 @@ public final class ContraptionMiningServer {
 
     @SubscribeEvent
     public static void playerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.player instanceof EntityPlayerMP player) {
+        EntityPlayer playerCandidate = event.player;
+        if (playerCandidate instanceof EntityPlayerMP) {
+            EntityPlayerMP player = (EntityPlayerMP) playerCandidate;
             stop(player.getUniqueID(), ContraptionMiningProgressPacket.CANCELLED);
         }
     }

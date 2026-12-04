@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.kinetics.sequencer;
 
+import net.minecraft.block.Block;
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import com.cogwork.cogworkbridge.kinetic.KineticNetworkManager;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
@@ -120,12 +122,23 @@ public final class SequencedGearshiftTileEntity extends KineticTileEntity {
         }
         SequencerInstruction instruction = instructions.get(activeStep);
         double speed = Math.abs(getSpeed() * instruction.speed());
-        progress += switch (instruction.type()) {
-            case TURN_ANGLE -> speed * 0.3D;
-            case TURN_DISTANCE -> speed / 512.0D;
-            case DELAY -> 1.0D;
-            case AWAIT, END -> 0.0D;
-        };
+        switch (instruction.type()) {
+            case TURN_ANGLE:
+                progress += speed * 0.3D;
+                break;
+            case TURN_DISTANCE:
+                progress += speed / 512.0D;
+                break;
+            case DELAY:
+                progress += 1.0D;
+                break;
+            case AWAIT:
+            case END:
+                progress += 0.0D;
+                break;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
         if (instruction.type() != SequencerInstruction.Type.AWAIT && progress >= instruction.value()) {
             if (instruction.type().moves() && completionTicks++ < 2) {
                 markDirty();
@@ -185,12 +198,14 @@ public final class SequencedGearshiftTileEntity extends KineticTileEntity {
             }
             IBlockState adjacentState = world.getBlockState(adjacentPos);
             TileEntity adjacent = world.getTileEntity(adjacentPos);
-            if (!(adjacent instanceof KineticTileEntity kinetic)
-                    || !(adjacentState.getBlock() instanceof KineticBlock block)
-                    || !block.canConnectShaftTowards(world, adjacentPos, adjacentState, side.getOpposite())
-                    || block.shaftPortModifier(world, adjacentPos, adjacentState, side.getOpposite()) == 0.0D) {
+            Block blockCandidate;
+            if (!(adjacent instanceof KineticTileEntity)
+                    || !((blockCandidate = adjacentState.getBlock()) instanceof KineticBlock)
+                    || !((KineticBlock) blockCandidate).canConnectShaftTowards(world, adjacentPos, adjacentState, side.getOpposite())
+                    || ((KineticBlock) blockCandidate).shaftPortModifier(world, adjacentPos, adjacentState, side.getOpposite()) == 0.0D) {
                 continue;
             }
+            KineticTileEntity kinetic = (KineticTileEntity) adjacent;
             float candidate = strongestSourceWithoutThis(kinetic);
             if (candidate > strongest || candidate > 0.0F && candidate == strongest && side == inputFace) {
                 strongest = candidate;
@@ -299,7 +314,9 @@ public final class SequencedGearshiftTileEntity extends KineticTileEntity {
         super.handleUpdateTag(tag);
         readSequence(tag);
         if (oldStep != activeStep && world != null && world.isRemote) {
-            if (world instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fakeWorld) {
+            World fakeWorldCandidate = world;
+            if (fakeWorldCandidate instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) {
+                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fakeWorld = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) fakeWorldCandidate;
                 fakeWorld.getMobileChunk().setChunkModified();
             } else {
                 world.markBlockRangeForRenderUpdate(pos, pos);

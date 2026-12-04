@@ -1,5 +1,9 @@
 package com.cogwork.cogworkbridge.content.kinetics.deployer;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import net.minecraft.item.Item;
+import com.google.common.collect.Multimap;
+import net.minecraft.entity.ai.attributes.AttributeModifier;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionItemCollector;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
@@ -210,7 +214,8 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
             IBlockState state = world.getBlockState(pos);
             if (state.getBlock() instanceof DeployerBlock && state.getValue(DeployerBlock.FACING) == EnumFacing.DOWN) {
                 TileEntity target = world.getTileEntity(pos.down(2));
-                if (target instanceof TransportedItemHolder holder) {
+                if (target instanceof TransportedItemHolder) {
+                    TransportedItemHolder holder = (TransportedItemHolder) target;
                     if (holdTransportedItem(holder)) return;
                     if (mode == Mode.USE && !heldItem.isEmpty()) {
                         waitTicks = 0;
@@ -275,7 +280,8 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
 
     private void applyTransported() {
         TileEntity target = world.getTileEntity(pos.down(2));
-        if (!(target instanceof TransportedItemHolder holder)) return;
+        if (!(target instanceof TransportedItemHolder)) return;
+        TransportedItemHolder holder = (TransportedItemHolder) target;
         ItemStack input = holder.getTransportedItem();
         if (input.isEmpty() || expectedTransport.isEmpty()
                 || !ItemStack.areItemsEqual(expectedTransport, input)
@@ -287,7 +293,20 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
         holder.replaceOneWith(results);
         for (ItemStack output : results) {
             String casing = output.getItem().getRegistryName() == null ? "" : output.getItem().getRegistryName().getPath();
-            String progress = switch (casing) { case "andesite_casing", "brass_casing", "copper_casing" -> casing; case "railway_casing" -> "train_casing_00"; default -> null; };
+            String progress;
+            switch (casing) {
+                case "andesite_casing":
+                case "brass_casing":
+                case "copper_casing":
+                    progress = casing;
+                    break;
+                case "railway_casing":
+                    progress = "train_casing_00";
+                    break;
+                default:
+                    progress = null;
+                    break;
+            }
             if (progress != null) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, progress);
         }
         if (consumeHeld) useHeldItem(); else if (polishing) damageSandPaper();
@@ -297,12 +316,17 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
 
     private float workingSpeed() {
         float speed = getSpeed();
-        if (world instanceof FakeWorld fake && fake.getMobileChunk() != null
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity contraption
-                && contraption.isActorDisabled(com.cogwork.cogworkbridge.registry.AllBlocks.DEPLOYER)) return 0F;
-        if (speed == 0.0F && world instanceof FakeWorld fake
-                && fake.getMobileChunk() != null
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity contraption) {
+        World fakeCandidate = world;
+        EntityMovingWorld contraptionCandidate;
+        if (fakeCandidate instanceof FakeWorld && ((FakeWorld) fakeCandidate).getMobileChunk() != null
+                && (contraptionCandidate = ((FakeWorld) fakeCandidate).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity
+                && ((BearingContraptionEntity) contraptionCandidate).isActorDisabled(com.cogwork.cogworkbridge.registry.AllBlocks.DEPLOYER)) return 0F;
+        World fakeCandidate2;
+        EntityMovingWorld contraptionCandidate2;
+        if (speed == 0.0F && (fakeCandidate2 = world) instanceof FakeWorld
+                && ((FakeWorld) fakeCandidate2).getMobileChunk() != null
+                && (contraptionCandidate2 = ((FakeWorld) fakeCandidate2).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity contraption = (BearingContraptionEntity) contraptionCandidate2;
             speed = contraption.getSpeed();
         }
         return speed;
@@ -317,10 +341,13 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
         if (!(state.getBlock() instanceof DeployerBlock)) return;
         EnumFacing facing = state.getValue(DeployerBlock.FACING);
         Vec3d origin = new Vec3d(pos).add(0.5D, 0.5D, 0.5D);
-        if (world instanceof FakeWorld fakeWorld
-                && fakeWorld.getMobileChunk() != null
-                && fakeWorld.getMobileChunk().getEntityMovingWorld()
-                instanceof BearingContraptionEntity contraption) {
+        World fakeWorldCandidate = world;
+        EntityMovingWorld contraptionCandidate3;
+        if (fakeWorldCandidate instanceof FakeWorld
+                && ((FakeWorld) fakeWorldCandidate).getMobileChunk() != null
+                && (contraptionCandidate3 = ((FakeWorld) fakeWorldCandidate).getMobileChunk().getEntityMovingWorld())
+                instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity contraption = (BearingContraptionEntity) contraptionCandidate3;
             BlockPos anchor = contraption.getAnchor();
             Vec3d localOrigin = new Vec3d(anchor.getX() + pos.getX() + 0.5D,
                     anchor.getY() + pos.getY() + 0.5D,
@@ -346,7 +373,9 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
         if (mode == Mode.PUNCH) for (int distance = 2; distance <= 4; distance++) {
             BlockPos partner = pos.offset(facing, distance);
             if (!world.isBlockLoaded(partner)) break;
-            if (world.getTileEntity(partner) instanceof DeployerTileEntity other) {
+            TileEntity otherCandidate = world.getTileEntity(partner);
+            if (otherCandidate instanceof DeployerTileEntity) {
+                DeployerTileEntity other = (DeployerTileEntity) otherCandidate;
                 if (other.mode == Mode.PUNCH && other.getSpeed() != 0F
                         && world.getBlockState(partner).getValue(DeployerBlock.FACING) == facing.getOpposite()) {
                     com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "fist_bump");
@@ -359,7 +388,8 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
     }
 
     private void interactAt(World targetWorld, BlockPos target, EnumFacing facing, Vec3d origin) {
-        if (!(targetWorld instanceof WorldServer serverWorld)) return;
+        if (!(targetWorld instanceof WorldServer)) return;
+        WorldServer serverWorld = (WorldServer) targetWorld;
         if (mode == Mode.USE && facing == EnumFacing.DOWN
                 && targetWorld.getTileEntity(target) instanceof TransportedItemHolder) return;
         if (mode == Mode.USE && heldItem.getItem() instanceof com.cogwork.cogworkbridge.content.equipment.SandPaperItem) {
@@ -388,12 +418,12 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
             AxisAlignedBB bounds = new AxisAlignedBB(target).grow(0.1D);
             EntityLivingBase victim = targetWorld.getEntitiesWithinAABB(EntityLivingBase.class, bounds,
                     entity -> entity.isEntityAlive() && entity != fake
-                            && (!(entity instanceof net.minecraft.entity.player.EntityPlayer player) || !player.isSpectator()))
+                            && (!(entity instanceof net.minecraft.entity.player.EntityPlayer) || !((net.minecraft.entity.player.EntityPlayer) entity).isSpectator()))
                     .stream().findFirst().orElse(null);
             if (victim != null) {
                 // Fake players do not tick their equipment, so Minecraft never installs the
                 // held weapon's attack modifiers on their attribute map automatically.
-                var modifiers = fake.getHeldItemMainhand().getAttributeModifiers(net.minecraft.inventory.EntityEquipmentSlot.MAINHAND);
+                Multimap<String, AttributeModifier> modifiers = fake.getHeldItemMainhand().getAttributeModifiers(net.minecraft.inventory.EntityEquipmentSlot.MAINHAND);
                 fake.getAttributeMap().applyAttributeModifiers(modifiers);
                 try {
                     fake.attackTargetEntityWithCurrentItem(victim);
@@ -407,12 +437,15 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
             float hitY = 0.5F + hitFace.getYOffset() * 0.5F;
             float hitZ = 0.5F + hitFace.getZOffset() * 0.5F;
             PlayerInteractionManager manager = fake.interactionManager;
-            boolean placingRail = heldItem.getItem() instanceof net.minecraft.item.ItemBlock itemBlock && itemBlock.getBlock() instanceof net.minecraft.block.BlockRailBase;
+            Item itemBlockCandidate;
+            boolean placingRail = (itemBlockCandidate = heldItem.getItem()) instanceof net.minecraft.item.ItemBlock && ((net.minecraft.item.ItemBlock) itemBlockCandidate).getBlock() instanceof net.minecraft.block.BlockRailBase;
             EnumActionResult interactionResult = manager.processRightClickBlock(fake, targetWorld,
                     fake.getHeldItemMainhand(), EnumHand.MAIN_HAND, target, hitFace,
                     hitX, hitY, hitZ);
+            World movingCandidate;
+            EntityMovingWorld structureCandidate;
             if (interactionResult == EnumActionResult.SUCCESS && placingRail
-                    && world instanceof FakeWorld moving && moving.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity structure && structure.getMountedCart() != null)
+                    && (movingCandidate = world) instanceof FakeWorld && (structureCandidate = ((FakeWorld) movingCandidate).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity && ((BearingContraptionEntity) structureCandidate).getMountedCart() != null)
                 com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "self_deploying");
         }
         heldItem = fake.getHeldItemMainhand().copy();
@@ -565,10 +598,13 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
     private void contentsChanged() {
         markDirty();
         if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake
-                && fake.getMobileChunk() != null
-                && fake.getMobileChunk().getEntityMovingWorld()
-                instanceof BearingContraptionEntity contraption) {
+        World fakeCandidate3 = world;
+        EntityMovingWorld contraptionCandidate4;
+        if (fakeCandidate3 instanceof FakeWorld
+                && ((FakeWorld) fakeCandidate3).getMobileChunk() != null
+                && (contraptionCandidate4 = ((FakeWorld) fakeCandidate3).getMobileChunk().getEntityMovingWorld())
+                instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity contraption = (BearingContraptionEntity) contraptionCandidate4;
             contraption.persistAndSyncInteractionBlock(pos);
         } else {
             sync();
@@ -597,13 +633,23 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
         }
 
         private void setFacing(EnumFacing facing) {
-            rotationYaw = switch (facing) {
-                case SOUTH -> 0.0F;
-                case WEST -> 90.0F;
-                case NORTH -> 180.0F;
-                case EAST -> 270.0F;
-                default -> rotationYaw;
-            };
+            switch (facing) {
+                case SOUTH:
+                    rotationYaw = 0.0F;
+                    break;
+                case WEST:
+                    rotationYaw = 90.0F;
+                    break;
+                case NORTH:
+                    rotationYaw = 180.0F;
+                    break;
+                case EAST:
+                    rotationYaw = 270.0F;
+                    break;
+                default:
+                    rotationYaw = rotationYaw;
+                    break;
+            }
             rotationPitch = facing == EnumFacing.UP ? -90.0F
                     : facing == EnumFacing.DOWN ? 90.0F : 0.0F;
         }

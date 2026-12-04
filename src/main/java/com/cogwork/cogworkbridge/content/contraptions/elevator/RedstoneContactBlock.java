@@ -56,8 +56,8 @@ public final class RedstoneContactBlock extends BlockContainer {
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
         return ((IExtendedBlockState) state)
-                .withProperty(POWERING, tile instanceof RedstoneContactTileEntity contact && contact.isPowering())
-                .withProperty(CALLING, tile instanceof RedstoneContactTileEntity contact && contact.isCalling());
+                .withProperty(POWERING, tile instanceof RedstoneContactTileEntity && ((RedstoneContactTileEntity) tile).isPowering())
+                .withProperty(CALLING, tile instanceof RedstoneContactTileEntity && ((RedstoneContactTileEntity) tile).isCalling());
     }
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(FACING).getIndex(); }
     @Override public IBlockState getStateFromMeta(int meta) { return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta)); }
@@ -79,7 +79,7 @@ public final class RedstoneContactBlock extends BlockContainer {
     @Override public EnumBlockRenderType getRenderType(IBlockState state) { return EnumBlockRenderType.MODEL; }
     @Override public int getLightValue(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        return elevator && tile instanceof RedstoneContactTileEntity contact && contact.isPowering() ? 10 : 0;
+        return elevator && tile instanceof RedstoneContactTileEntity && ((RedstoneContactTileEntity) tile).isPowering() ? 10 : 0;
     }
     @Override public boolean canProvidePower(IBlockState state) { return true; }
     @Override public boolean canConnectRedstone(IBlockState state, IBlockAccess world, BlockPos pos, @Nullable EnumFacing side) {
@@ -92,7 +92,7 @@ public final class RedstoneContactBlock extends BlockContainer {
     }
     @Override public int getWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
         TileEntity tile = world.getTileEntity(pos);
-        if (side == null || !(tile instanceof RedstoneContactTileEntity contact) || !contact.isPowering()) return 0;
+        if (side == null || !(tile instanceof RedstoneContactTileEntity) || !((RedstoneContactTileEntity) tile).isPowering()) return 0;
         if (elevator) {
             // Neighbouring floor contacts must not call each other when one
             // of them emits its arrival signal, as in the upstream block.
@@ -102,7 +102,11 @@ public final class RedstoneContactBlock extends BlockContainer {
     }
     @Override public int getStrongPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return 0; }
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block, BlockPos from) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof RedstoneContactTileEntity contact) contact.refresh();
+        TileEntity contactCandidate;
+        if (!world.isRemote && (contactCandidate = world.getTileEntity(pos)) instanceof RedstoneContactTileEntity) {
+            RedstoneContactTileEntity contact = (RedstoneContactTileEntity) contactCandidate;
+            contact.refresh();
+        }
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                                EnumHand hand, EnumFacing side, float x, float y, float z) {

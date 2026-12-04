@@ -43,7 +43,7 @@ public final class LatchBlock extends BlockContainer {
     @Override protected BlockStateContainer createBlockState() { return new ExtendedBlockState(this, new IProperty<?>[]{FACING}, new IUnlistedProperty<?>[]{MODEL}); }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        int model = tile instanceof LatchTileEntity latch ? (latch.isOutput() ? 1 : 0) | (latch.isInput() ? 2 : 0) : 0;
+        int model = tile instanceof LatchTileEntity ? (((LatchTileEntity) tile).isOutput() ? 1 : 0) | (((LatchTileEntity) tile).isInput() ? 2 : 0) : 0;
         return ((IExtendedBlockState) state).withProperty(MODEL, model);
     }
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(FACING).getHorizontalIndex(); }
@@ -63,7 +63,8 @@ public final class LatchBlock extends BlockContainer {
         return side != null && side.getAxis().isHorizontal() && (!toggle || side.getAxis() == state.getValue(FACING).getAxis());
     }
     @Override public int getWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
-        return side == state.getValue(FACING) && world.getTileEntity(pos) instanceof LatchTileEntity latch && latch.isOutput() ? 15 : 0;
+        TileEntity latchCandidate;
+        return side == state.getValue(FACING) && (latchCandidate = world.getTileEntity(pos)) instanceof LatchTileEntity && ((LatchTileEntity) latchCandidate).isOutput() ? 15 : 0;
     }
     @Override public int getStrongPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return getWeakPower(state, world, pos, side); }
     private static boolean input(World world, BlockPos pos, EnumFacing side) {
@@ -80,7 +81,9 @@ public final class LatchBlock extends BlockContainer {
         if (!world.isUpdateScheduled(pos, this)) world.scheduleUpdate(pos, this, 1);
     }
     @Override public void updateTick(World world, BlockPos pos, IBlockState state, java.util.Random random) {
-        if (!(world.getTileEntity(pos) instanceof LatchTileEntity latch)) return;
+        TileEntity latchCandidate2 = world.getTileEntity(pos);
+        if (!(latchCandidate2 instanceof LatchTileEntity)) return;
+        LatchTileEntity latch = (LatchTileEntity) latchCandidate2;
         EnumFacing facing = state.getValue(FACING);
         boolean back = input(world, pos, facing);
         boolean sides = !toggle && (input(world, pos, facing.rotateY()) || input(world, pos, facing.rotateYCCW()));
@@ -88,7 +91,9 @@ public final class LatchBlock extends BlockContainer {
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.isSneaking() || player.getHeldItem(hand).getItem() == AllItems.WRENCH || !player.canPlayerEdit(pos, side, player.getHeldItem(hand))) return false;
-        if (world.getTileEntity(pos) instanceof LatchTileEntity latch) {
+        TileEntity latchCandidate3 = world.getTileEntity(pos);
+        if (latchCandidate3 instanceof LatchTileEntity) {
+            LatchTileEntity latch = (LatchTileEntity) latchCandidate3;
             if (!toggle && latch.isInput() != latch.isSideInput()) return false;
             if (!world.isRemote) {
                 latch.toggle();

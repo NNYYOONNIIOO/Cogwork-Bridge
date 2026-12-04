@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.vault;
 
+import java.util.Objects;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
@@ -29,24 +30,34 @@ public final class VaultConnectivity {
     public static void split(World world, BlockPos pos) {
         if (world == null || world.isRemote || !world.isBlockLoaded(pos)) return;
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof ItemVaultTileEntity member)) return;
+        if (!(tile instanceof ItemVaultTileEntity)) return;
+        ItemVaultTileEntity member = (ItemVaultTileEntity) tile;
         BlockPos rootPos = member.controllerPos();
         TileEntity rootTile = world.getTileEntity(rootPos);
-        if (!(rootTile instanceof ItemVaultTileEntity root)) return;
+        if (!(rootTile instanceof ItemVaultTileEntity)) return;
+        ItemVaultTileEntity root = (ItemVaultTileEntity) rootTile;
         int width = root.width();
         int length = root.length();
         EnumFacing.Axis axis = root.axis();
         for (int along = 0; along < length; along++) for (int y = 0; y < width; y++)
             for (int across = 0; across < width; across++) {
                 BlockPos memberPos = position(rootPos, axis, along, y, across);
-                if (world.getTileEntity(memberPos) instanceof ItemVaultTileEntity part
-                        && part.controllerPos().equals(rootPos))
-                    part.setStructure(memberPos, 1, 1);
+                TileEntity partCandidate = world.getTileEntity(memberPos);
+                if (partCandidate instanceof ItemVaultTileEntity
+                        && ((ItemVaultTileEntity) partCandidate).controllerPos().equals(rootPos))
+                    {
+                        ItemVaultTileEntity part = (ItemVaultTileEntity) partCandidate;
+                        part.setStructure(memberPos, 1, 1);
+                    }
             }
         markAround(world, rootPos);
     }
     private static void mark(World world, BlockPos pos) {
-        if (world.isBlockLoaded(pos) && world.getTileEntity(pos) instanceof ItemVaultTileEntity vault) vault.requestRebuild();
+        TileEntity vaultCandidate;
+        if (world.isBlockLoaded(pos) && (vaultCandidate = world.getTileEntity(pos)) instanceof ItemVaultTileEntity) {
+            ItemVaultTileEntity vault = (ItemVaultTileEntity) vaultCandidate;
+            vault.requestRebuild();
+        }
     }
     static void rebuild(ItemVaultTileEntity seed) {
         World world = seed.getWorld();
@@ -57,8 +68,10 @@ public final class VaultConnectivity {
         queue.add(seed.getPos());
         while (!queue.isEmpty()) {
             BlockPos pos = queue.removeFirst();
+            TileEntity tileCandidate;
             if (members.containsKey(pos) || !world.isBlockLoaded(pos)
-                    || !(world.getTileEntity(pos) instanceof ItemVaultTileEntity tile) || tile.axis() != axis) continue;
+                    || !((tileCandidate = world.getTileEntity(pos)) instanceof ItemVaultTileEntity) || ((ItemVaultTileEntity) tileCandidate).axis() != axis) continue;
+            ItemVaultTileEntity tile = (ItemVaultTileEntity) tileCandidate;
             members.put(pos.toImmutable(), tile);
             for (EnumFacing side : EnumFacing.VALUES) queue.addLast(pos.offset(side));
         }
@@ -109,10 +122,11 @@ public final class VaultConnectivity {
             BlockPos rootPos = part.controllerPos();
             if (!world.isBlockLoaded(rootPos)) return false;
             TileEntity tile = world.getTileEntity(rootPos);
-            if (!(tile instanceof ItemVaultTileEntity root)) {
+            if (!(tile instanceof ItemVaultTileEntity)) {
                 if (world.getBlockState(rootPos).getBlock() instanceof ItemVaultBlock && tile == null) return false;
                 continue;
             }
+            ItemVaultTileEntity root = (ItemVaultTileEntity) tile;
             if (!checked.add(rootPos)) continue;
             for (int along = 0; along < root.length(); along++) for (int y = 0; y < root.width(); y++)
                 for (int across = 0; across < root.width(); across++) {
@@ -124,5 +138,42 @@ public final class VaultConnectivity {
         }
         return true;
     }
-    private record Shape(BlockPos origin, int width, int length) { int volume() { return width * width * length; } }
+    private static final class Shape {
+        private final BlockPos origin;
+        private final int width;
+        private final int length;
+
+        private Shape(BlockPos origin, int width, int length) {
+            this.origin = origin;
+            this.width = width;
+            this.length = length;
+        }
+
+        public BlockPos origin() { return origin; }
+        public int width() { return width; }
+        public int length() { return length; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Shape)) return false;
+            Shape other = (Shape) obj;
+            return Objects.equals(origin, other.origin)
+                    && width == other.width
+                    && length == other.length;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(origin);
+            result = 31 * result + width;
+            return 31 * result + length;
+        }
+
+        @Override
+        public String toString() {
+            return "Shape[origin=" + origin + ", width=" + width + ", length=" + length + "]";
+        }
+
+        int volume() { return width * width * length; } }
 }

@@ -35,8 +35,8 @@ final class LogisticsAddressSuggestions {
                 collect(values, ClipboardData.fromItem(stack));
         }
         for (TileEntity tile : mc.world.loadedTileEntityList)
-            if (tile instanceof ClipboardTileEntity clipboard && mc.player.getDistanceSq(tile.getPos()) <= 1024)
-                collect(values, clipboard.content());
+            if (tile instanceof ClipboardTileEntity && mc.player.getDistanceSq(tile.getPos()) <= 1024)
+                collect(values, ((ClipboardTileEntity) tile).content());
         String query = field.getText().trim().toLowerCase(Locale.ROOT);
         for (String value : values)
             if (!value.equals(field.getText()) && value.toLowerCase(Locale.ROOT).contains(query)) suggestions.add(value);

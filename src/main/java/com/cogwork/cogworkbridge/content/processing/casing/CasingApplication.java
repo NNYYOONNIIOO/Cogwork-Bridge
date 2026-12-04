@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.processing.casing;
 
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import com.cogwork.cogworkbridge.registry.AllItems;
@@ -80,10 +81,12 @@ public final class CasingApplication {
     @SubscribeEvent public static void apply(PlayerInteractEvent.RightClickBlock event) {
         IBlockState original = event.getWorld().getBlockState(event.getPos());
         ItemStack input = new ItemStack(original.getBlock(), 1, original.getBlock().damageDropped(original));
-        var scripted = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("item_application", input, event.getItemStack());
+        UpstreamProcessingRecipes.Recipe scripted = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("item_application", input, event.getItemStack());
         if (scripted != null) {
             ItemStack result = scripted.outputs().get(0).stack();
-            if (!(result.getItem() instanceof net.minecraft.item.ItemBlock item)) return;
+            Item itemCandidate = result.getItem();
+            if (!(itemCandidate instanceof net.minecraft.item.ItemBlock)) return;
+            net.minecraft.item.ItemBlock item = (net.minecraft.item.ItemBlock) itemCandidate;
             if (!event.getEntityPlayer().canPlayerEdit(event.getPos(), event.getFace(), event.getItemStack())
                     || !event.getWorld().isBlockModifiable(event.getEntityPlayer(), event.getPos())) return;
             event.setCancellationResult(EnumActionResult.SUCCESS); event.setCanceled(true);
@@ -116,13 +119,24 @@ public final class CasingApplication {
         event.setCanceled(true);
         if (!event.getWorld().isRemote && event.getWorld().setBlockState(event.getPos(), casing.getDefaultState(), 3)) {
             String path = casing.getRegistryName() == null ? "" : casing.getRegistryName().getPath();
-            String advancement = switch (path) {
-                case "andesite_casing" -> "andesite_casing";
-                case "brass_casing" -> "brass_casing";
-                case "copper_casing" -> "copper_casing";
-                case "railway_casing" -> "train_casing_00";
-                default -> "";
-            };
+            String advancement;
+            switch (path) {
+                case "andesite_casing":
+                    advancement = "andesite_casing";
+                    break;
+                case "brass_casing":
+                    advancement = "brass_casing";
+                    break;
+                case "copper_casing":
+                    advancement = "copper_casing";
+                    break;
+                case "railway_casing":
+                    advancement = "train_casing_00";
+                    break;
+                default:
+                    advancement = "";
+                    break;
+            }
             if (!advancement.isEmpty())
                 com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAction(
                         event.getWorld(), event.getPos(), event.getEntityPlayer(), advancement);

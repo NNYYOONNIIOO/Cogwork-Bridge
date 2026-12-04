@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import net.minecraft.entity.Entity;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.registry.AllSounds;
 import com.cogwork.cogworkbridge.registry.ModCreativeTab;
@@ -58,8 +59,10 @@ public final class CardboardSwordItem extends ItemSword {
     public static void onAttack(AttackEntityEvent event) {
         EntityPlayer player = event.getEntityPlayer();
         ItemStack held = player.getHeldItemMainhand();
+        Entity targetCandidate;
         if (!(held.getItem() instanceof CardboardSwordItem)
-                || !(event.getTarget() instanceof EntityLivingBase target)) return;
+                || !((targetCandidate = event.getTarget()) instanceof EntityLivingBase)) return;
+        EntityLivingBase target = (EntityLivingBase) targetCandidate;
         if (target.getCreatureAttribute() == EnumCreatureAttribute.ARTHROPOD) return;
 
         event.setCanceled(true);

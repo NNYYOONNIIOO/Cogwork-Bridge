@@ -30,7 +30,9 @@ public final class MechanicalRollerBlock extends AttachedActorBlock {
     @Override
     public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state,
                                 EntityLivingBase placer, ItemStack stack) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof MechanicalRollerTileEntity roller) {
+        TileEntity rollerCandidate;
+        if (!world.isRemote && (rollerCandidate = world.getTileEntity(pos)) instanceof MechanicalRollerTileEntity) {
+            MechanicalRollerTileEntity roller = (MechanicalRollerTileEntity) rollerCandidate;
             roller.copyAdjacentSettings();
         }
     }
@@ -66,10 +68,12 @@ public final class MechanicalRollerBlock extends AttachedActorBlock {
         if (hand == EnumHand.MAIN_HAND && held.isEmpty() && !player.getHeldItemOffhand().isEmpty()) {
             return false;
         }
-        if (!(world.getTileEntity(pos) instanceof MechanicalRollerTileEntity roller)
-                || !roller.isValidMaterial(held)) {
+        TileEntity rollerCandidate2 = world.getTileEntity(pos);
+        if (!(rollerCandidate2 instanceof MechanicalRollerTileEntity)
+                || !((MechanicalRollerTileEntity) rollerCandidate2).isValidMaterial(held)) {
             return false;
         }
+        MechanicalRollerTileEntity roller = (MechanicalRollerTileEntity) rollerCandidate2;
         if (!world.isRemote) {
             roller.setMaterial(held);
         }

@@ -118,13 +118,18 @@ public abstract class AttachedActorBlock extends Block {
         double low = 2.0D / 16.0D;
         double high = 14.0D / 16.0D;
         double depth = 3.0D / 16.0D;
-        return switch (state.getValue(FACING)) {
-            case NORTH -> new AxisAlignedBB(0, low, 1 - depth, 1, high, 1);
-            case SOUTH -> new AxisAlignedBB(0, low, 0, 1, high, depth);
-            case WEST -> new AxisAlignedBB(1 - depth, low, 0, 1, high, 1);
-            case EAST -> new AxisAlignedBB(0, low, 0, depth, high, 1);
-            default -> FULL_BLOCK_AABB;
-        };
+        switch (state.getValue(FACING)) {
+            case NORTH:
+                return new AxisAlignedBB(0, low, 1 - depth, 1, high, 1);
+            case SOUTH:
+                return new AxisAlignedBB(0, low, 0, 1, high, depth);
+            case WEST:
+                return new AxisAlignedBB(1 - depth, low, 0, 1, high, 1);
+            case EAST:
+                return new AxisAlignedBB(0, low, 0, depth, high, 1);
+            default:
+                return FULL_BLOCK_AABB;
+        }
     }
 
     @Override

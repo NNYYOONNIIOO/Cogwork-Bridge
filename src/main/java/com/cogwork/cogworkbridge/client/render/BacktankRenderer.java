@@ -26,12 +26,13 @@ public final class BacktankRenderer extends TileEntitySpecialRenderer<BacktankTi
         GlStateManager.translate(x, y, z);
         RotatingModelRenderer.renderRotated(tile.getWorld(), tile.getPos(), shaft, EnumFacing.Axis.Y, angle);
         GlStateManager.translate(.5D, .5D, .5D);
-        int orientation = switch (state.getValue(BacktankBlock.FACING)) {
-            case EAST -> 90;
-            case SOUTH -> 180;
-            case WEST -> 270;
-            default -> 0;
-        };
+        int orientation;
+        switch (state.getValue(BacktankBlock.FACING)) {
+            case EAST: orientation = 90; break;
+            case SOUTH: orientation = 180; break;
+            case WEST: orientation = 270; break;
+            default: orientation = 0; break;
+        }
         GlStateManager.rotate(orientation, 0, 1, 0);
         GlStateManager.translate(-.5D, -.5D, -.5D);
         GlStateManager.translate(0, 6.5D / 16D, 11D / 16D);

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.content.logistics.transport.ContraptionItemStorage;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Items;
@@ -102,8 +103,10 @@ public final class ContraptionItemCollector {
         List<ItemStack> drops = new ArrayList<>();
         if (canDrop) {
             ItemStack shears = new ItemStack(Items.SHEARS);
-            if (shear && state.getBlock() instanceof IShearable shearable
-                    && shearable.isShearable(shears, world, pos)) {
+            Block shearableCandidate;
+            if (shear && (shearableCandidate = state.getBlock()) instanceof IShearable
+                    && ((IShearable) shearableCandidate).isShearable(shears, world, pos)) {
+                        IShearable shearable = (IShearable) shearableCandidate;
                 drops.addAll(shearable.onSheared(shears, world, pos, 0));
             } else {
                 drops.addAll(state.getBlock().getDrops(world, pos, state, 0));

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.speedController;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.kinetic.KineticNetworkManager;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
 import net.minecraft.nbt.NBTTagCompound;
@@ -21,8 +22,9 @@ public final class SpeedControllerTileEntity extends KineticTileEntity {
             return;
         }
         targetSpeed = next;
+        Block cogCandidate;
         if (world != null && !world.isRemote && getSpeed() != 0F
-                && world.getBlockState(pos.up()).getBlock() instanceof com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock cog && cog.isLarge())
+                && (cogCandidate = world.getBlockState(pos.up()).getBlock()) instanceof com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock && ((com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock) cogCandidate).isLarge())
             com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "speed_controller");
         markDirty();
         needsSync = true;

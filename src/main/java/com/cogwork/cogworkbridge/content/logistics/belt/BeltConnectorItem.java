@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.belt;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.kinetics.shaft.ShaftBlock;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import com.cogwork.cogworkbridge.kinetic.KineticNetworkManager;
@@ -95,8 +96,10 @@ public final class BeltConnectorItem extends Item {
                 || axis == EnumFacing.Axis.Y && nonzero != 1) return false;
         if (nonzero == 2 && ((dx != 0 && Math.abs(dx) != longest)
                 || (dy != 0 && Math.abs(dy) != longest) || (dz != 0 && Math.abs(dz) != longest))) return false;
-        if (world.getTileEntity(start) instanceof KineticTileEntity a && world.getTileEntity(end) instanceof KineticTileEntity b
-                && a.getSpeed() != 0 && b.getSpeed() != 0 && Math.signum(a.getSpeed()) != Math.signum(b.getSpeed())) return false;
+        TileEntity aCandidate = world.getTileEntity(start);
+        TileEntity bCandidate;
+        if (aCandidate instanceof KineticTileEntity && (bCandidate = world.getTileEntity(end)) instanceof KineticTileEntity
+                && ((KineticTileEntity) aCandidate).getSpeed() != 0 && ((KineticTileEntity) bCandidate).getSpeed() != 0 && Math.signum(((KineticTileEntity) aCandidate).getSpeed()) != Math.signum(((KineticTileEntity) bCandidate).getSpeed())) return false;
         BlockPos step = new BlockPos(Integer.signum(dx), Integer.signum(dy), Integer.signum(dz));
         for (int i = 0; i <= longest; i++) {
             BlockPos current = start.add(step.getX() * i, step.getY() * i, step.getZ() * i);
@@ -131,7 +134,9 @@ public final class BeltConnectorItem extends Item {
                 Original old = original.get(i);
                 if (!world.setBlockState(old.pos(), AllBlocks.BELT.getDefaultState().withProperty(KineticBlock.AXIS, axis), 2)) return false;
                 placed++;
-                if (!(world.getTileEntity(old.pos()) instanceof BeltTileEntity belt)) return false;
+                TileEntity beltCandidate = world.getTileEntity(old.pos());
+                if (!(beltCandidate instanceof BeltTileEntity)) return false;
+                BeltTileEntity belt = (BeltTileEntity) beltCandidate;
                 belt.initialize(start, step, i, original.size(), old.pulley());
             }
             success = true;
@@ -150,5 +155,46 @@ public final class BeltConnectorItem extends Item {
         KineticNetworkManager.discard(world);
         return true;
     }
-    private record Original(BlockPos pos, IBlockState state, NBTTagCompound tile, boolean pulley) { }
+    private static final class Original {
+        private final BlockPos pos;
+        private final IBlockState state;
+        private final NBTTagCompound tile;
+        private final boolean pulley;
+
+        private Original(BlockPos pos, IBlockState state, NBTTagCompound tile, boolean pulley) {
+            this.pos = pos;
+            this.state = state;
+            this.tile = tile;
+            this.pulley = pulley;
+        }
+
+        public BlockPos pos() { return pos; }
+        public IBlockState state() { return state; }
+        public NBTTagCompound tile() { return tile; }
+        public boolean pulley() { return pulley; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Original)) return false;
+            Original other = (Original) obj;
+            return Objects.equals(pos, other.pos)
+                    && Objects.equals(state, other.state)
+                    && Objects.equals(tile, other.tile)
+                    && pulley == other.pulley;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            result = 31 * result + Objects.hashCode(state);
+            result = 31 * result + Objects.hashCode(tile);
+            return 31 * result + Boolean.hashCode(pulley);
+        }
+
+        @Override
+        public String toString() {
+            return "Original[pos=" + pos + ", state=" + state + ", tile=" + tile + ", pulley=" + pulley + "]";
+        }
+    }
 }

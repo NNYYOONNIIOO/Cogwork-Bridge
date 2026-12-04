@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.redstone;
 
+import java.util.Map;
+import net.minecraft.block.properties.IProperty;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
@@ -37,14 +39,26 @@ public final class LecternControllerBlock extends BlockContainer {
     @Override public Item getItemDropped(IBlockState s,Random r,int fortune){Block b=lectern();return b==null?net.minecraft.init.Items.AIR:Item.getItemFromBlock(b);}
     @Override public ItemStack getItem(World w,BlockPos p,IBlockState s){Block b=lectern();return b==null?ItemStack.EMPTY:new ItemStack(b);}
     @Override public boolean onBlockActivated(World w,BlockPos p,IBlockState s,EntityPlayer pl,EnumHand hand,EnumFacing side,float x,float y,float z){
-        if(!(w.getTileEntity(p) instanceof LecternControllerTileEntity t))return false;
+        TileEntity tCandidate = w.getTileEntity(p);
+        if(!(tCandidate instanceof LecternControllerTileEntity))return false;
+        LecternControllerTileEntity t = (LecternControllerTileEntity) tCandidate;
         if(!w.isRemote){if(pl.isSneaking())t.restoreLectern();else t.start(pl);}return true;
     }
-    @Override public void breakBlock(World w,BlockPos p,IBlockState s){if(!w.isRemote && w.getTileEntity(p) instanceof LecternControllerTileEntity t)t.dropController();super.breakBlock(w,p,s);}
+    @Override public void breakBlock(World w,BlockPos p,IBlockState s){TileEntity tCandidate2;
+    if(!w.isRemote && (tCandidate2 = w.getTileEntity(p)) instanceof LecternControllerTileEntity){
+        LecternControllerTileEntity t = (LecternControllerTileEntity) tCandidate2;
+        t.dropController();
+    }super.breakBlock(w,p,s);}
     public static boolean isEmptyLectern(IBlockState s){
         if(s.getBlock()!=lectern())return false;
-        for(var e:s.getProperties().entrySet())if(e.getKey().getName().equals("has_book") && Boolean.TRUE.equals(e.getValue()))return false;
+        for(Map.Entry<IProperty<?>, Comparable<?>> e:s.getProperties().entrySet())if(e.getKey().getName().equals("has_book") && Boolean.TRUE.equals(e.getValue()))return false;
         return true;
     }
-    public static EnumFacing facing(IBlockState s){for(var e:s.getProperties().entrySet())if(e.getKey().getName().equals("facing") && e.getValue() instanceof EnumFacing f)return f;return EnumFacing.NORTH;}
+    public static EnumFacing facing(IBlockState s){for(Map.Entry<IProperty<?>, Comparable<?>> e:s.getProperties().entrySet()){
+        Object fCandidate;
+        if(e.getKey().getName().equals("facing") && (fCandidate = e.getValue()) instanceof EnumFacing){
+        EnumFacing f = (EnumFacing) fCandidate;
+        return f;
+    }
+    }return EnumFacing.NORTH;}
 }

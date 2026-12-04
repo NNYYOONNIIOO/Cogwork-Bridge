@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.mounted;
 
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.CarriedBearingAssembly;
@@ -107,13 +108,13 @@ public final class CartAssemblerTileEntity extends CogworkTileEntity implements 
         BlockPos rail = new BlockPos(other.posX, other.posY, other.posZ);
         TileEntity tile = world.getTileEntity(rail);
         if (!(tile instanceof CartAssemblerTileEntity)) tile = world.getTileEntity(rail.down());
-        return tile instanceof CartAssemblerTileEntity assembler && assembler.shouldDisassemble();
+        return tile instanceof CartAssemblerTileEntity && ((CartAssemblerTileEntity) tile).shouldDisassemble();
     }
     private boolean availableCart(EntityMinecart cart) {
         if (cart.isDead || !cart.getPassengers().isEmpty()
                 || !cart.canBeRidden() && !(cart instanceof EntityMinecartChest) && !(cart instanceof EntityMinecartFurnace)) return false;
         for (net.minecraft.entity.Entity raw : world.loadedEntityList)
-            if (raw instanceof BearingContraptionEntity entity && !entity.isDead && entity.isMountedTo(cart.getUniqueID())) return false;
+            if (raw instanceof BearingContraptionEntity && !((BearingContraptionEntity) raw).isDead && ((BearingContraptionEntity) raw).isMountedTo(cart.getUniqueID())) return false;
         return true;
     }
     public void accept(EntityMinecart cart) {
@@ -127,13 +128,19 @@ public final class CartAssemblerTileEntity extends CogworkTileEntity implements 
         cooldowns.put(cart.getUniqueID(), now);
         BearingContraptionEntity mounted = null;
         for (net.minecraft.entity.Entity raw : world.loadedEntityList)
-            if (raw instanceof BearingContraptionEntity entity && !entity.isDead && entity.isMountedTo(cart.getUniqueID())) { mounted = entity; break; }
+            if (raw instanceof BearingContraptionEntity && !((BearingContraptionEntity) raw).isDead && ((BearingContraptionEntity) raw).isMountedTo(cart.getUniqueID())) {
+                BearingContraptionEntity entity = (BearingContraptionEntity) raw;
+                mounted = entity; break;
+            }
         boolean powered = effectivePower();
         boolean assemble = railType == 2 ? mounted == null : railType != 3 && powered;
         boolean disassemble = railType == 2 ? mounted != null : railType == 3 ? powered : !powered;
         boolean accelerate = railType == 1 && powered || railType == 2 && mounted == null && cart.getPassengers().isEmpty();
         if (railType == 1 && !powered) {
-            if (cart instanceof EntityMinecartFurnace furnace) furnace.pushX = furnace.pushZ = 0D;
+            if (cart instanceof EntityMinecartFurnace) {
+                EntityMinecartFurnace furnace = (EntityMinecartFurnace) cart;
+                furnace.pushX = furnace.pushZ = 0D;
+            }
             cart.motionX = (pos.getX() + .5D - cart.posX) / 16D;
             cart.motionY = 0D;
             cart.motionZ = (pos.getZ() + .5D - cart.posZ) / 16D;
@@ -149,11 +156,13 @@ public final class CartAssemblerTileEntity extends CogworkTileEntity implements 
             if (disassemble && otherCartReady(mounted, cart)) {
                 EntityMinecart other = mounted.getOtherMountedCart(cart.getUniqueID());
                 mounted.restoreAndDiscard();
-                if (mounted.isDead && cart instanceof EntityMinecartFurnace furnace) {
+                if (mounted.isDead && cart instanceof EntityMinecartFurnace) {
+                    EntityMinecartFurnace furnace = (EntityMinecartFurnace) cart;
                     furnace.pushX = cart.motionX;
                     furnace.pushZ = cart.motionZ;
                 }
-                if (mounted.isDead && other instanceof EntityMinecartFurnace furnace) {
+                if (mounted.isDead && other instanceof EntityMinecartFurnace) {
+                    EntityMinecartFurnace furnace = (EntityMinecartFurnace) other;
                     furnace.pushX = other.motionX;
                     furnace.pushZ = other.motionZ;
                 }
@@ -178,8 +187,9 @@ public final class CartAssemblerTileEntity extends CogworkTileEntity implements 
             if (otherCart == null) return;
             otherRail = other;
         }
-        if (otherCart != null && (!(world instanceof net.minecraft.world.WorldServer serverWorld)
-                || !MinecartCouplingData.get(world).canAddStructure(serverWorld, cart, otherCart))) return;
+        World serverWorldCandidate;
+        if (otherCart != null && (!((serverWorldCandidate = world) instanceof net.minecraft.world.WorldServer)
+                || !MinecartCouplingData.get(world).canAddStructure(((net.minecraft.world.WorldServer) serverWorldCandidate), cart, otherCart))) return;
         ContraptionGuiProxy.closeCapturedBlock(world.getMinecraftServer(), structure.blocks().keySet(), world.provider.getDimension());
         boolean eastWest = world.getBlockState(pos).getValue(CartAssemblerBlock.SHAPE)
                 == net.minecraft.block.BlockRailBase.EnumRailDirection.EAST_WEST;
@@ -211,10 +221,16 @@ public final class CartAssemblerTileEntity extends CogworkTileEntity implements 
             if (otherCart != null) otherCart.setPosition(otherX, otherY, otherZ);
             return;
         }
-        if (cart instanceof EntityMinecartFurnace furnace) furnace.pushX = furnace.pushZ = 0D;
+        if (cart instanceof EntityMinecartFurnace) {
+            EntityMinecartFurnace furnace = (EntityMinecartFurnace) cart;
+            furnace.pushX = furnace.pushZ = 0D;
+        }
         com.cogwork.cogworkbridge.content.decoration.SeatBlock.transferOccupants(entity, structure);
             com.cogwork.cogworkbridge.content.advancement.AllAdvancements.assembled(world, pos, structure);
-        if (otherCart instanceof EntityMinecartFurnace furnace) furnace.pushX = furnace.pushZ = 0D;
+        if (otherCart instanceof EntityMinecartFurnace) {
+            EntityMinecartFurnace furnace = (EntityMinecartFurnace) otherCart;
+            furnace.pushX = furnace.pushZ = 0D;
+        }
         java.util.Set<BlockPos> protectedRails = new java.util.HashSet<>();
         protectedRails.add(pos);
         if (otherRail != null) protectedRails.add(otherRail);

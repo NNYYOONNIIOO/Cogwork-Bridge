@@ -108,11 +108,12 @@ public final class BearingContraptionWorldInteractionEvents {
                 event.getExplosion(), owner)) {
             return false;
         }
-        if (owner instanceof EntityPlayer player
-                && !event.getWorld().isBlockModifiable(player, worldReference)) {
+        if (owner instanceof EntityPlayer
+                && !event.getWorld().isBlockModifiable(((EntityPlayer) owner), worldReference)) {
             return false;
         }
-        if (owner instanceof EntityPlayer player) {
+        if (owner instanceof EntityPlayer) {
+            EntityPlayer player = (EntityPlayer) owner;
             BlockEvent.BreakEvent breakEvent = new BlockEvent.BreakEvent(
                     event.getWorld(), worldReference, snapshot.state(), player);
             MinecraftForge.EVENT_BUS.post(breakEvent);

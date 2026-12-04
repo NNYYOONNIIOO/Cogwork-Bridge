@@ -32,8 +32,9 @@ public final class TrackBlock extends BlockContainer {
     @Override protected BlockStateContainer createBlockState(){return new net.minecraftforge.common.property.ExtendedBlockState(this,new net.minecraft.block.properties.IProperty<?>[]{SHAPE},new net.minecraftforge.common.property.IUnlistedProperty<?>[]{PORTAL_FACE});}
     @Override public IBlockState getExtendedState(IBlockState state,IBlockAccess world,BlockPos pos) {
         EnumFacing face=EnumFacing.UP;
-        if(world.getTileEntity(pos) instanceof TrackTileEntity tile&&tile.portalLinked()) {
-            var shape=state.getValue(SHAPE);
+        TileEntity tileCandidate = world.getTileEntity(pos);
+        if(tileCandidate instanceof TrackTileEntity&&((TrackTileEntity) tileCandidate).portalLinked()) {
+            TrackShape shape=state.getValue(SHAPE);
             for(EnumFacing side:EnumFacing.HORIZONTALS)if((shape==TrackShape.XO&&side.getAxis()==EnumFacing.Axis.X||shape==TrackShape.ZO&&side.getAxis()==EnumFacing.Axis.Z)
                     &&world.getBlockState(pos.offset(side)).getBlock()==net.minecraft.init.Blocks.PORTAL){face=side;break;}
         }
@@ -60,7 +61,7 @@ public final class TrackBlock extends BlockContainer {
             EnumHand hand,EnumFacing side,float x,float y,float z) {
         if(player.isSneaking())return false;
         for(TileEntity tile:new java.util.ArrayList<>(world.loadedTileEntityList))
-            if(tile instanceof RailwayTargetTile.Station station && station.tryBogey(player,hand,pos))return true;
+            if(tile instanceof RailwayTargetTile.Station && ((RailwayTargetTile.Station) tile).tryBogey(player,hand,pos))return true;
         return false;
     }
     @Override public IBlockState getStateForPlacement(World world, BlockPos pos, EnumFacing face,
@@ -68,8 +69,21 @@ public final class TrackBlock extends BlockContainer {
         Vec3d look=placer.getLookVec();
         double angle=Math.toDegrees(Math.atan2(look.z,look.x));
         int octant=Math.floorMod((int)Math.round(angle/45D),4);
-        TrackShape shape=switch(octant){case 0 -> TrackShape.XO; case 1 -> TrackShape.PD;
-            case 2 -> TrackShape.ZO; default -> TrackShape.ND;};
+        TrackShape shape;
+        switch (octant) {
+            case 0:
+                shape = TrackShape.XO;
+                break;
+            case 1:
+                shape = TrackShape.PD;
+                break;
+            case 2:
+                shape = TrackShape.ZO;
+                break;
+            default:
+                shape = TrackShape.ND;
+                break;
+        }
         return getDefaultState().withProperty(SHAPE,shape);
     }
     @Override public IBlockState withRotation(IBlockState state, Rotation rotation) {
@@ -78,16 +92,42 @@ public final class TrackBlock extends BlockContainer {
         return state.withProperty(SHAPE,shape);
     }
     private static TrackShape rotate(TrackShape s) {
-        return switch(s) {
-            case XO -> TrackShape.ZO; case ZO -> TrackShape.XO; case PD -> TrackShape.ND; case ND -> TrackShape.PD;
-            case AE -> TrackShape.AS; case AS -> TrackShape.AW; case AW -> TrackShape.AN; case AN -> TrackShape.AE;
-            case CR_PDX -> TrackShape.CR_NDZ; case CR_NDZ -> TrackShape.CR_PDX;
-            case CR_NDX -> TrackShape.CR_PDZ; case CR_PDZ -> TrackShape.CR_NDX; default -> s;
-        };
+        switch (s) {
+            case XO:
+                return TrackShape.ZO;
+            case ZO:
+                return TrackShape.XO;
+            case PD:
+                return TrackShape.ND;
+            case ND:
+                return TrackShape.PD;
+            case AE:
+                return TrackShape.AS;
+            case AS:
+                return TrackShape.AW;
+            case AW:
+                return TrackShape.AN;
+            case AN:
+                return TrackShape.AE;
+            case CR_PDX:
+                return TrackShape.CR_NDZ;
+            case CR_NDZ:
+                return TrackShape.CR_PDX;
+            case CR_NDX:
+                return TrackShape.CR_PDZ;
+            case CR_PDZ:
+                return TrackShape.CR_NDX;
+            default:
+                return s;
+        }
     }
     @Override public boolean removedByPlayer(IBlockState state,World world,BlockPos pos,EntityPlayer player,boolean willHarvest) {
-        if(!world.isRemote && player.capabilities.isCreativeMode && world.getTileEntity(pos) instanceof TrackTileEntity track)
-            track.suppressDrops();
+        TileEntity trackCandidate;
+        if(!world.isRemote && player.capabilities.isCreativeMode && (trackCandidate = world.getTileEntity(pos)) instanceof TrackTileEntity)
+            {
+                TrackTileEntity track = (TrackTileEntity) trackCandidate;
+                track.suppressDrops();
+            }
         return super.removedByPlayer(state,world,pos,player,willHarvest);
     }
     @Override public void onBlockAdded(World world,BlockPos pos,IBlockState state) {
@@ -105,7 +145,8 @@ public final class TrackBlock extends BlockContainer {
     }
     @Override public void breakBlock(World world,BlockPos pos,IBlockState state) {
         TileEntity te=world.getTileEntity(pos);
-        if(!world.isRemote && te instanceof TrackTileEntity track) {
+        if(!world.isRemote && te instanceof TrackTileEntity) {
+            TrackTileEntity track = (TrackTileEntity) te;
             for(TrackCurve curve:new java.util.ArrayList<>(track.connections())) {
                 TrackCurveSupport.remove(world,curve,!track.dropsSuppressed(),pos);
             }

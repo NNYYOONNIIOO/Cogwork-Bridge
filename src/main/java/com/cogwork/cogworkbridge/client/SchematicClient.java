@@ -134,12 +134,12 @@ public final class SchematicClient {
         int amount = event.getDwheel() > 0 ? 1 : -1;
         if (box.contains(eye)) amount = -amount;
         switch (hit.sideHit) {
-            case WEST -> minX = Math.min(maxX, minX - amount);
-            case EAST -> maxX = Math.max(minX, maxX + amount);
-            case DOWN -> minY = Math.min(maxY, minY - amount);
-            case UP -> maxY = Math.max(minY, maxY + amount);
-            case NORTH -> minZ = Math.min(maxZ, minZ - amount);
-            case SOUTH -> maxZ = Math.max(minZ, maxZ + amount);
+            case WEST: minX = Math.min(maxX, minX - amount); break;
+            case EAST: maxX = Math.max(minX, maxX + amount); break;
+            case DOWN: minY = Math.min(maxY, minY - amount); break;
+            case UP: maxY = Math.max(minY, maxY + amount); break;
+            case NORTH: minZ = Math.min(maxZ, minZ - amount); break;
+            case SOUTH: maxZ = Math.max(minZ, maxZ + amount); break;
         }
         long sx = (long) maxX - minX + 1, sy = (long) maxY - minY + 1, sz = (long) maxZ - minZ + 1;
         if (sx <= SchematicData.MAX_AXIS && sy <= SchematicData.MAX_AXIS && sz <= SchematicData.MAX_AXIS

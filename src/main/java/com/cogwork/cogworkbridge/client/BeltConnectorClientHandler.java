@@ -64,11 +64,13 @@ public final class BeltConnectorClientHandler {
             if (selected.distanceSq(start) >= MAX_LENGTH * MAX_LENGTH) return;
 
             EnumFacing.Axis axis = mc.world.getBlockState(start).getValue(KineticBlock.AXIS);
-            BlockPos projected = switch (axis) {
-                case X -> new BlockPos(start.getX(), selected.getY(), selected.getZ());
-                case Y -> new BlockPos(selected.getX(), start.getY(), selected.getZ());
-                case Z -> new BlockPos(selected.getX(), selected.getY(), start.getZ());
-            };
+            BlockPos projected;
+            switch (axis) {
+                case X: projected = new BlockPos(start.getX(), selected.getY(), selected.getZ()); break;
+                case Y: projected = new BlockPos(selected.getX(), start.getY(), selected.getZ()); break;
+                case Z: projected = new BlockPos(selected.getX(), selected.getY(), start.getZ()); break;
+                default: throw new IncompatibleClassChangeError();
+            }
             boolean canConnect = BeltConnectorItem.canConnect(mc.world, mc.player, start, selected);
             Vec3d from = new Vec3d(start.getX() + 0.5D, start.getY() + 0.5D, start.getZ() + 0.5D);
             Vec3d to = new Vec3d(projected.getX() + 0.5D, projected.getY() + 0.5D,

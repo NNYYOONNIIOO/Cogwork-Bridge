@@ -57,16 +57,17 @@ public final class MechanicalCrafterBlock extends KineticBlock {
     public static boolean hasValidTarget(IBlockAccess world, BlockPos pos, IBlockState state) {
         EnumFacing facing = state.getValue(FACING);
         TileEntity local = world.getTileEntity(pos);
-        if (!(local instanceof MechanicalCrafterTileEntity crafter)) return false;
+        if (!(local instanceof MechanicalCrafterTileEntity)) return false;
+        MechanicalCrafterTileEntity crafter = (MechanicalCrafterTileEntity) local;
         EnumFacing output = crafter.getPointing().relativeTo(facing);
         BlockPos target = pos.offset(output);
-        if (world instanceof World level && !level.isBlockLoaded(target)) return false;
+        if (world instanceof World && !((World) world).isBlockLoaded(target)) return false;
         IBlockState neighbor = world.getBlockState(target);
         TileEntity neighborTile = world.getTileEntity(target);
         return neighbor.getBlock() instanceof MechanicalCrafterBlock
                 && neighbor.getValue(FACING) == facing
-                && neighborTile instanceof MechanicalCrafterTileEntity other
-                && other.getPointing().relativeTo(facing) != output.getOpposite();
+                && neighborTile instanceof MechanicalCrafterTileEntity
+                && ((MechanicalCrafterTileEntity) neighborTile).getPointing().relativeTo(facing) != output.getOpposite();
     }
 
     @Override
@@ -152,7 +153,8 @@ public final class MechanicalCrafterBlock extends KineticBlock {
         if (side != state.getValue(FACING)) return false;
 
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof MechanicalCrafterTileEntity crafter)) return false;
+        if (!(tile instanceof MechanicalCrafterTileEntity)) return false;
+        MechanicalCrafterTileEntity crafter = (MechanicalCrafterTileEntity) tile;
         if (world.isRemote) return true;
 
         if (held.isEmpty()) {
@@ -176,13 +178,25 @@ public final class MechanicalCrafterBlock extends KineticBlock {
     public boolean wrench(World world, BlockPos pos, IBlockState state, EnumFacing side) {
         if (side != state.getValue(FACING)) return false;
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof MechanicalCrafterTileEntity crafter)) return false;
-        MechanicalCrafterDirection next = switch (crafter.getPointing()) {
-            case LEFT -> MechanicalCrafterDirection.UP;
-            case UP -> MechanicalCrafterDirection.RIGHT;
-            case RIGHT -> MechanicalCrafterDirection.DOWN;
-            case DOWN -> MechanicalCrafterDirection.LEFT;
-        };
+        if (!(tile instanceof MechanicalCrafterTileEntity)) return false;
+        MechanicalCrafterTileEntity crafter = (MechanicalCrafterTileEntity) tile;
+        MechanicalCrafterDirection next;
+        switch (crafter.getPointing()) {
+            case LEFT:
+                next = MechanicalCrafterDirection.UP;
+                break;
+            case UP:
+                next = MechanicalCrafterDirection.RIGHT;
+                break;
+            case RIGHT:
+                next = MechanicalCrafterDirection.DOWN;
+                break;
+            case DOWN:
+                next = MechanicalCrafterDirection.LEFT;
+                break;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
         if (!world.isRemote) {
             crafter.setPointing(next);
         }
@@ -192,7 +206,8 @@ public final class MechanicalCrafterBlock extends KineticBlock {
     @Override
     public void breakBlock(World world, BlockPos pos, IBlockState state) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!world.isRemote && tile instanceof MechanicalCrafterTileEntity crafter) {
+        if (!world.isRemote && tile instanceof MechanicalCrafterTileEntity) {
+            MechanicalCrafterTileEntity crafter = (MechanicalCrafterTileEntity) tile;
             crafter.dropItems(world, pos);
         }
         super.breakBlock(world, pos, state);

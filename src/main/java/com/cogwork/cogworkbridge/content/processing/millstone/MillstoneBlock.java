@@ -61,9 +61,11 @@ public final class MillstoneBlock extends KineticBlock {
     }
 
     private static void acceptItem(World world, BlockPos pos, Entity entity) {
-        if (world.isRemote || !(entity instanceof EntityItem item) || item.isDead) return;
+        if (world.isRemote || !(entity instanceof EntityItem) || ((EntityItem) entity).isDead) return;
+        EntityItem item = (EntityItem) entity;
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof MillstoneTileEntity millstone)) return;
+        if (!(tile instanceof MillstoneTileEntity)) return;
+        MillstoneTileEntity millstone = (MillstoneTileEntity) tile;
         ItemStack original = item.getItem();
         ItemStack remainder = millstone.insertInput(original);
         if (remainder.isEmpty()) item.setDead();
@@ -75,7 +77,8 @@ public final class MillstoneBlock extends KineticBlock {
                                     EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
         if (!player.getHeldItem(hand).isEmpty()) return false;
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof MillstoneTileEntity millstone)) return false;
+        if (!(tile instanceof MillstoneTileEntity)) return false;
+        MillstoneTileEntity millstone = (MillstoneTileEntity) tile;
         if (!world.isRemote) millstone.giveItemsTo(player);
         return true;
     }
@@ -83,7 +86,10 @@ public final class MillstoneBlock extends KineticBlock {
     @Override
     public void breakBlock(World world, BlockPos pos, IBlockState state) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!world.isRemote && tile instanceof MillstoneTileEntity millstone) millstone.dropItems(world, pos);
+        if (!world.isRemote && tile instanceof MillstoneTileEntity) {
+            MillstoneTileEntity millstone = (MillstoneTileEntity) tile;
+            millstone.dropItems(world, pos);
+        }
         super.breakBlock(world, pos, state);
     }
 }

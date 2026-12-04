@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.kinetics.chainconveyor;
 
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import io.netty.buffer.ByteBuf;
@@ -35,13 +37,15 @@ public final class ChainConveyorRidePacket implements IMessage {
             player.getServerWorld().addScheduledTask(() -> {
                 if (p.stop) { Tracker.ACTIVE.remove(player.getUniqueID()); return; }
                 BlockPos pos = BlockPos.fromLong(p.wheel), target = p.hasEnd ? BlockPos.fromLong(p.end) : null;
+                TileEntity wheelCandidate;
                 if (!Float.isFinite(p.position) || player.isSneaking() || player.isSpectator()
                         || player.getHeldItemMainhand().getItem() != AllItems.WRENCH && player.getHeldItemOffhand().getItem() != AllItems.WRENCH
-                        || !player.world.isBlockLoaded(pos) || !(player.world.getTileEntity(pos) instanceof ChainConveyorTileEntity wheel)) return;
+                        || !player.world.isBlockLoaded(pos) || !((wheelCandidate = player.world.getTileEntity(pos)) instanceof ChainConveyorTileEntity)) return;
+                ChainConveyorTileEntity wheel = (ChainConveyorTileEntity) wheelCandidate;
                 Vec3d point;
                 if (target != null) {
                     if (!wheel.connections().contains(target)) return;
-                    var geometry = wheel.geometry(target);
+                    ChainConveyorTileEntity.Geometry geometry = wheel.geometry(target);
                     if (p.position < 0 || p.position > geometry.length() + .1F) return;
                     point = geometry.start().add(geometry.end().subtract(geometry.start()).scale(p.position / Math.max(.001F, geometry.length())));
                 } else {
@@ -63,7 +67,9 @@ public final class ChainConveyorRidePacket implements IMessage {
             catch (RuntimeException ignored) { return null; }
         }
         @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
-            if (e.phase != TickEvent.Phase.END || !(e.player instanceof EntityPlayerMP player)) return;
+            EntityPlayer playerCandidate;
+            if (e.phase != TickEvent.Phase.END || !((playerCandidate = e.player) instanceof EntityPlayerMP)) return;
+            EntityPlayerMP player = (EntityPlayerMP) playerCandidate;
             Long until = ACTIVE.get(player.getUniqueID()); if (until == null) return;
             if (player.world.getTotalWorldTime() > until || player.isSneaking()
                     || player.getHeldItemMainhand().getItem() != AllItems.WRENCH && player.getHeldItemOffhand().getItem() != AllItems.WRENCH) {

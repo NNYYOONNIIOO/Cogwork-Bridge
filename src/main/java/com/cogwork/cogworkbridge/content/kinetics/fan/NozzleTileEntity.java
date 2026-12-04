@@ -24,9 +24,10 @@ public final class NozzleTileEntity extends TileEntity implements ITickable {
         }
         EnumFacing facing = state.getValue(NozzleBlock.FACING);
         TileEntity source = world.getTileEntity(pos.offset(facing.getOpposite()));
-        if (!(source instanceof EncasedFanTileEntity fan) || fan.getSpeed() == 0) {
+        if (!(source instanceof EncasedFanTileEntity) || ((EncasedFanTileEntity) source).getSpeed() == 0) {
             return;
         }
+        EncasedFanTileEntity fan = (EncasedFanTileEntity) source;
         float range = AirFlow.range(fan.getSpeed());
         boolean pushing = AirFlow.pushing(fan.getSpeed(), facing);
         Vec3d center = new Vec3d(pos).add(0.5D, 0.5D, 0.5D);

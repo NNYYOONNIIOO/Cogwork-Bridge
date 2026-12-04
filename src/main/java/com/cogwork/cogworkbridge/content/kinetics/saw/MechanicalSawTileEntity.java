@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.kinetics.saw;
 
+import com.google.common.collect.ImmutableList;
+import java.util.List;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionItemCollector;
 import com.cogwork.cogworkbridge.content.kinetics.drill.DrillBreakingProgress;
@@ -78,7 +80,7 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
         ItemStack input = cuttingInventory.getStackInSlot(0);
         if (input.isEmpty()) { cuttingTicks = 0; activeRecipe = null; return; }
         if (activeRecipe == null) {
-            var recipes = SawRecipes.matching(input, filter);
+            List<Recipe> recipes = SawRecipes.matching(input, filter);
             if (recipes.isEmpty()) {
                 // A changed filter must never trap or destroy an already inserted stack.
                 pendingOutputs.add(input.copy());
@@ -138,7 +140,8 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
         EnumFacing direction = axis == EnumFacing.Axis.X ? EnumFacing.SOUTH : EnumFacing.EAST;
         if (getSpeed() < 0) direction = direction.getOpposite();
         net.minecraft.tileentity.TileEntity target = world.getTileEntity(pos.offset(direction));
-        if (target instanceof com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity belt) {
+        if (target instanceof com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity) {
+            com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity belt = (com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity) target;
             cuttingInventory.setStackInSlot(1, belt.insertFrom(direction, out.copy(), false));
             return;
         }
@@ -217,8 +220,8 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
             ItemStack stack = new ItemStack(entry);
             if (!stack.isEmpty()) outputs.add(new Output(stack, entry.getFloat("Chance")));
         }
-        activeRecipe = outputs.isEmpty() ? null : new Recipe("cutting", java.util.List.of(),
-                java.util.List.of(), outputs, recipeDuration, false, null);
+        activeRecipe = outputs.isEmpty() ? null : new Recipe("cutting", ImmutableList.of(),
+                ImmutableList.of(), outputs, recipeDuration, false, null);
     }
     private long lastDamageTick = Long.MIN_VALUE;
     private boolean worldChanged;
@@ -263,7 +266,11 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
         flipped = tag.getBoolean("SawFlipped");
         readCutting(tag);
         if (previous == flipped || world == null || !world.isRemote) return;
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().setChunkModified();
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
+            fake.getMobileChunk().setChunkModified();
+        }
         else world.markBlockRangeForRenderUpdate(pos, pos);
     }
 

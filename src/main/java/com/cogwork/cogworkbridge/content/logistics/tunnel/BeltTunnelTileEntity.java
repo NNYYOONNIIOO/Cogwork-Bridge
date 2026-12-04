@@ -34,8 +34,11 @@ public class BeltTunnelTileEntity extends CogworkTileEntity implements ITickable
             BlockPos neighbour = pos.offset(side);
             if (!world.isBlockLoaded(neighbour)) continue;
             TileEntity tile = world.getTileEntity(neighbour);
-            if (tile instanceof com.cogwork.cogworkbridge.content.display.DisplayLinkTileEntity link
-                    && link.getSourcePosition().equals(pos)) link.onTunnelItems(amount);
+            if (tile instanceof com.cogwork.cogworkbridge.content.display.DisplayLinkTileEntity
+                    && ((com.cogwork.cogworkbridge.content.display.DisplayLinkTileEntity) tile).getSourcePosition().equals(pos)) {
+                        com.cogwork.cogworkbridge.content.display.DisplayLinkTileEntity link = (com.cogwork.cogworkbridge.content.display.DisplayLinkTileEntity) tile;
+                        link.onTunnelItems(amount);
+                    }
         }
     }
     @Override public void update() {
@@ -49,8 +52,12 @@ public class BeltTunnelTileEntity extends CogworkTileEntity implements ITickable
     }
 
     @Override public void applyFanProcessing(EncasedFanTileEntity.Medium medium, BlockPos fanPos) {
-        if (world != null && world.getTileEntity(pos.down()) instanceof BeltTileEntity belt)
-            belt.applyFanProcessing(medium, fanPos);
+        TileEntity beltCandidate;
+        if (world != null && (beltCandidate = world.getTileEntity(pos.down())) instanceof BeltTileEntity)
+            {
+                BeltTileEntity belt = (BeltTileEntity) beltCandidate;
+                belt.applyFanProcessing(medium, fanPos);
+            }
     }
 
     /** Return true while a side output is blocked; otherwise let the remainder proceed. */
@@ -64,12 +71,14 @@ public class BeltTunnelTileEntity extends CogworkTileEntity implements ITickable
             if (source.alreadySplitTo(side)) continue;
             if (!BeltTunnelBlock.hasExit(world, pos.down(), side)) continue;
             BlockPos outputPos = pos.down().offset(side);
-            if (world.getTileEntity(outputPos) instanceof BeltTileEntity belt && !belt.canReceiveFrom(side)) continue;
+            TileEntity beltCandidate2 = world.getTileEntity(outputPos);
+            if (beltCandidate2 instanceof BeltTileEntity && !((BeltTileEntity) beltCandidate2).canReceiveFrom(side)) continue;
             IItemHandler target = ItemTransfer.at(world, outputPos, side.getOpposite());
             if (target == null) continue;
             ItemStack carried = source.getCarried();
             ItemStack one = carried.copy(); one.setCount(1);
-            if (target instanceof BeltTileEntity belt) {
+            if (target instanceof BeltTileEntity) {
+                BeltTileEntity belt = (BeltTileEntity) target;
                 // Enter at the actual input end rather than the capability's centre.
                 if (!belt.insertFrom(side, one, true).isEmpty()) return true;
                 ItemStack extracted = source.extractItem(0, 1, false);

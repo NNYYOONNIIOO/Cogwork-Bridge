@@ -91,13 +91,14 @@ public class FluidPipeBlock extends BlockContainer {
 
     @Override
     public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        if (!(state instanceof IExtendedBlockState extended)) return state;
+        if (!(state instanceof IExtendedBlockState)) return state;
+        IExtendedBlockState extended = (IExtendedBlockState) state;
         IExtendedBlockState result = extended;
         TileEntity tile = world.getTileEntity(pos);
         for (EnumFacing side : EnumFacing.values()) {
             boolean connected = this instanceof SmartFluidPipeBlock
                     ? SmartFluidPipeBlock.getPipeAxis(state) == side.getAxis()
-                    : tile instanceof FluidPipeTileEntity pipe && pipe.hasConnection(side);
+                    : tile instanceof FluidPipeTileEntity && ((FluidPipeTileEntity) tile).hasConnection(side);
             result = result.withProperty(CONNECTIONS.get(side), connected)
                     .withProperty(ATTACHMENTS.get(side), connected ? attachment(world, pos, state, tile, side) : NO_ATTACHMENT);
         }
@@ -119,7 +120,7 @@ public class FluidPipeBlock extends BlockContainer {
             if (block instanceof FluidValveBlock && FluidValveBlock.getPipeAxis(neighbor) == side.getAxis())
                 return NO_ATTACHMENT;
         } else if (block.getClass() == FluidPipeBlock.class) {
-            return tile instanceof FluidPipeTileEntity pipe && pipe.getStraightAxis() == side.getAxis()
+            return tile instanceof FluidPipeTileEntity && ((FluidPipeTileEntity) tile).getStraightAxis() == side.getAxis()
                     ? CONNECTION : RIM_CONNECTOR;
         } else if (block instanceof SmartFluidPipeBlock || block instanceof FluidValveBlock
                 || block instanceof MechanicalPumpBlock) {
@@ -154,7 +155,8 @@ public class FluidPipeBlock extends BlockContainer {
     public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
         AxisAlignedBB bounds = CORE;
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof FluidPipeTileEntity pipe) {
+        if (tile instanceof FluidPipeTileEntity) {
+            FluidPipeTileEntity pipe = (FluidPipeTileEntity) tile;
             for (EnumFacing side : EnumFacing.values()) {
                 if (pipe.hasConnection(side)) bounds = bounds.union(armShape(side));
             }
@@ -171,7 +173,8 @@ public class FluidPipeBlock extends BlockContainer {
         }
         RayTraceResult closest = rayTrace(pos, start, end, CORE);
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof FluidPipeTileEntity pipe) {
+        if (tile instanceof FluidPipeTileEntity) {
+            FluidPipeTileEntity pipe = (FluidPipeTileEntity) tile;
             for (EnumFacing side : EnumFacing.values()) {
                 if (!pipe.hasConnection(side)) continue;
                 RayTraceResult hit = rayTrace(pos, start, end, armShape(side));
@@ -190,21 +193,29 @@ public class FluidPipeBlock extends BlockContainer {
         addCollisionBox(pos, CORE, query, boxes);
         TileEntity tile = world.getTileEntity(pos);
         for (EnumFacing side : EnumFacing.values()) {
-            if (tile instanceof FluidPipeTileEntity pipe && pipe.hasConnection(side)) {
+            if (tile instanceof FluidPipeTileEntity && ((FluidPipeTileEntity) tile).hasConnection(side)) {
                 addCollisionBox(pos, armShape(side), query, boxes);
             }
         }
     }
 
     private static AxisAlignedBB armShape(EnumFacing side) {
-        return switch (side) {
-            case DOWN -> new AxisAlignedBB(0.375D, 0, 0.375D, 0.625D, 0.5D, 0.625D);
-            case UP -> new AxisAlignedBB(0.375D, 0.5D, 0.375D, 0.625D, 1, 0.625D);
-            case NORTH -> new AxisAlignedBB(0.375D, 0.375D, 0, 0.625D, 0.625D, 0.5D);
-            case SOUTH -> new AxisAlignedBB(0.375D, 0.375D, 0.5D, 0.625D, 0.625D, 1);
-            case WEST -> new AxisAlignedBB(0, 0.375D, 0.375D, 0.5D, 0.625D, 0.625D);
-            case EAST -> new AxisAlignedBB(0.5D, 0.375D, 0.375D, 1, 0.625D, 0.625D);
-        };
+        switch (side) {
+            case DOWN:
+                return new AxisAlignedBB(0.375D, 0, 0.375D, 0.625D, 0.5D, 0.625D);
+            case UP:
+                return new AxisAlignedBB(0.375D, 0.5D, 0.375D, 0.625D, 1, 0.625D);
+            case NORTH:
+                return new AxisAlignedBB(0.375D, 0.375D, 0, 0.625D, 0.625D, 0.5D);
+            case SOUTH:
+                return new AxisAlignedBB(0.375D, 0.375D, 0.5D, 0.625D, 0.625D, 1);
+            case WEST:
+                return new AxisAlignedBB(0, 0.375D, 0.375D, 0.5D, 0.625D, 0.625D);
+            case EAST:
+                return new AxisAlignedBB(0.5D, 0.375D, 0.375D, 1, 0.625D, 0.625D);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     private static void addCollisionBox(BlockPos pos, AxisAlignedBB local, AxisAlignedBB query,
@@ -215,7 +226,7 @@ public class FluidPipeBlock extends BlockContainer {
 
     public boolean canConnectTowards(World world, BlockPos pos, EnumFacing side) {
         TileEntity tile = world.getTileEntity(pos);
-        return tile instanceof FluidPipeTileEntity pipe && pipe.hasConnection(side)
+        return tile instanceof FluidPipeTileEntity && ((FluidPipeTileEntity) tile).hasConnection(side)
                 && allowsAxis(world.getBlockState(pos), side.getAxis());
     }
 
@@ -239,7 +250,8 @@ public class FluidPipeBlock extends BlockContainer {
                 ? previous.writeToNBT(new NBTTagCompound()) : null;
         if (!world.setBlockState(pos, replacement, 3)) return false;
         TileEntity next = world.getTileEntity(pos);
-        if (next instanceof FluidPipeTileEntity pipe && saved != null) {
+        if (next instanceof FluidPipeTileEntity && saved != null) {
+            FluidPipeTileEntity pipe = (FluidPipeTileEntity) next;
             pipe.readFromNBT(saved);
             if (replacement.getBlock() instanceof GlassFluidPipeBlock) {
                 pipe.setPreferredAxis(replacement.getValue(GlassFluidPipeBlock.AXIS));
@@ -261,7 +273,10 @@ public class FluidPipeBlock extends BlockContainer {
     public void neighborChanged(IBlockState state, World world, BlockPos pos, net.minecraft.block.Block block,
                                 BlockPos neighborPos) {
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof FluidPipeTileEntity pipe) pipe.markConnectionsDirty();
+        if (tile instanceof FluidPipeTileEntity) {
+            FluidPipeTileEntity pipe = (FluidPipeTileEntity) tile;
+            pipe.markConnectionsDirty();
+        }
         FluidTransferManager.markDirty(world);
     }
 
@@ -270,7 +285,8 @@ public class FluidPipeBlock extends BlockContainer {
                                 ItemStack stack) {
         super.onBlockPlacedBy(world, pos, state, placer, stack);
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof FluidPipeTileEntity pipe) {
+        if (tile instanceof FluidPipeTileEntity) {
+            FluidPipeTileEntity pipe = (FluidPipeTileEntity) tile;
             net.minecraft.util.math.Vec3d look = placer.getLookVec();
             pipe.setPreferredAxis(EnumFacing.getFacingFromVector(
                     (float) look.x, (float) look.y, (float) look.z).getAxis());

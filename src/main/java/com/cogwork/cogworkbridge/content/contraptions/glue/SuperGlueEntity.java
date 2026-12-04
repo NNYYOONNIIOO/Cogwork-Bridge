@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.glue;
 
+import com.google.common.collect.ImmutableSet;
 import com.cogwork.cogworkbridge.registry.AllEntities;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NBTTagCompound;
@@ -17,7 +18,7 @@ import java.util.Set;
 public class SuperGlueEntity extends Entity {
 
     private GlueBox glueBox = GlueBox.of(0, 0, 0, 1, 1, 1);
-    private Set<GridPos> volume = Set.of();
+    private Set<GridPos> volume = ImmutableSet.of();
 
     public SuperGlueEntity(World world) {
         super(world);

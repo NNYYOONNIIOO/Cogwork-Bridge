@@ -84,8 +84,8 @@ public final class EncasedCogModels {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            Integer value = state instanceof IExtendedBlockState extended
-                    ? extended.getValue(EncasedCogwheelBlock.OPEN_PORTS) : null;
+            Integer value = state instanceof IExtendedBlockState
+                    ? ((IExtendedBlockState) state).getValue(EncasedCogwheelBlock.OPEN_PORTS) : null;
             int mask = value == null ? 0 : value;
             return variants[mask].getQuads(state, side, random);
         }

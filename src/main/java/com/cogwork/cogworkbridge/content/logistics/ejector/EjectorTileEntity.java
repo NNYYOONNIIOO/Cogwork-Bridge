@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.ejector;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld;
 import com.cogwork.cogworkbridge.content.logistics.transport.ItemTransfer;
 import com.cogwork.cogworkbridge.content.logistics.transport.PortableItemStorage;
@@ -38,8 +39,86 @@ public final class EjectorTileEntity extends KineticTileEntity implements IItemH
     private boolean triggered;
     private boolean powered;
     private final List<Flight> flights = new ArrayList<>();
-    public record FlightView(ItemStack stack, double x, double y, double z) { }
-    public record LaunchTrajectory(double horizontalMotion, double verticalMotion, double duration) {
+    public static final class FlightView {
+        private final ItemStack stack;
+        private final double x;
+        private final double y;
+        private final double z;
+
+        public FlightView(ItemStack stack, double x, double y, double z) {
+            this.stack = stack;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        public ItemStack stack() { return stack; }
+        public double x() { return x; }
+        public double y() { return y; }
+        public double z() { return z; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof FlightView)) return false;
+            FlightView other = (FlightView) obj;
+            return Objects.equals(stack, other.stack)
+                    && Double.compare(x, other.x) == 0
+                    && Double.compare(y, other.y) == 0
+                    && Double.compare(z, other.z) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(stack);
+            result = 31 * result + Double.hashCode(x);
+            result = 31 * result + Double.hashCode(y);
+            return 31 * result + Double.hashCode(z);
+        }
+
+        @Override
+        public String toString() {
+            return "FlightView[stack=" + stack + ", x=" + x + ", y=" + y + ", z=" + z + "]";
+        }
+    }
+    public static final class LaunchTrajectory {
+        private final double horizontalMotion;
+        private final double verticalMotion;
+        private final double duration;
+
+        public LaunchTrajectory(double horizontalMotion, double verticalMotion, double duration) {
+            this.horizontalMotion = horizontalMotion;
+            this.verticalMotion = verticalMotion;
+            this.duration = duration;
+        }
+
+        public double horizontalMotion() { return horizontalMotion; }
+        public double verticalMotion() { return verticalMotion; }
+        public double duration() { return duration; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof LaunchTrajectory)) return false;
+            LaunchTrajectory other = (LaunchTrajectory) obj;
+            return Double.compare(horizontalMotion, other.horizontalMotion) == 0
+                    && Double.compare(verticalMotion, other.verticalMotion) == 0
+                    && Double.compare(duration, other.duration) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Double.hashCode(horizontalMotion);
+            result = 31 * result + Double.hashCode(verticalMotion);
+            return 31 * result + Double.hashCode(duration);
+        }
+
+        @Override
+        public String toString() {
+            return "LaunchTrajectory[horizontalMotion=" + horizontalMotion + ", verticalMotion=" + verticalMotion
+                    + ", duration=" + duration + "]";
+        }
+
         public Vec3d position(double tick, EnumFacing facing, BlockPos start) {
             double time = Math.max(0, Math.min(duration, tick));
             double horizontalDecay = Math.pow(0.91D, time);
@@ -161,7 +240,8 @@ public final class EjectorTileEntity extends KineticTileEntity implements IItemH
             entity.motionZ = facing.getZOffset() * xMotion * 0.91D;
             entity.velocityChanged = true;
             entity.fallDistance = 0;
-            if (entity instanceof EntityPlayer player) {
+            if (entity instanceof EntityPlayer) {
+                EntityPlayer player = (EntityPlayer) entity;
                 player.getEntityData().setTag("CogworkEjectorStart", net.minecraft.nbt.NBTUtil.createPosTag(new BlockPos(player)));
                 player.getEntityData().setLong("CogworkEjectorTime", world.getTotalWorldTime());
             }

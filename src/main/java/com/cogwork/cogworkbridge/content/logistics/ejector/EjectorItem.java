@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.ejector;
 
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
@@ -70,8 +71,12 @@ public final class EjectorItem extends ItemBlock {
                     world.setBlockState(pos, actual.withProperty(EjectorBlock.FACING, state.getValue(EjectorBlock.FACING)), 3);
                     com.cogwork.cogworkbridge.kinetic.KineticNetworkManager.discard(world);
                 }
-                if (world.getTileEntity(pos) instanceof EjectorTileEntity ejector)
-                    ejector.setTarget(Math.abs(delta.getX()) + Math.abs(delta.getZ()), delta.getY());
+                TileEntity ejectorCandidate = world.getTileEntity(pos);
+                if (ejectorCandidate instanceof EjectorTileEntity)
+                    {
+                        EjectorTileEntity ejector = (EjectorTileEntity) ejectorCandidate;
+                        ejector.setTarget(Math.abs(delta.getX()) + Math.abs(delta.getZ()), delta.getY());
+                    }
             }
             stack.getTagCompound().removeTag(TARGET);
         }

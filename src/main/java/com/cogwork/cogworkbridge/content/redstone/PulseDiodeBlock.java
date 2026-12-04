@@ -51,7 +51,7 @@ public final class PulseDiodeBlock extends BlockContainer {
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        int model = tile instanceof PulseDiodeTileEntity diode ? (diode.isInput() ? 1 : 0) | (diode.isOutput() ? 2 : 0) : 0;
+        int model = tile instanceof PulseDiodeTileEntity ? (((PulseDiodeTileEntity) tile).isInput() ? 1 : 0) | (((PulseDiodeTileEntity) tile).isOutput() ? 2 : 0) : 0;
         return ((IExtendedBlockState) state).withProperty(MODEL, model);
     }
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(FACING).getHorizontalIndex(); }
@@ -73,7 +73,8 @@ public final class PulseDiodeBlock extends BlockContainer {
         return side != null && side.getAxis() == state.getValue(FACING).getAxis();
     }
     @Override public int getWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
-        return side == state.getValue(FACING) && world.getTileEntity(pos) instanceof PulseDiodeTileEntity diode && diode.isOutput() ? 15 : 0;
+        TileEntity diodeCandidate;
+        return side == state.getValue(FACING) && (diodeCandidate = world.getTileEntity(pos)) instanceof PulseDiodeTileEntity && ((PulseDiodeTileEntity) diodeCandidate).isOutput() ? 15 : 0;
     }
     @Override public int getStrongPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return getWeakPower(state, world, pos, side); }
     static boolean readInput(World world, BlockPos pos, EnumFacing facing) {
@@ -86,7 +87,9 @@ public final class PulseDiodeBlock extends BlockContainer {
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.isSneaking() || player.getHeldItem(hand).getItem() == AllItems.WRENCH || !player.canPlayerEdit(pos, side, player.getHeldItem(hand))) return false;
-        if (!(world.getTileEntity(pos) instanceof PulseDiodeTileEntity diode)) return false;
+        TileEntity diodeCandidate2 = world.getTileEntity(pos);
+        if (!(diodeCandidate2 instanceof PulseDiodeTileEntity)) return false;
+        PulseDiodeTileEntity diode = (PulseDiodeTileEntity) diodeCandidate2;
         if (!world.isRemote) {
             diode.toggleInverted();
             world.playSound(null, pos, SoundEvents.BLOCK_LEVER_CLICK, SoundCategory.BLOCKS, .3F, diode.isInverted() ? .6F : .5F);

@@ -1,5 +1,10 @@
 package com.cogwork.cogworkbridge.registry;
 
+import com.cogwork.cogworkbridge.content.contraptions.bearing.SailBlock;
+import com.cogwork.cogworkbridge.content.decoration.SeatBlock;
+import com.cogwork.cogworkbridge.content.equipment.ToolboxBlock;
+import com.cogwork.cogworkbridge.content.logistics.port.PackagePortBlock;
+import com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.MechanicalBearingBlock;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.MechanicalBearingTileEntity;
 import com.cogwork.cogworkbridge.content.contraptions.actors.harvester.MechanicalHarvesterBlock;
@@ -183,12 +188,12 @@ public final class AllBlocks {
     public static final com.cogwork.cogworkbridge.content.decoration.MetalScaffoldingBlock BRASS_SCAFFOLDING = BlockFamily.register("brass_scaffolding", new com.cogwork.cogworkbridge.content.decoration.MetalScaffoldingBlock(), com.cogwork.cogworkbridge.content.decoration.MetalScaffoldingItem::new);
     public static final com.cogwork.cogworkbridge.content.decoration.MetalScaffoldingBlock COPPER_SCAFFOLDING = BlockFamily.register("copper_scaffolding", new com.cogwork.cogworkbridge.content.decoration.MetalScaffoldingBlock(), com.cogwork.cogworkbridge.content.decoration.MetalScaffoldingItem::new);
     private static com.cogwork.cogworkbridge.content.decoration.SeatBlock[] createSeats() {
-        var seats = new com.cogwork.cogworkbridge.content.decoration.SeatBlock[PACKAGE_COLORS.length];
+        SeatBlock[] seats = new com.cogwork.cogworkbridge.content.decoration.SeatBlock[PACKAGE_COLORS.length];
         for (int i = 0; i < seats.length; i++) seats[i] = BlockFamily.register(PACKAGE_COLORS[i] + "_seat", new com.cogwork.cogworkbridge.content.decoration.SeatBlock(i));
         return seats;
     }
     private static com.cogwork.cogworkbridge.content.equipment.ToolboxBlock[] createToolboxes() {
-        var boxes = new com.cogwork.cogworkbridge.content.equipment.ToolboxBlock[PACKAGE_COLORS.length];
+        ToolboxBlock[] boxes = new com.cogwork.cogworkbridge.content.equipment.ToolboxBlock[PACKAGE_COLORS.length];
         for (int i = 0; i < boxes.length; i++) boxes[i] = BlockFamily.register(PACKAGE_COLORS[i] + "_toolbox", new com.cogwork.cogworkbridge.content.equipment.ToolboxBlock(i));
         return boxes;
     }
@@ -206,12 +211,12 @@ public final class AllBlocks {
     public static final com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock COPPER_TABLE_CLOTH =
             BlockFamily.register("copper_table_cloth", new com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock());
     private static com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock[] createTableCloths() {
-        var result = new com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock[PACKAGE_COLORS.length];
+        TableClothBlock[] result = new com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock[PACKAGE_COLORS.length];
         for (int i = 0; i < result.length; i++) result[i] = BlockFamily.register(PACKAGE_COLORS[i] + "_table_cloth", new com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock());
         return result;
     }
     private static com.cogwork.cogworkbridge.content.logistics.port.PackagePortBlock[] createPostboxes() {
-        var result = new com.cogwork.cogworkbridge.content.logistics.port.PackagePortBlock[PACKAGE_COLORS.length];
+        PackagePortBlock[] result = new com.cogwork.cogworkbridge.content.logistics.port.PackagePortBlock[PACKAGE_COLORS.length];
         for (int i = 0; i < result.length; i++) result[i] = BlockFamily.register(PACKAGE_COLORS[i] + "_postbox", new com.cogwork.cogworkbridge.content.logistics.port.PackagePortBlock(false));
         return result;
     }
@@ -370,7 +375,7 @@ public final class AllBlocks {
 
     private static com.cogwork.cogworkbridge.content.contraptions.bearing.SailBlock[] registerSails() {
         String[] names = {"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"};
-        var sails = new com.cogwork.cogworkbridge.content.contraptions.bearing.SailBlock[names.length];
+        SailBlock[] sails = new com.cogwork.cogworkbridge.content.contraptions.bearing.SailBlock[names.length];
         for (int i = 0; i < names.length; i++) sails[i] = BlockFamily.register(names[i] + "_sail", new com.cogwork.cogworkbridge.content.contraptions.bearing.SailBlock(false));
         return sails;
     }

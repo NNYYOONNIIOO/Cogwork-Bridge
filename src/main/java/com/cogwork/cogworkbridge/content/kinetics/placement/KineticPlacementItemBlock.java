@@ -21,9 +21,10 @@ public final class KineticPlacementItemBlock extends ItemBlock {
     public boolean placeBlockAt(ItemStack stack, EntityPlayer player, World world,
                                 BlockPos pos, EnumFacing side, float hitX, float hitY,
                                 float hitZ, IBlockState newState) {
-        if (getBlock() instanceof CogwheelBlock cog
+        Block cogCandidate = getBlock();
+        if (cogCandidate instanceof CogwheelBlock
                 && !KineticPlacementRules.validCogwheelPosition(world, pos,
-                        cog.getAxis(newState), cog.isLarge())) {
+                        ((CogwheelBlock) cogCandidate).getAxis(newState), ((CogwheelBlock) cogCandidate).isLarge())) {
             return false;
         }
         return super.placeBlockAt(stack, player, world, pos, side, hitX, hitY,

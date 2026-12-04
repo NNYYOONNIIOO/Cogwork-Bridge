@@ -1,6 +1,7 @@
 package com.cogwork.cogworkbridge.client;
 
 import com.cogwork.cogworkbridge.CogworkBridge;
+import net.minecraft.util.BlockRenderLayer;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.client.FMLFileResourcePack;
 import net.minecraftforge.fml.common.ModContainer;
@@ -19,6 +20,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Enumeration;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -68,6 +71,8 @@ public final class TargetResourcePack extends FMLFileResourcePack {
 
     @Override
     public boolean resourceExists(ResourceLocation location) {
+        ResourceLocation compositeSource = UpstreamCompositeModel.aliasSource(location);
+        if (compositeSource != null) return super.resourceExists(compositeSource);
         return isGeneratedSailModel(location)
                 || isGeneratedWaterWheelModel(location)
                 || isBlueprintModelAlias(location) && super.resourceExists(blueprintModelSource(location))
@@ -79,6 +84,11 @@ public final class TargetResourcePack extends FMLFileResourcePack {
 
     @Override
     public InputStream getInputStream(ResourceLocation location) throws IOException {
+        ResourceLocation compositeSource = UpstreamCompositeModel.aliasSource(location);
+        if (compositeSource != null) {
+            return adaptModel(compositeSource, super.getInputStream(compositeSource),
+                    UpstreamCompositeModel.aliasLayer(location));
+        }
         if (isBlueprintModelAlias(location)) {
             ResourceLocation source = blueprintModelSource(location);
             return adaptModel(source, super.getInputStream(source));
@@ -135,7 +145,7 @@ public final class TargetResourcePack extends FMLFileResourcePack {
         if (ponderLoaded) return;
         ponderLoaded = true;
         try (ZipFile source = new ZipFile(sourceFile)) {
-            var entries = source.entries();
+            Enumeration<? extends ZipEntry> entries = source.entries();
             while (entries.hasMoreElements()) {
                 ZipEntry nested = entries.nextElement();
                 if (!nested.getName().startsWith("META-INF/jarjar/ponder")
@@ -146,9 +156,9 @@ public final class TargetResourcePack extends FMLFileResourcePack {
                     ZipEntry entry;
                     while ((entry = ponder.getNextEntry()) != null) {
                         if (PONDER_INDICATOR.equals(entry.getName())) {
-                            indicatorBytes = ponder.readAllBytes();
+                            indicatorBytes = readAll(ponder);
                         } else if (PONDER_WIDGETS_SOURCE.equals(entry.getName())) {
-                            ponderWidgetsBytes = ponder.readAllBytes();
+                            ponderWidgetsBytes = readAll(ponder);
                         }
                         if (indicatorBytes != null && ponderWidgetsBytes != null) return;
                     }
@@ -168,11 +178,26 @@ public final class TargetResourcePack extends FMLFileResourcePack {
         return "create".equals(location.getNamespace()) && PONDER_WIDGETS.equals(location.getPath());
     }
 
+    // Do not close the input here: ZIP entries share the same stream.
+    private static byte[] readAll(InputStream input) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            output.write(buffer, 0, count);
+        }
+        return output.toByteArray();
+    }
+
     private InputStream adaptModel(ResourceLocation location, InputStream source) throws IOException {
+        return adaptModel(location, source, null);
+    }
+
+    private InputStream adaptModel(ResourceLocation location, InputStream source, BlockRenderLayer selectedLayer)
+            throws IOException {
         byte[] contents;
-        try (InputStream input = source; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            input.transferTo(output);
-            contents = output.toByteArray();
+        try (InputStream input = source) {
+            contents = readAll(input);
         }
 
         JsonObject model;
@@ -184,6 +209,24 @@ public final class TargetResourcePack extends FMLFileResourcePack {
         }
 
         boolean remappedTextures = false;
+        // These generated overlays belong to the modern trim atlas (not individual PNGs).
+        // Vanilla 1.12 cannot set the trim_type predicate; keep the base cardboard model
+        // and any unrelated item overrides instead of asking Forge to bake missing sprites.
+        if (location.getPath().startsWith("models/item/cardboard_") && model.has("overrides")
+                && model.get("overrides").isJsonArray()) {
+            JsonArray overrides = model.getAsJsonArray("overrides");
+            for (int i = overrides.size() - 1; i >= 0; i--) {
+                JsonElement entry = overrides.get(i);
+                if (!entry.isJsonObject()) continue;
+                JsonElement predicate = entry.getAsJsonObject().get("predicate");
+                if (predicate != null && predicate.isJsonObject()
+                        && (predicate.getAsJsonObject().has("minecraft:trim_type")
+                        || predicate.getAsJsonObject().has("trim_type"))) {
+                    overrides.remove(i);
+                    remappedTextures = true;
+                }
+            }
+        }
         // The valve's dial panels use inverted cuboid coordinates in Create's
         // models. 1.12 bakes those panels with reversed winding, hiding them.
         if (location.getPath().contains("/fluid_valve/block_") && model.has("elements")) {
@@ -202,20 +245,33 @@ public final class TargetResourcePack extends FMLFileResourcePack {
                 }
             }
         }
-        if ((location.getPath().endsWith("/nixie_tube/block.json")
-                || location.getPath().endsWith("/display_link/block.json")
-                || location.getPath().endsWith("/display_link/block_powered.json")
-                || location.getPath().contains("/stock_link/block_"))
-                && model.has("children") && model.get("children").isJsonObject()) {
+        BlockRenderLayer bodyLayer = UpstreamCompositeModel.bodyLayer(location);
+        if (bodyLayer != null && model.has("children") && model.get("children").isJsonObject()) {
+            JsonObject children = model.getAsJsonObject("children");
+            EnumSet<BlockRenderLayer> layers = UpstreamCompositeModel.partLayers(children, bodyLayer);
+            if (selectedLayer != null && !layers.contains(selectedLayer)) {
+                throw new FileNotFoundException(location + " has no composite layer " + selectedLayer);
+            }
             JsonArray elements = new JsonArray();
-            for (Map.Entry<String, JsonElement> child : model.getAsJsonObject("children").entrySet()) {
+            for (Map.Entry<String, JsonElement> child : children.entrySet()) {
                 JsonObject part = child.getValue().getAsJsonObject();
-                appendModelPart(model, elements, part, "part_" + child.getKey() + "_");
+                if (selectedLayer == null || UpstreamCompositeModel.partLayer(part) == selectedLayer) {
+                    appendModelPart(model, elements, part, "part_" + child.getKey() + "_");
+                }
             }
             model.add("elements", elements);
             model.remove("children");
             model.remove("loader");
+            // Vanilla still receives the full geometry for item-model parent resolution.
+            // The loader only selects aliases if this resolved JSON advertised the split.
+            if (selectedLayer == null && !layers.isEmpty()) {
+                JsonArray layerNames = new JsonArray();
+                for (BlockRenderLayer layer : layers) layerNames.add(layer.name());
+                model.add(UpstreamCompositeModel.LAYERS_KEY, layerNames);
+            }
             remappedTextures = true;
+        } else if (selectedLayer != null) {
+            throw new FileNotFoundException(location + " is not a layered composite model");
         }
         if (location.getPath().endsWith("/item/wand_of_symmetry/item.json")) {
             JsonArray elements = model.getAsJsonArray("elements");
@@ -313,19 +369,20 @@ public final class TargetResourcePack extends FMLFileResourcePack {
     private static boolean remapModernVanillaParent(JsonObject model) {
         if (!model.has("parent")) return false;
         String parent = model.get("parent").getAsString();
-        String mapped = switch (parent) {
-            case "minecraft:block/slab" -> "minecraft:block/half_slab";
-            case "minecraft:block/slab_top" -> "minecraft:block/upper_slab";
-            case "minecraft:block/cube_column_horizontal" -> "cogworkbridge:block/cube_column_horizontal";
-            case "minecraft:block/template_wall_post" -> "minecraft:block/wall_post";
-            case "minecraft:block/template_wall_side" -> "minecraft:block/wall_side";
-            case "minecraft:block/template_glass_pane_post" -> "minecraft:block/pane_post";
-            case "minecraft:block/template_glass_pane_side" -> "minecraft:block/pane_side";
-            case "minecraft:block/template_glass_pane_side_alt" -> "minecraft:block/pane_side_alt";
-            case "minecraft:block/template_glass_pane_noside" -> "minecraft:block/pane_noside";
-            case "minecraft:block/template_glass_pane_noside_alt" -> "minecraft:block/pane_noside_alt";
-            default -> parent;
-        };
+        String mapped;
+        switch (parent) {
+            case "minecraft:block/slab": mapped = "minecraft:block/half_slab"; break;
+            case "minecraft:block/slab_top": mapped = "minecraft:block/upper_slab"; break;
+            case "minecraft:block/cube_column_horizontal": mapped = "cogworkbridge:block/cube_column_horizontal"; break;
+            case "minecraft:block/template_wall_post": mapped = "minecraft:block/wall_post"; break;
+            case "minecraft:block/template_wall_side": mapped = "minecraft:block/wall_side"; break;
+            case "minecraft:block/template_glass_pane_post": mapped = "minecraft:block/pane_post"; break;
+            case "minecraft:block/template_glass_pane_side": mapped = "minecraft:block/pane_side"; break;
+            case "minecraft:block/template_glass_pane_side_alt": mapped = "minecraft:block/pane_side_alt"; break;
+            case "minecraft:block/template_glass_pane_noside": mapped = "minecraft:block/pane_noside"; break;
+            case "minecraft:block/template_glass_pane_noside_alt": mapped = "minecraft:block/pane_noside_alt"; break;
+            default: mapped = parent; break;
+        }
         if (mapped.equals(parent)) return false;
         model.addProperty("parent", mapped);
         return true;
@@ -342,93 +399,115 @@ public final class TargetResourcePack extends FMLFileResourcePack {
                 continue;
             }
             String value = entry.getValue().getAsString();
-            String replacement = switch (value) {
-                case "minecraft:block/glass_pane_top", "block/glass_pane_top" -> "minecraft:blocks/glass_pane_top";
-                case "minecraft:block/iron_bars", "block/iron_bars" -> "minecraft:blocks/iron_bars";
-                case "minecraft:block/oak_planks", "block/oak_planks" -> "minecraft:blocks/planks_oak";
-                case "minecraft:block/spruce_planks", "block/spruce_planks" -> "minecraft:blocks/planks_spruce";
-                case "minecraft:block/birch_planks", "block/birch_planks" -> "minecraft:blocks/planks_birch";
-                case "minecraft:block/jungle_planks", "block/jungle_planks" -> "minecraft:blocks/planks_jungle";
-                case "minecraft:block/acacia_planks", "block/acacia_planks" -> "minecraft:blocks/planks_acacia";
-                case "minecraft:block/dark_oak_planks", "block/dark_oak_planks" -> "minecraft:blocks/planks_big_oak";
-                case "minecraft:block/crimson_planks", "block/crimson_planks" -> "farmers_future_delight:block/crimson_planks";
-                case "minecraft:block/warped_planks", "block/warped_planks" -> "farmers_future_delight:block/warped_planks";
-                case "minecraft:block/mangrove_planks", "block/mangrove_planks" -> "create:block/palettes/mangrove_window";
-                case "minecraft:block/cherry_planks", "block/cherry_planks" -> "create:block/palettes/cherry_window";
-                case "minecraft:block/bamboo_planks", "block/bamboo_planks" -> "create:block/palettes/bamboo_window";
-                case "minecraft:block/spruce_log", "block/spruce_log" -> "minecraft:blocks/log_spruce";
-                case "minecraft:block/stripped_oak_log", "block/stripped_oak_log" -> "farmers_future_delight:block/stripped_oak_log";
-                case "minecraft:block/spruce_log_top", "block/spruce_log_top" ->
-                        "minecraft:blocks/log_spruce_top";
-                case "minecraft:block/stripped_spruce_log_top", "block/stripped_spruce_log_top" ->
-                        "minecraft:blocks/log_spruce_top";
-                case "minecraft:block/stripped_spruce_log", "block/stripped_spruce_log" ->
-                        "minecraft:blocks/log_spruce";
-                case "minecraft:block/stripped_dark_oak_log_top", "block/stripped_dark_oak_log_top" ->
-                        "minecraft:blocks/log_big_oak_top";
-                case "minecraft:block/stripped_dark_oak_log", "block/stripped_dark_oak_log" ->
-                        "minecraft:blocks/log_big_oak";
-                case "minecraft:block/dark_oak_log", "block/dark_oak_log" ->
-                        "minecraft:blocks/log_big_oak";
-                case "minecraft:block/dark_oak_log_top", "block/dark_oak_log_top" ->
-                        "minecraft:blocks/log_big_oak_top";
-                case "minecraft:block/anvil", "block/anvil" ->
-                        "minecraft:blocks/anvil_base";
-                case "minecraft:block/redstone_torch", "block/redstone_torch" ->
-                        "minecraft:blocks/redstone_torch_on";
-                case "minecraft:block/redstone_torch_off", "block/redstone_torch_off" ->
-                        "minecraft:blocks/redstone_torch_off";
-                case "minecraft:block/cobblestone", "block/cobblestone" ->
-                        "minecraft:blocks/cobblestone";
-                case "minecraft:block/smooth_stone", "block/smooth_stone" ->
-                        "minecraft:blocks/stone_slab_top";
-                case "minecraft:block/smooth_stone_slab_side", "block/smooth_stone_slab_side" ->
-                        "minecraft:blocks/stone_slab_side";
-                case "minecraft:block/lever", "block/lever" ->
-                        "minecraft:blocks/lever";
-                case "minecraft:blocks/planks_dark_oak" ->
-                        "minecraft:blocks/planks_big_oak";
-                case "minecraft:block/stonecutter_bottom", "block/stonecutter_bottom" ->
-                        "minecraft:blocks/stone_slab_top";
-                case "minecraft:block/stone", "block/stone" ->
-                        "minecraft:blocks/stone";
-                case "minecraft:block/stonecutter_saw", "block/stonecutter_saw" ->
-                        "create:block/saw_reversed";
-                case "minecraft:block/polished_andesite", "block/polished_andesite" ->
-                        "minecraft:blocks/stone_andesite_smooth";
-                case "minecraft:block/obsidian", "block/obsidian" ->
-                        "minecraft:blocks/obsidian";
-                case "minecraft:block/black_stained_glass", "block/black_stained_glass" ->
-                        "minecraft:blocks/glass_black";
-                case "minecraft:block/white_stained_glass", "block/white_stained_glass" ->
-                        "minecraft:blocks/glass_white";
-                case "minecraft:block/light_blue_stained_glass", "block/light_blue_stained_glass" ->
-                        "minecraft:blocks/glass_light_blue";
-                case "minecraft:block/white_concrete_powder", "block/white_concrete_powder" ->
-                        "minecraft:blocks/concrete_powder_white";
-                case "minecraft:block/light_blue_concrete_powder", "block/light_blue_concrete_powder" ->
-                        "minecraft:blocks/concrete_powder_light_blue";
-                case "minecraft:block/copper_block", "block/copper_block" ->
-                        "create:block/copper_casing";
-                case "minecraft:block/piston_bottom", "block/piston_bottom" ->
-                        "minecraft:blocks/piston_bottom";
-                case "minecraft:block/piston_inner", "block/piston_inner" ->
-                        "minecraft:blocks/piston_inner";
-                case "minecraft:block/piston_side", "block/piston_side" ->
-                        "minecraft:blocks/piston_side";
-                case "minecraft:block/piston_top", "block/piston_top" ->
-                        "minecraft:blocks/piston_top_normal";
-                case "minecraft:block/piston_top_sticky", "block/piston_top_sticky" ->
-                        "minecraft:blocks/piston_top_sticky";
-                case "minecraft:block/rail", "block/rail" -> "minecraft:blocks/rail_normal";
-                case "minecraft:block/powered_rail", "block/powered_rail" -> "minecraft:blocks/rail_golden";
-                case "minecraft:block/powered_rail_on", "block/powered_rail_on" -> "minecraft:blocks/rail_golden_powered";
-                case "minecraft:block/detector_rail", "block/detector_rail" -> "minecraft:blocks/rail_detector";
-                case "minecraft:block/detector_rail_on", "block/detector_rail_on" -> "minecraft:blocks/rail_detector_powered";
-                case "minecraft:block/activator_rail", "block/activator_rail" -> "minecraft:blocks/rail_activator";
-                case "minecraft:block/activator_rail_on", "block/activator_rail_on" -> "minecraft:blocks/rail_activator_powered";
-                default -> null;
-            };
+            String replacement;
+            switch (value) {
+                case "minecraft:block/glass_pane_top":
+                case "block/glass_pane_top": replacement = "minecraft:blocks/glass_pane_top"; break;
+                case "minecraft:block/iron_bars":
+                case "block/iron_bars": replacement = "minecraft:blocks/iron_bars"; break;
+                case "minecraft:block/oak_planks":
+                case "block/oak_planks": replacement = "minecraft:blocks/planks_oak"; break;
+                case "minecraft:block/spruce_planks":
+                case "block/spruce_planks": replacement = "minecraft:blocks/planks_spruce"; break;
+                case "minecraft:block/birch_planks":
+                case "block/birch_planks": replacement = "minecraft:blocks/planks_birch"; break;
+                case "minecraft:block/jungle_planks":
+                case "block/jungle_planks": replacement = "minecraft:blocks/planks_jungle"; break;
+                case "minecraft:block/acacia_planks":
+                case "block/acacia_planks": replacement = "minecraft:blocks/planks_acacia"; break;
+                case "minecraft:block/dark_oak_planks":
+                case "block/dark_oak_planks": replacement = "minecraft:blocks/planks_big_oak"; break;
+                case "minecraft:block/crimson_planks":
+                case "block/crimson_planks": replacement = "farmers_future_delight:block/crimson_planks"; break;
+                case "minecraft:block/warped_planks":
+                case "block/warped_planks": replacement = "farmers_future_delight:block/warped_planks"; break;
+                case "minecraft:block/mangrove_planks":
+                case "block/mangrove_planks": replacement = "create:block/palettes/mangrove_window"; break;
+                case "minecraft:block/cherry_planks":
+                case "block/cherry_planks": replacement = "create:block/palettes/cherry_window"; break;
+                case "minecraft:block/bamboo_planks":
+                case "block/bamboo_planks": replacement = "create:block/palettes/bamboo_window"; break;
+                case "minecraft:block/spruce_log":
+                case "block/spruce_log": replacement = "minecraft:blocks/log_spruce"; break;
+                case "minecraft:block/stripped_oak_log":
+                case "block/stripped_oak_log": replacement = "farmers_future_delight:block/stripped_oak_log"; break;
+                case "minecraft:block/spruce_log_top":
+                case "block/spruce_log_top": replacement = "minecraft:blocks/log_spruce_top"; break;
+                case "minecraft:block/stripped_spruce_log_top":
+                case "block/stripped_spruce_log_top": replacement = "minecraft:blocks/log_spruce_top"; break;
+                case "minecraft:block/stripped_spruce_log":
+                case "block/stripped_spruce_log": replacement = "minecraft:blocks/log_spruce"; break;
+                case "minecraft:block/stripped_dark_oak_log_top":
+                case "block/stripped_dark_oak_log_top": replacement = "minecraft:blocks/log_big_oak_top"; break;
+                case "minecraft:block/stripped_dark_oak_log":
+                case "block/stripped_dark_oak_log": replacement = "minecraft:blocks/log_big_oak"; break;
+                case "minecraft:block/dark_oak_log":
+                case "block/dark_oak_log": replacement = "minecraft:blocks/log_big_oak"; break;
+                case "minecraft:block/dark_oak_log_top":
+                case "block/dark_oak_log_top": replacement = "minecraft:blocks/log_big_oak_top"; break;
+                case "minecraft:block/anvil":
+                case "block/anvil": replacement = "minecraft:blocks/anvil_base"; break;
+                case "minecraft:block/redstone_torch":
+                case "block/redstone_torch": replacement = "minecraft:blocks/redstone_torch_on"; break;
+                case "minecraft:block/redstone_torch_off":
+                case "block/redstone_torch_off": replacement = "minecraft:blocks/redstone_torch_off"; break;
+                case "minecraft:block/cobblestone":
+                case "block/cobblestone": replacement = "minecraft:blocks/cobblestone"; break;
+                case "minecraft:block/smooth_stone":
+                case "block/smooth_stone": replacement = "minecraft:blocks/stone_slab_top"; break;
+                case "minecraft:block/smooth_stone_slab_side":
+                case "block/smooth_stone_slab_side": replacement = "minecraft:blocks/stone_slab_side"; break;
+                case "minecraft:block/lever":
+                case "block/lever": replacement = "minecraft:blocks/lever"; break;
+                case "minecraft:blocks/planks_dark_oak": replacement = "minecraft:blocks/planks_big_oak"; break;
+                case "minecraft:block/stonecutter_bottom":
+                case "block/stonecutter_bottom": replacement = "minecraft:blocks/stone_slab_top"; break;
+                case "minecraft:block/stone":
+                case "block/stone": replacement = "minecraft:blocks/stone"; break;
+                case "minecraft:block/stonecutter_saw":
+                case "block/stonecutter_saw": replacement = "create:block/saw_reversed"; break;
+                case "minecraft:block/polished_andesite":
+                case "block/polished_andesite": replacement = "minecraft:blocks/stone_andesite_smooth"; break;
+                case "minecraft:block/obsidian":
+                case "block/obsidian": replacement = "minecraft:blocks/obsidian"; break;
+                case "minecraft:block/black_stained_glass":
+                case "block/black_stained_glass": replacement = "minecraft:blocks/glass_black"; break;
+                case "minecraft:block/white_stained_glass":
+                case "block/white_stained_glass": replacement = "minecraft:blocks/glass_white"; break;
+                case "minecraft:block/light_blue_stained_glass":
+                case "block/light_blue_stained_glass": replacement = "minecraft:blocks/glass_light_blue"; break;
+                case "minecraft:block/white_concrete_powder":
+                case "block/white_concrete_powder": replacement = "minecraft:blocks/concrete_powder_white"; break;
+                case "minecraft:block/light_blue_concrete_powder":
+                case "block/light_blue_concrete_powder": replacement = "minecraft:blocks/concrete_powder_light_blue"; break;
+                case "minecraft:block/copper_block":
+                case "block/copper_block": replacement = "create:block/copper_casing"; break;
+                case "minecraft:block/piston_bottom":
+                case "block/piston_bottom": replacement = "minecraft:blocks/piston_bottom"; break;
+                case "minecraft:block/piston_inner":
+                case "block/piston_inner": replacement = "minecraft:blocks/piston_inner"; break;
+                case "minecraft:block/piston_side":
+                case "block/piston_side": replacement = "minecraft:blocks/piston_side"; break;
+                case "minecraft:block/piston_top":
+                case "block/piston_top": replacement = "minecraft:blocks/piston_top_normal"; break;
+                case "minecraft:block/piston_top_sticky":
+                case "block/piston_top_sticky": replacement = "minecraft:blocks/piston_top_sticky"; break;
+                case "minecraft:block/rail":
+                case "block/rail": replacement = "minecraft:blocks/rail_normal"; break;
+                case "minecraft:block/powered_rail":
+                case "block/powered_rail": replacement = "minecraft:blocks/rail_golden"; break;
+                case "minecraft:block/powered_rail_on":
+                case "block/powered_rail_on": replacement = "minecraft:blocks/rail_golden_powered"; break;
+                case "minecraft:block/detector_rail":
+                case "block/detector_rail": replacement = "minecraft:blocks/rail_detector"; break;
+                case "minecraft:block/detector_rail_on":
+                case "block/detector_rail_on": replacement = "minecraft:blocks/rail_detector_powered"; break;
+                case "minecraft:block/activator_rail":
+                case "block/activator_rail": replacement = "minecraft:blocks/rail_activator"; break;
+                case "minecraft:block/activator_rail_on":
+                case "block/activator_rail_on": replacement = "minecraft:blocks/rail_activator_powered"; break;
+                default: replacement = null; break;
+            }
             if (replacement != null) {
                 textures.addProperty(entry.getKey(), replacement);
                 changed = true;
@@ -610,11 +689,24 @@ public final class TargetResourcePack extends FMLFileResourcePack {
         if (!path.startsWith("models/") || !path.endsWith(".json")) return false;
         String file = path.substring(path.lastIndexOf('/') + 1, path.length() - ".json".length());
         if (!file.endsWith("_sail")) return false;
-        return switch (file.substring(0, file.length() - "_sail".length())) {
-            case "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray",
-                    "cyan", "purple", "blue", "brown", "green", "red", "black" -> true;
-            default -> false;
-        };
+        switch (file.substring(0, file.length() - "_sail".length())) {
+            case "orange":
+            case "magenta":
+            case "light_blue":
+            case "yellow":
+            case "lime":
+            case "pink":
+            case "gray":
+            case "light_gray":
+            case "cyan":
+            case "purple":
+            case "blue":
+            case "brown":
+            case "green":
+            case "red":
+            case "black": return true;
+            default: return false;
+        }
     }
 
     private static boolean isGeneratedWaterWheelModel(ResourceLocation location) {

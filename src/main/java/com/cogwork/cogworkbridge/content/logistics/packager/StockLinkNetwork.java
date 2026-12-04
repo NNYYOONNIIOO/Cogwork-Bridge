@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import com.google.common.collect.ImmutableList;
 import com.cogwork.cogworkbridge.Reference;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.item.ItemStack;
@@ -63,9 +64,18 @@ public final class StockLinkNetwork {
     }
 
     public static UUID networkOf(net.minecraft.tileentity.TileEntity tile) {
-        if (tile instanceof StockLinkTileEntity link) return link.getNetwork();
-        if (tile instanceof StockTickerTileEntity ticker) return ticker.getNetwork();
-        if (tile instanceof RedstoneRequesterTileEntity requester) return requester.getNetwork();
+        if (tile instanceof StockLinkTileEntity) {
+            StockLinkTileEntity link = (StockLinkTileEntity) tile;
+            return link.getNetwork();
+        }
+        if (tile instanceof StockTickerTileEntity) {
+            StockTickerTileEntity ticker = (StockTickerTileEntity) tile;
+            return ticker.getNetwork();
+        }
+        if (tile instanceof RedstoneRequesterTileEntity) {
+            RedstoneRequesterTileEntity requester = (RedstoneRequesterTileEntity) tile;
+            return requester.getNetwork();
+        }
         return null;
     }
 
@@ -75,9 +85,13 @@ public final class StockLinkNetwork {
         net.minecraft.util.math.BlockPos pos = packager.inventoryPosition();
         if (!world.isBlockLoaded(pos)) return world.provider.getDimension() + ":" + pos.toLong();
         net.minecraft.tileentity.TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof com.cogwork.cogworkbridge.content.logistics.vault.ItemVaultTileEntity vault) pos = vault.controllerPos();
+        if (tile instanceof com.cogwork.cogworkbridge.content.logistics.vault.ItemVaultTileEntity) {
+            com.cogwork.cogworkbridge.content.logistics.vault.ItemVaultTileEntity vault = (com.cogwork.cogworkbridge.content.logistics.vault.ItemVaultTileEntity) tile;
+            pos = vault.controllerPos();
+        }
         IItemHandler inventory = packager.targetInventory();
-        if (inventory instanceof net.minecraftforge.items.VanillaDoubleChestItemHandler chest) {
+        if (inventory instanceof net.minecraftforge.items.VanillaDoubleChestItemHandler) {
+            net.minecraftforge.items.VanillaDoubleChestItemHandler chest = (net.minecraftforge.items.VanillaDoubleChestItemHandler) inventory;
             net.minecraft.tileentity.TileEntityChest first = chest.getChest(true), second = chest.getChest(false);
             if (first != null && second != null)
                 pos = first.getPos().toLong() <= second.getPos().toLong() ? first.getPos() : second.getPos();
@@ -142,7 +156,7 @@ public final class StockLinkNetwork {
     }
 
     public static int request(MinecraftServer server, UUID network, ItemStack item, int amount, String address) {
-        return requestOrder(server, network, java.util.List.of(new StockOrder.Line(item, amount)), address, true);
+        return requestOrder(server, network, ImmutableList.of(new StockOrder.Line(item, amount)), address, true);
     }
 
     public static int requestOrder(MinecraftServer server, UUID network, List<StockOrder.Line> requested, String address, boolean partial) {
@@ -155,7 +169,7 @@ public final class StockLinkNetwork {
         return requestNetworks(server, Collections.singletonMap(network, requested), address, partial, null, Collections.emptyList(), valid);
     }
     public static int requestRestock(MinecraftServer server, UUID network, ItemStack item, int amount, String address, PackagerTileEntity destination) {
-        return requestOrder(server, network, java.util.List.of(new StockOrder.Line(item, amount)), address, true, inventoryKey(destination));
+        return requestOrder(server, network, ImmutableList.of(new StockOrder.Line(item, amount)), address, true, inventoryKey(destination));
     }
     private static int requestOrder(MinecraftServer server, UUID network, List<StockOrder.Line> requested, String address, boolean partial, String excludedInventory) {
         return requestNetworks(server, Collections.singletonMap(network, requested), address, partial, excludedInventory, Collections.emptyList());
@@ -171,7 +185,7 @@ public final class StockLinkNetwork {
 
     private static int requestNetworks(MinecraftServer server, Map<UUID, List<StockOrder.Line>> requested, String address, boolean partial, String excludedInventory, List<ItemStack> pattern) {
         return requestNetworks(server, requested, address, partial, excludedInventory, pattern,
-                pattern.size() == 9 ? List.of(new StockOrder.Craft(pattern, 1)) : Collections.emptyList());
+                pattern.size() == 9 ? ImmutableList.of(new StockOrder.Craft(pattern, 1)) : Collections.emptyList());
     }
     private static int requestNetworks(MinecraftServer server, Map<UUID, List<StockOrder.Line>> requested, String address, boolean partial,
                                        String excludedInventory, List<ItemStack> pattern, List<StockOrder.Craft> crafts) {

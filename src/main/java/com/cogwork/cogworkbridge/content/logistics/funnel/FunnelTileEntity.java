@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.logistics.funnel;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.content.fluids.ListFilterItem;
 import com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity;
 import com.cogwork.cogworkbridge.content.logistics.depot.DepotTileEntity;
@@ -62,7 +64,7 @@ public class FunnelTileEntity extends CogworkTileEntity implements ITickable, II
     @Nullable public BeltTileEntity beltBelow() {
         if (world == null || pos == null || !facing().getAxis().isHorizontal()) return null;
         TileEntity below = world.getTileEntity(pos.down());
-        return below instanceof BeltTileEntity belt && belt.supportsItemTransport() ? belt : null;
+        return below instanceof BeltTileEntity && ((BeltTileEntity) below).supportsItemTransport() ? ((BeltTileEntity) below) : null;
     }
     @Nullable public BeltTileEntity alignedBelt() {
         BeltTileEntity belt = beltBelow();
@@ -79,7 +81,8 @@ public class FunnelTileEntity extends CogworkTileEntity implements ITickable, II
     public boolean isExact() { return exact; }
     public void toggleExact() { exact = !exact; changed(); }
     private boolean brass() {
-        return world != null && world.getBlockState(pos).getBlock() instanceof FunnelBlock block && block.isBrass();
+        Block blockCandidate;
+        return world != null && (blockCandidate = world.getBlockState(pos).getBlock()) instanceof FunnelBlock && ((FunnelBlock) blockCandidate).isBrass();
     }
     private EnumFacing facing() {
         if (world == null || pos == null) return EnumFacing.NORTH;
@@ -121,7 +124,11 @@ public class FunnelTileEntity extends CogworkTileEntity implements ITickable, II
     private void changed() {
         markDirty();
         if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().markTileDirty(pos);
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
+            fake.getMobileChunk().markTileDirty(pos);
+        }
         else world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 3);
     }
     public void acceptEntity(EntityItem entity) {
@@ -138,8 +145,11 @@ public class FunnelTileEntity extends CogworkTileEntity implements ITickable, II
     @Override public void update() {
         if (world == null) return;
         if (world.isRemote) { previousFlap = flap; flap = Math.max(0, flap - 0.125F); return; }
-        if (world instanceof FakeWorld fake
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity entity) {
+        World fakeCandidate2 = world;
+        EntityMovingWorld entityCandidate;
+        if (fakeCandidate2 instanceof FakeWorld
+                && (entityCandidate = ((FakeWorld) fakeCandidate2).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate;
             updateMoving(entity);
             return;
         }
@@ -149,13 +159,13 @@ public class FunnelTileEntity extends CogworkTileEntity implements ITickable, II
         if (cooldown > 0) { cooldown--; return; }
         TileEntity surface = world.getTileEntity(pos.down());
         if (facing().getAxis().isHorizontal() && (surface instanceof BeltTileEntity || surface instanceof DepotTileEntity)) {
-            if (surface instanceof BeltTileEntity belt && belt.movementFacing() == null) return;
+            if (surface instanceof BeltTileEntity && ((BeltTileEntity) surface).movementFacing() == null) return;
             IItemHandler inventory = attached();
             if (inventory == null) return;
             IItemHandler transport = (IItemHandler) surface;
             int limit = extractionLimit();
             boolean extractingNow = isExtracting();
-            if (!extractingNow && surface instanceof BeltTileEntity belt && Math.abs(belt.renderPosition(1) - 0.5F) > 0.2F) return;
+            if (!extractingNow && surface instanceof BeltTileEntity && Math.abs(((BeltTileEntity) surface).renderPosition(1) - 0.5F) > 0.2F) return;
             IItemHandler source = extractingNow ? inventory : transport;
             IItemHandler target = extractingNow ? transport : inventory;
             int moved = exactExtraction()

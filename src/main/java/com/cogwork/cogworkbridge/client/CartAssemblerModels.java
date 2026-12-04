@@ -57,7 +57,7 @@ public final class CartAssemblerModels {
         private final IBakedModel[] variants;
         private AssemblerModel(IBakedModel original, IBakedModel[] variants) { super(original); this.variants = variants; }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            Integer visual = state instanceof IExtendedBlockState extended ? extended.getValue(CartAssemblerBlock.VISUAL) : null;
+            Integer visual = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(CartAssemblerBlock.VISUAL) : null;
             return variants[visual == null ? 1 : visual].getQuads(state, side, random);
         }
     }

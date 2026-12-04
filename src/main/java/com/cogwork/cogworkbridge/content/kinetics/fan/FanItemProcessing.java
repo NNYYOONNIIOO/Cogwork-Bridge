@@ -15,20 +15,25 @@ public final class FanItemProcessing {
     private FanItemProcessing() { }
 
     private static String recipeType(EncasedFanTileEntity.Medium medium) {
-        return switch (medium) {
-            case SPLASHING -> "splashing";
-            case HAUNTING -> "haunting";
-            case SMOKING -> "smoking";
-            case BLASTING -> "blasting";
-            default -> null;
-        };
+        switch (medium) {
+            case SPLASHING:
+                return "splashing";
+            case HAUNTING:
+                return "haunting";
+            case SMOKING:
+                return "smoking";
+            case BLASTING:
+                return "blasting";
+            default:
+                return null;
+        }
     }
 
     private static ItemStack result(EncasedFanTileEntity.Medium medium, ItemStack input) {
         if (input.isEmpty()) return ItemStack.EMPTY;
         String type = recipeType(medium);
         if (type != null) {
-            var recipe = UpstreamProcessingRecipes.find(type, input);
+            UpstreamProcessingRecipes.Recipe recipe = UpstreamProcessingRecipes.find(type, input);
             if (recipe != null) return recipe.outputs().get(0).stack().copy();
         }
         ItemStack result = FurnaceRecipes.instance().getSmeltingResult(input);
@@ -46,10 +51,10 @@ public final class FanItemProcessing {
     public static List<ItemStack> possible(EncasedFanTileEntity.Medium medium, ItemStack input) {
         String type = recipeType(medium);
         if (type == null || UpstreamProcessingRecipes.find(type, input) == null) return results(medium, input);
-        var recipe = UpstreamProcessingRecipes.find(type, input);
+        UpstreamProcessingRecipes.Recipe recipe = UpstreamProcessingRecipes.find(type, input);
         List<ItemStack> outputs = new ArrayList<>();
         if (recipe == null) return outputs;
-        for (var result : recipe.outputs()) {
+        for (UpstreamProcessingRecipes.Output result : recipe.outputs()) {
             int remaining = result.stack().getCount() * input.getCount();
             while (remaining > 0) {
                 ItemStack next = result.stack().copy();
@@ -62,7 +67,7 @@ public final class FanItemProcessing {
     public static List<ItemStack> results(EncasedFanTileEntity.Medium medium, ItemStack input, java.util.Random random) {
         String type = recipeType(medium);
         if (type != null) {
-            var recipe = UpstreamProcessingRecipes.find(type, input);
+            UpstreamProcessingRecipes.Recipe recipe = UpstreamProcessingRecipes.find(type, input);
             List<ItemStack> outputs = new ArrayList<>();
             if (recipe != null) {
                 for (int i = 0; i < input.getCount(); i++) for (ItemStack stack : recipe.roll(random)) {
@@ -135,7 +140,7 @@ public final class FanItemProcessing {
             if (medium != type.ordinal()) {
                 medium = type.ordinal();
                 String recipeType = recipeType(type);
-                var recipe = recipeType == null ? null : UpstreamProcessingRecipes.find(recipeType, input);
+                UpstreamProcessingRecipes.Recipe recipe = recipeType == null ? null : UpstreamProcessingRecipes.find(recipeType, input);
                 remaining = (recipe == null ? 150 : recipe.duration()) * ((input.getCount() - 1) / 16 + 1) + 1;
             }
             if (lastTick == tick) return false;

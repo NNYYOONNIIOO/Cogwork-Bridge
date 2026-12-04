@@ -112,7 +112,7 @@ public final class FastStateRendering implements ISelectiveResourceReloadListene
     }
 
     private IBakedModel model(IBlockState state) {
-        IBlockState listed = state instanceof IExtendedBlockState extended ? extended.getClean() : state;
+        IBlockState listed = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getClean() : state;
         return minecraft.getBlockRendererDispatcher().getModelForState(listed);
     }
 
@@ -270,9 +270,81 @@ public final class FastStateRendering implements ISelectiveResourceReloadListene
         opaqueFaces.clear();
     }
 
-    private record HousingKey(IBlockState part, IBlockState housing, EnumFacing.Axis axis) { }
+    private static final class HousingKey {
+        private final IBlockState part;
+        private final IBlockState housing;
+        private final EnumFacing.Axis axis;
 
-    private record ModelQuad(BakedQuad quad, int boundaryMask) { }
+        private HousingKey(IBlockState part, IBlockState housing, EnumFacing.Axis axis) {
+            this.part = part;
+            this.housing = housing;
+            this.axis = axis;
+        }
+
+        public IBlockState part() { return part; }
+        public IBlockState housing() { return housing; }
+        public EnumFacing.Axis axis() { return axis; }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof HousingKey)) return false;
+            HousingKey that = (HousingKey) other;
+            return java.util.Objects.equals(part, that.part)
+                    && java.util.Objects.equals(housing, that.housing)
+                    && java.util.Objects.equals(axis, that.axis);
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = java.util.Objects.hashCode(part);
+            hash = 31 * hash + java.util.Objects.hashCode(housing);
+            hash = 31 * hash + java.util.Objects.hashCode(axis);
+            return hash;
+        }
+
+        @Override
+        public String toString() {
+            return "HousingKey[part=" + part
+                    + ", housing=" + housing
+                    + ", axis=" + axis + ']';
+        }
+    }
+
+    private static final class ModelQuad {
+        private final BakedQuad quad;
+        private final int boundaryMask;
+
+        private ModelQuad(BakedQuad quad, int boundaryMask) {
+            this.quad = quad;
+            this.boundaryMask = boundaryMask;
+        }
+
+        public BakedQuad quad() { return quad; }
+        public int boundaryMask() { return boundaryMask; }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof ModelQuad)) return false;
+            ModelQuad that = (ModelQuad) other;
+            return java.util.Objects.equals(quad, that.quad)
+                    && boundaryMask == that.boundaryMask;
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = java.util.Objects.hashCode(quad);
+            hash = 31 * hash + Integer.hashCode(boundaryMask);
+            return hash;
+        }
+
+        @Override
+        public String toString() {
+            return "ModelQuad[quad=" + quad
+                    + ", boundaryMask=" + boundaryMask + ']';
+        }
+    }
 
     /** Geometry and end-cap classification are immutable until the next resource reload. */
     private static final class Geometry {

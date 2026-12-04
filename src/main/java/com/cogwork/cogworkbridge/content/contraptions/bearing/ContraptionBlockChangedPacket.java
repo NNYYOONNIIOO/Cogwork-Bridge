@@ -63,9 +63,10 @@ public final class ContraptionBlockChangedPacket implements IMessage {
                     return;
                 }
                 Entity entity = world.getEntityByID(message.entityId);
-                if (!(entity instanceof BearingContraptionEntity bearingEntity)) {
+                if (!(entity instanceof BearingContraptionEntity)) {
                     return;
                 }
+                BearingContraptionEntity bearingEntity = (BearingContraptionEntity) entity;
                 IBlockState state = message.stateId < 0
                         ? net.minecraft.init.Blocks.AIR.getDefaultState()
                         : Block.getStateById(message.stateId);

@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.kinetics.chain;
 
+import net.minecraft.block.Block;
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.kinetic.KineticNetworkManager;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
@@ -42,9 +44,11 @@ public final class ChainDriveTileEntity extends KineticTileEntity {
             return;
         }
         IBlockState state = world.getBlockState(pos);
-        if (!(state.getBlock() instanceof ChainDriveBlock block)) {
+        Block blockCandidate = state.getBlock();
+        if (!(blockCandidate instanceof ChainDriveBlock)) {
             return;
         }
+        ChainDriveBlock block = (ChainDriveBlock) blockCandidate;
         EnumFacing.Axis shaftAxis = block.getAxis(state);
         EnumFacing.Axis selected = chainAxis == shaftAxis ? null : chainAxis;
         int newLinks = selected == null ? 0 : linksAlong(selected, shaftAxis);
@@ -93,10 +97,11 @@ public final class ChainDriveTileEntity extends KineticTileEntity {
             }
             IBlockState otherState = world.getBlockState(otherPos);
             TileEntity otherTile = world.getTileEntity(otherPos);
-            if (!(otherState.getBlock() instanceof ChainDriveBlock otherBlock)
-                    || !(otherTile instanceof ChainDriveTileEntity other)
-                    || otherBlock.getAxis(otherState) == axis
-                    || other.chainAxis != null && other.chainAxis != axis) {
+            Block otherBlockCandidate = otherState.getBlock();
+            if (!(otherBlockCandidate instanceof ChainDriveBlock)
+                    || !(otherTile instanceof ChainDriveTileEntity)
+                    || ((ChainDriveBlock) otherBlockCandidate).getAxis(otherState) == axis
+                    || ((ChainDriveTileEntity) otherTile).chainAxis != null && ((ChainDriveTileEntity) otherTile).chainAxis != axis) {
                 continue;
             }
             result |= bit;
@@ -139,7 +144,9 @@ public final class ChainDriveTileEntity extends KineticTileEntity {
         super.handleUpdateTag(tag);
         readChain(tag);
         if (oldModel != modelState && world != null && world.isRemote) {
-            if (world instanceof FakeWorld fakeWorld) {
+            World fakeWorldCandidate = world;
+            if (fakeWorldCandidate instanceof FakeWorld) {
+                FakeWorld fakeWorld = (FakeWorld) fakeWorldCandidate;
                 fakeWorld.getMobileChunk().setChunkModified();
             } else {
                 world.markBlockRangeForRenderUpdate(pos, pos);

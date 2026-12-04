@@ -75,8 +75,8 @@ public final class KineticNetworkManager {
             for (java.util.Iterator<Map.Entry<World, Map<BlockPos, KineticNetwork>>> iterator =
                     NETWORKS.entrySet().iterator(); iterator.hasNext(); ) {
                 World key = iterator.next().getKey();
-                if (key instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fakeWorld
-                        && fakeWorld.getParentWorld() == world) {
+                if (key instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld
+                        && ((com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) key).getParentWorld() == world) {
                     iterator.remove();
                 }
             }

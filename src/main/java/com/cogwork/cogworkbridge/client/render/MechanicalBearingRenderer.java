@@ -41,13 +41,14 @@ public class MechanicalBearingRenderer extends TileEntitySpecialRenderer<Mechani
             angle = contraptionPhase;
         } else if (te.isAssembled()) {
             net.minecraft.world.World entityWorld = te.getWorld();
-            if (entityWorld instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fakeWorld) {
+            if (entityWorld instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) {
+                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fakeWorld = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) entityWorld;
                 entityWorld = fakeWorld.getParentWorld();
             }
             Entity entity = entityWorld.getEntityByID(te.getContraptionEntityId());
-            angle = entity instanceof BearingContraptionEntity contraption
-                    && contraption.hasContraptionData()
-                    ? contraption.getRenderAngleFromBearing(partialTicks)
+            angle = entity instanceof BearingContraptionEntity
+                    && ((BearingContraptionEntity) entity).hasContraptionData()
+                    ? ((BearingContraptionEntity) entity).getRenderAngleFromBearing(partialTicks)
                     : te.getRenderAngle(partialTicks);
         }
 

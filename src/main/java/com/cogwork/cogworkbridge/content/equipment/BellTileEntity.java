@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import net.minecraft.block.Block;
+import net.minecraft.world.World;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
@@ -20,7 +22,9 @@ public final class BellTileEntity extends TileEntity implements ITickable {
     public EnumFacing direction() { return direction; }
     public void updatePower(boolean value) { if (value && !powered) ring(EnumFacing.NORTH); powered = value; markDirty(); }
     public void ring(EnumFacing face) {
-        if (world == null || world.isRemote || !(getBlockType() instanceof BellBlock block)) return;
+        Block blockCandidate;
+        if (world == null || world.isRemote || !((blockCandidate = getBlockType()) instanceof BellBlock)) return;
+        BellBlock block = (BellBlock) blockCandidate;
         if (block.isHaunted() && ticks < 65) return;
         direction = face.getAxis().isHorizontal() ? face : EnumFacing.NORTH;
         ticks = 0;
@@ -32,8 +36,11 @@ public final class BellTileEntity extends TileEntity implements ITickable {
     }
     @Override public void update() {
         if (world == null) return;
-        boolean haunted = getBlockType() instanceof BellBlock block && block.isHaunted();
-        if (haunted && world instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld carried) {
+        Block blockCandidate2;
+        boolean haunted = (blockCandidate2 = getBlockType()) instanceof BellBlock && ((BellBlock) blockCandidate2).isHaunted();
+        World carriedCandidate;
+        if (haunted && (carriedCandidate = world) instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld) {
+            com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld carried = (com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld) carriedCandidate;
             BlockPos actual = carried.worldPosition(pos);
             if (movementRecharge > 0) movementRecharge--;
             if (previousMovingPosition != null && !actual.equals(previousMovingPosition) && movementRecharge == 0) {
@@ -45,8 +52,9 @@ public final class BellTileEntity extends TileEntity implements ITickable {
             previousMovingPosition = actual;
         } else previousMovingPosition = null;
         if (world.isRemote && ticks == 0 && haunted) {
-            BlockPos actual = world instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld carried
-                    ? carried.worldPosition(pos) : pos;
+            World carriedCandidate2;
+            BlockPos actual = (carriedCandidate2 = world) instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld
+                    ? ((com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld) carriedCandidate2).worldPosition(pos) : pos;
             com.cogwork.cogworkbridge.CogworkBridge.proxy.spawnSoulPulse(actual, 10);
         }
         if (ticks < 74) ticks++;

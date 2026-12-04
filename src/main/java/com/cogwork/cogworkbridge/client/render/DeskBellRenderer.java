@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.client.renderer.block.model.ModelRotation;
 import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.EnumFacing;
@@ -36,7 +37,7 @@ public final class DeskBellRenderer extends TileEntitySpecialRenderer<DeskBellTi
             for (ResourceLocation texture : model(name).getTextures()) event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         bell = model("bell").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
         plunger = model("plunger").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
         for (EnumFacing facing : EnumFacing.VALUES) {
@@ -48,7 +49,7 @@ public final class DeskBellRenderer extends TileEntitySpecialRenderer<DeskBellTi
             IBakedModel pressed = model("block_powered").bake(ModelRotation.getModelRotation(x, y), DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
             event.getModelRegistry().putObject(key, new BakedModelWrapper<IBakedModel>(base) {
                 @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long rand) {
-                    return (state instanceof IExtendedBlockState extended && Boolean.TRUE.equals(extended.getValue(DeskBellBlock.PRESSED)) ? pressed : originalModel).getQuads(state, side, rand);
+                    return (state instanceof IExtendedBlockState && Boolean.TRUE.equals(((IExtendedBlockState) state).getValue(DeskBellBlock.PRESSED)) ? pressed : originalModel).getQuads(state, side, rand);
                 }
             });
         }

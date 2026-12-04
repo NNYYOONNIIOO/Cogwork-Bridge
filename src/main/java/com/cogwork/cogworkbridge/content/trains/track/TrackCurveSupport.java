@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.inventory.InventoryHelper;
@@ -36,24 +37,44 @@ public final class TrackCurveSupport {
                 }
                 created.put(pos,previous);
             }
-            if(!(world.getTileEntity(pos) instanceof FakeTrackTile tile)) {
+            TileEntity tileCandidate = world.getTileEntity(pos);
+            if(!(tileCandidate instanceof FakeTrackTile)) {
                 rollback(world,curve,linked,created);return false;
             }
+            FakeTrackTile tile = (FakeTrackTile) tileCandidate;
             tile.add(curve);linked.add(pos);
         }
         return true;
     }
     private static void rollback(World world,TrackCurve curve,Set<BlockPos> linked,Map<BlockPos,IBlockState> created) {
-        for(BlockPos pos:linked)if(world.getTileEntity(pos) instanceof FakeTrackTile tile)tile.remove(curve);
+        for(BlockPos pos:linked){
+            TileEntity tileCandidate2 = world.getTileEntity(pos);
+            if(tileCandidate2 instanceof FakeTrackTile){
+            FakeTrackTile tile = (FakeTrackTile) tileCandidate2;
+            tile.remove(curve);
+        }
+        }
         for(Map.Entry<BlockPos,IBlockState> entry:created.entrySet())world.setBlockState(entry.getKey(),entry.getValue(),3);
     }
     public static void remove(World world,TrackCurve curve,boolean drop,@Nullable BlockPos beingBroken) {
         RailwayNetworkData graph=RailwayNetworkData.get(world);graph.forgetCurve(curve);
         for(BlockPos endpoint:new BlockPos[]{curve.first,curve.second})
-            if(world.isBlockLoaded(endpoint)&&world.getTileEntity(endpoint) instanceof TrackTileEntity track)
-                track.remove(curve.other(endpoint));
+            {
+                TileEntity trackCandidate;
+                if(world.isBlockLoaded(endpoint)&&(trackCandidate = world.getTileEntity(endpoint)) instanceof TrackTileEntity)
+                {
+                    TrackTileEntity track = (TrackTileEntity) trackCandidate;
+                    track.remove(curve.other(endpoint));
+                }
+            }
         for(BlockPos pos:positions(curve))
-            if(!pos.equals(beingBroken)&&world.isBlockLoaded(pos)&&world.getTileEntity(pos) instanceof FakeTrackTile tile)tile.remove(curve);
+            {
+                TileEntity tileCandidate3;
+                if(!pos.equals(beingBroken)&&world.isBlockLoaded(pos)&&(tileCandidate3 = world.getTileEntity(pos)) instanceof FakeTrackTile){
+                FakeTrackTile tile = (FakeTrackTile) tileCandidate3;
+                tile.remove(curve);
+            }
+            }
         if(drop&&world.getGameRules().getBoolean("doTileDrops")) {
             BlockPos at=beingBroken==null?curve.first:beingBroken;
             InventoryHelper.spawnItemStack(world,at.getX()+.5D,at.getY()+.2D,at.getZ()+.5D,

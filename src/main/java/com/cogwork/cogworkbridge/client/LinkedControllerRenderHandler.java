@@ -3,9 +3,12 @@ package com.cogwork.cogworkbridge.client;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
+import net.minecraft.client.renderer.block.model.ModelResourceLocation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntityItemStackRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.item.ItemStack;
@@ -39,11 +42,11 @@ public final class LinkedControllerRenderHandler {
             for (ResourceLocation texture : model(part).getTextures()) event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         IModel poweredModel = model("powered"), buttonModel = model("button");
         powered = poweredModel.bake(poweredModel.getDefaultState(), DefaultVertexFormats.ITEM, sprite -> atlas.getAtlasSprite(sprite.toString()));
         button = buttonModel.bake(buttonModel.getDefaultState(), DefaultVertexFormats.ITEM, sprite -> atlas.getAtlasSprite(sprite.toString()));
-        var location = new net.minecraft.client.renderer.block.model.ModelResourceLocation(Reference.MOD_ID + ":linked_controller", "inventory");
+        ModelResourceLocation location = new net.minecraft.client.renderer.block.model.ModelResourceLocation(Reference.MOD_ID + ":linked_controller", "inventory");
         IBakedModel original = event.getModelRegistry().getObject(location);
         if (original != null && !(original instanceof ControllerModel))
             event.getModelRegistry().putObject(location, new ControllerModel(original));
@@ -62,7 +65,40 @@ public final class LinkedControllerRenderHandler {
             buttons[i] += (target - buttons[i]) * .4F;
         }
     }
-    private record RenderContext(ItemCameraTransforms.TransformType type, IBakedModel original) { }
+    private static final class RenderContext {
+        private final ItemCameraTransforms.TransformType type;
+        private final IBakedModel original;
+
+        private RenderContext(ItemCameraTransforms.TransformType type, IBakedModel original) {
+            this.type = type;
+            this.original = original;
+        }
+
+        public ItemCameraTransforms.TransformType type() { return type; }
+        public IBakedModel original() { return original; }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof RenderContext)) return false;
+            RenderContext that = (RenderContext) other;
+            return java.util.Objects.equals(type, that.type)
+                    && java.util.Objects.equals(original, that.original);
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = java.util.Objects.hashCode(type);
+            hash = 31 * hash + java.util.Objects.hashCode(original);
+            return hash;
+        }
+
+        @Override
+        public String toString() {
+            return "RenderContext[type=" + type
+                    + ", original=" + original + ']';
+        }
+    }
     private static final class ControllerModel extends BakedModelWrapper<IBakedModel> {
         ControllerModel(IBakedModel original) { super(original); }
         @Override public boolean isBuiltInRenderer() { return true; }
@@ -77,8 +113,8 @@ public final class LinkedControllerRenderHandler {
             RenderContext context = CONTEXT.get();
             if (context == null || context.original() == null) return;
             Minecraft mc = Minecraft.getMinecraft();
-            var player = mc.player;
-            var type = context.type();
+            EntityPlayerSP player = mc.player;
+            ItemCameraTransforms.TransformType type = context.type();
             boolean active = false;
             float partial = mc.getRenderPartialTicks();
             GlStateManager.pushMatrix();
@@ -88,8 +124,8 @@ public final class LinkedControllerRenderHandler {
                 GlStateManager.translate(.5F, .5F, .5F);
                 if (player != null) {
                     boolean rightHanded = player.getPrimaryHand() == EnumHandSide.RIGHT;
-                    var main = rightHanded ? ItemCameraTransforms.TransformType.FIRST_PERSON_RIGHT_HAND : ItemCameraTransforms.TransformType.FIRST_PERSON_LEFT_HAND;
-                    var off = rightHanded ? ItemCameraTransforms.TransformType.FIRST_PERSON_LEFT_HAND : ItemCameraTransforms.TransformType.FIRST_PERSON_RIGHT_HAND;
+                    ItemCameraTransforms.TransformType main = rightHanded ? ItemCameraTransforms.TransformType.FIRST_PERSON_RIGHT_HAND : ItemCameraTransforms.TransformType.FIRST_PERSON_LEFT_HAND;
+                    ItemCameraTransforms.TransformType off = rightHanded ? ItemCameraTransforms.TransformType.FIRST_PERSON_LEFT_HAND : ItemCameraTransforms.TransformType.FIRST_PERSON_RIGHT_HAND;
                     boolean noControllerInMain = player.getHeldItemMainhand().getItem() != AllItems.LINKED_CONTROLLER;
                     if (type == main || type == off && noControllerInMain) {
                         float equip = LinkedControllerClientEvents.equip(partial);

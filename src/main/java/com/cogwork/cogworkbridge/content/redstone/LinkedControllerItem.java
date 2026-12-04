@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.redstone;
 
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.block.state.IBlockState;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.content.fluids.ListFilterGuiHandler;
 import com.cogwork.cogworkbridge.registry.ModCreativeTab;
@@ -42,8 +44,10 @@ public final class LinkedControllerItem extends Item {
     @Override public EnumActionResult onItemUseFirst(EntityPlayer player, World world, BlockPos pos,
                                                       net.minecraft.util.EnumFacing side, float x, float y, float z,
                                                       EnumHand hand) {
-        var state=world.getBlockState(pos);
-        if (player.isSneaking() && state.getBlock() instanceof LecternControllerBlock && world.getTileEntity(pos) instanceof LecternControllerTileEntity tile) {
+        IBlockState state=world.getBlockState(pos);
+        TileEntity tileCandidate;
+        if (player.isSneaking() && state.getBlock() instanceof LecternControllerBlock && (tileCandidate = world.getTileEntity(pos)) instanceof LecternControllerTileEntity) {
+            LecternControllerTileEntity tile = (LecternControllerTileEntity) tileCandidate;
             if (player.isSpectator() || !player.canPlayerEdit(pos,side,player.getHeldItem(hand)) || !world.isBlockModifiable(player,pos)) return EnumActionResult.FAIL;
             if (!world.isRemote) tile.swap(player,hand); return EnumActionResult.SUCCESS;
         }
@@ -51,7 +55,9 @@ public final class LinkedControllerItem extends Item {
             if (!world.isRemote && player.canPlayerEdit(pos,side,player.getHeldItem(hand)) && world.isBlockModifiable(player,pos)) {
                 ItemStack controller=player.getHeldItem(hand).copy();controller.setCount(1);
                 int meta=state.getBlock().getMetaFromState(state);net.minecraft.util.EnumFacing facing=LecternControllerBlock.facing(state);
-                if(world.setBlockState(pos,com.cogwork.cogworkbridge.registry.AllBlocks.LECTERN_CONTROLLER.getDefaultState().withProperty(LecternControllerBlock.FACING,facing),3) && world.getTileEntity(pos) instanceof LecternControllerTileEntity tile) {
+                TileEntity tileCandidate2;
+                if(world.setBlockState(pos,com.cogwork.cogworkbridge.registry.AllBlocks.LECTERN_CONTROLLER.getDefaultState().withProperty(LecternControllerBlock.FACING,facing),3) && (tileCandidate2 = world.getTileEntity(pos)) instanceof LecternControllerTileEntity) {
+                    LecternControllerTileEntity tile = (LecternControllerTileEntity) tileCandidate2;
                     tile.setup(controller,meta);if(!player.capabilities.isCreativeMode)player.getHeldItem(hand).shrink(1);
                 }
             }

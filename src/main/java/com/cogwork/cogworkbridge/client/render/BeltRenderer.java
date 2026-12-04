@@ -44,7 +44,9 @@ public final class BeltRenderer extends TileEntitySpecialRenderer<BeltTileEntity
                 GlStateManager.popMatrix();
             }
         }
-        if (belt.hasPulley() && state.getBlock() instanceof com.cogwork.cogworkbridge.content.logistics.belt.BeltBlock block) {
+        Object candidateBlock;
+        if (belt.hasPulley() && (candidateBlock = state.getBlock()) instanceof com.cogwork.cogworkbridge.content.logistics.belt.BeltBlock) {
+            com.cogwork.cogworkbridge.content.logistics.belt.BeltBlock block = (com.cogwork.cogworkbridge.content.logistics.belt.BeltBlock) candidateBlock;
             EnumFacing.Axis axis = block.getAxis(state);
             EnumFacing facing = EnumFacing.getFacingFromAxis(EnumFacing.AxisDirection.POSITIVE, axis);
             IBlockState pulley = AllBlocks.BELT_PULLEY.getDefaultState().withProperty(RenderPartBlock.FACING, facing);

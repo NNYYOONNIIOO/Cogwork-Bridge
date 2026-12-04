@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.logistics.factory;
 
+import com.google.common.collect.ImmutableList;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
@@ -11,27 +14,65 @@ import java.util.List;
 public final class FactoryPanelPath {
     private FactoryPanelPath() { }
     public static Vec3d worldPoint(BlockPos pos, EnumFacing face, double x, double y, double z) {
-        Vec3d local = switch (face) {
-            case DOWN -> new Vec3d(x, 1-y, 1-z);
-            case NORTH -> new Vec3d(x, z, 1-y);
-            case SOUTH -> new Vec3d(x, 1-z, y);
-            case EAST -> new Vec3d(y, 1-x, z);
-            case WEST -> new Vec3d(1-y, x, z);
-            default -> new Vec3d(x,y,z);
-        };
+        Vec3d local;
+        switch (face) {
+            case DOWN:
+                local = new Vec3d(x, 1-y, 1-z);
+                break;
+            case NORTH:
+                local = new Vec3d(x, z, 1-y);
+                break;
+            case SOUTH:
+                local = new Vec3d(x, 1-z, y);
+                break;
+            case EAST:
+                local = new Vec3d(y, 1-x, z);
+                break;
+            case WEST:
+                local = new Vec3d(1-y, x, z);
+                break;
+            default:
+                local = new Vec3d(x,y,z);
+                break;
+        }
         return local.add(pos.getX(), pos.getY(), pos.getZ());
     }
     public static List<EnumFacing> route(FactoryPanelTileEntity tile, int slot, FactoryPanelTileEntity.Connection link) {
-        var state = tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof FactoryPanelBlock)) return List.of();
+        IBlockState state = tile.getWorld().getBlockState(tile.getPos());
+        if (!(state.getBlock() instanceof FactoryPanelBlock)) return ImmutableList.of();
         EnumFacing face = state.getValue(FactoryPanelBlock.FACING);
         BlockPos d = link.pos().subtract(tile.getPos());
-        int px = switch (face) { case EAST -> -d.getY(); case WEST -> d.getY(); default -> d.getX(); };
-        int pz = switch (face) { case DOWN -> -d.getZ(); case NORTH -> d.getY(); case SOUTH -> -d.getY(); default -> d.getZ(); };
+        int px;
+        switch (face) {
+            case EAST:
+                px = -d.getY();
+                break;
+            case WEST:
+                px = d.getY();
+                break;
+            default:
+                px = d.getX();
+                break;
+        }
+        int pz;
+        switch (face) {
+            case DOWN:
+                pz = -d.getZ();
+                break;
+            case NORTH:
+                pz = d.getY();
+                break;
+            case SOUTH:
+                pz = -d.getY();
+                break;
+            default:
+                pz = d.getZ();
+                break;
+        }
         int dx = px * 2 + (link.slot() & 1) - (slot & 1);
         int dz = pz * 2 + (link.slot() >> 1) - (slot >> 1);
-        if (Math.abs(dx) + Math.abs(dz) > 96) return List.of();
-        List<EnumFacing> path = List.of();
+        if (Math.abs(dx) + Math.abs(dz) > 96) return ImmutableList.of();
+        List<EnumFacing> path = ImmutableList.of();
         for (int mode = 0; mode <= 4; mode++) {
             if (link.bendMode() >= 0 && mode != link.bendMode()) continue;
             List<EnumFacing> candidate = new ArrayList<>();
@@ -61,7 +102,9 @@ public final class FactoryPanelPath {
             EnumFacing step=path.get(i); x+=step.getXOffset()*.5; z+=step.getZOffset()*.5;
             Vec3d p=worldPoint(tile.getPos(),face,x,.126,z); BlockPos cell=new BlockPos(p);
             if (!tile.getWorld().isBlockLoaded(cell)) return false;
-            if (tile.getWorld().getTileEntity(cell) instanceof FactoryPanelTileEntity other) {
+            TileEntity otherCandidate = tile.getWorld().getTileEntity(cell);
+            if (otherCandidate instanceof FactoryPanelTileEntity) {
+                FactoryPanelTileEntity other = (FactoryPanelTileEntity) otherCandidate;
                 int at=FactoryPanelBlock.slot(face,(float)(p.x-cell.getX()),(float)(p.y-cell.getY()),(float)(p.z-cell.getZ()));
                 if (other.active(at) && !(cell.equals(tile.getPos()) && at==slot)
                         && !(cell.equals(link.pos()) && at==link.slot())) return false;

@@ -1,5 +1,9 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import net.minecraft.tileentity.TileEntity;
+import java.util.Objects;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.WorldServer;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -32,7 +36,7 @@ public final class RailwayNetworkData extends WorldSavedData {
     public int dimension() { return contextWorld==null?0:contextWorld.provider.getDimension(); }
     public RailwayNetworkData forDimension(int dimension) {
         if(dimension==dimension())return this;
-        var server=contextWorld==null?null:contextWorld.getMinecraftServer();var level=server==null?null:server.getWorld(dimension);
+        MinecraftServer server=contextWorld==null?null:contextWorld.getMinecraftServer();WorldServer level=server==null?null:server.getWorld(dimension);
         return level==null?null:get(level);
     }
     public RailwayNetworkData(){this(NAME);}
@@ -44,17 +48,188 @@ public final class RailwayNetworkData extends WorldSavedData {
         data.contextWorld=world;
         return data;
     }
-    private record TrackRecord(TrackShape shape,List<TrackCurve> curves) { }
+    private static final class TrackRecord {
+        private final TrackShape shape;
+        private final List<TrackCurve> curves;
+
+        private TrackRecord(TrackShape shape, List<TrackCurve> curves) {
+            this.shape = shape;
+            this.curves = curves;
+        }
+
+        public TrackShape shape() { return shape; }
+        public List<TrackCurve> curves() { return curves; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof TrackRecord)) return false;
+            TrackRecord other = (TrackRecord) obj;
+            return Objects.equals(shape, other.shape)
+                    && Objects.equals(curves, other.curves);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(shape);
+            return 31 * result + Objects.hashCode(curves);
+        }
+
+        @Override
+        public String toString() {
+            return "TrackRecord[shape=" + shape + ", curves=" + curves + "]";
+        }
+    }
     /** Devices remain indexed even while their chunk is unloaded. */
-    public record Target(BlockPos owner,BlockPos track,String kind,boolean front,String name) { }
+    public static final class Target {
+        private final BlockPos owner;
+        private final BlockPos track;
+        private final String kind;
+        private final boolean front;
+        private final String name;
+
+        public Target(BlockPos owner, BlockPos track, String kind, boolean front, String name) {
+            this.owner = owner;
+            this.track = track;
+            this.kind = kind;
+            this.front = front;
+            this.name = name;
+        }
+
+        public BlockPos owner() { return owner; }
+        public BlockPos track() { return track; }
+        public String kind() { return kind; }
+        public boolean front() { return front; }
+        public String name() { return name; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Target)) return false;
+            Target other = (Target) obj;
+            return Objects.equals(owner, other.owner)
+                    && Objects.equals(track, other.track)
+                    && Objects.equals(kind, other.kind)
+                    && front == other.front
+                    && Objects.equals(name, other.name);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(owner);
+            result = 31 * result + Objects.hashCode(track);
+            result = 31 * result + Objects.hashCode(kind);
+            result = 31 * result + Boolean.hashCode(front);
+            return 31 * result + Objects.hashCode(name);
+        }
+
+        @Override
+        public String toString() {
+            return "Target[owner=" + owner + ", track=" + track + ", kind=" + kind + ", front=" + front
+                    + ", name=" + name + "]";
+        }
+    }
     /** Coordinates are in half-block units; this makes adjoining rail endpoints exact. */
-    public record Node(int x,int y,int z) {
+    public static final class Node {
+        private final int x;
+        private final int y;
+        private final int z;
+
+        public Node(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        public int x() { return x; }
+        public int y() { return y; }
+        public int z() { return z; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Node)) return false;
+            Node other = (Node) obj;
+            return x == other.x
+                    && y == other.y
+                    && z == other.z;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = x;
+            result = 31 * result + y;
+            return 31 * result + z;
+        }
+
+        @Override
+        public String toString() {
+            return "Node[x=" + x + ", y=" + y + ", z=" + z + "]";
+        }
+
         public Vec3d position(){return new Vec3d(x*.5D,y*.5D,z*.5D);}
         public static Node at(Vec3d v){
             return new Node((int)Math.round(v.x*2D),(int)Math.round(v.y*2D),(int)Math.round(v.z*2D));
         }
     }
-    public record Travel(Node from,Node to,double length,BlockPos track,@Nullable TrackCurve curve,boolean reversed,int dimension) {
+    public static final class Travel {
+        private final Node from;
+        private final Node to;
+        private final double length;
+        private final BlockPos track;
+        private final @Nullable TrackCurve curve;
+        private final boolean reversed;
+        private final int dimension;
+
+        public Travel(Node from, Node to, double length, BlockPos track, @Nullable TrackCurve curve, boolean reversed, int dimension) {
+            this.from = from;
+            this.to = to;
+            this.length = length;
+            this.track = track;
+            this.curve = curve;
+            this.reversed = reversed;
+            this.dimension = dimension;
+        }
+
+        public Node from() { return from; }
+        public Node to() { return to; }
+        public double length() { return length; }
+        public BlockPos track() { return track; }
+        public @Nullable TrackCurve curve() { return curve; }
+        public boolean reversed() { return reversed; }
+        public int dimension() { return dimension; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Travel)) return false;
+            Travel other = (Travel) obj;
+            return Objects.equals(from, other.from)
+                    && Objects.equals(to, other.to)
+                    && Double.compare(length, other.length) == 0
+                    && Objects.equals(track, other.track)
+                    && Objects.equals(curve, other.curve)
+                    && reversed == other.reversed
+                    && dimension == other.dimension;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(from);
+            result = 31 * result + Objects.hashCode(to);
+            result = 31 * result + Double.hashCode(length);
+            result = 31 * result + Objects.hashCode(track);
+            result = 31 * result + Objects.hashCode(curve);
+            result = 31 * result + Boolean.hashCode(reversed);
+            return 31 * result + dimension;
+        }
+
+        @Override
+        public String toString() {
+            return "Travel[from=" + from + ", to=" + to + ", length=" + length + ", track=" + track + ", curve=" + curve
+                    + ", reversed=" + reversed + ", dimension=" + dimension + "]";
+        }
+
         public Vec3d point(double t) {
             double clamped=Math.max(0D,Math.min(1D,t));
             if(curve!=null)return curve.point(curve.parameterAtFraction(reversed?1D-clamped:clamped));
@@ -69,8 +244,9 @@ public final class RailwayNetworkData extends WorldSavedData {
         if(world.isRemote)return;
         IBlockState state=world.getBlockState(pos);
         if(!(state.getBlock() instanceof TrackBlock)){remove(pos);return;}
-        List<TrackCurve> curves=world.getTileEntity(pos) instanceof TrackTileEntity te
-                ?new ArrayList<>(te.connections()):Collections.emptyList();
+        TileEntity teCandidate;
+        List<TrackCurve> curves=(teCandidate = world.getTileEntity(pos)) instanceof TrackTileEntity
+                ?new ArrayList<>(((TrackTileEntity) teCandidate).connections()):Collections.emptyList();
         tracks.put(pos.toImmutable(),new TrackRecord(state.getValue(TrackBlock.SHAPE),curves));
         rebuild=true;sections.clear();signalIndexDirty=true;markDirty();
     }
@@ -127,15 +303,118 @@ public final class RailwayNetworkData extends WorldSavedData {
         Node center=Node.at(new Vec3d(incoming.getX()+.5D,incoming.getY(),incoming.getZ()+.5D));
         return !center.equals(at)||tangent.normalize().dotProduct(next.tangent(0D).normalize())>.99D;
     }
-    private record EdgeKey(Node first,Node second,BlockPos owner) {
+    private static final class EdgeKey {
+        private final Node first;
+        private final Node second;
+        private final BlockPos owner;
+
+        private EdgeKey(Node first, Node second, BlockPos owner) {
+            this.first = first;
+            this.second = second;
+            this.owner = owner;
+        }
+
+        public Node first() { return first; }
+        public Node second() { return second; }
+        public BlockPos owner() { return owner; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof EdgeKey)) return false;
+            EdgeKey other = (EdgeKey) obj;
+            return Objects.equals(first, other.first)
+                    && Objects.equals(second, other.second)
+                    && Objects.equals(owner, other.owner);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(first);
+            result = 31 * result + Objects.hashCode(second);
+            return 31 * result + Objects.hashCode(owner);
+        }
+
+        @Override
+        public String toString() {
+            return "EdgeKey[first=" + first + ", second=" + second + ", owner=" + owner + "]";
+        }
+
         static EdgeKey of(Travel edge) {
             Node a=edge.from,b=edge.to;
             int order=Comparator.comparingInt(Node::x).thenComparingInt(Node::y).thenComparingInt(Node::z).compare(a,b);
             return order<=0?new EdgeKey(a,b,edge.track):new EdgeKey(b,a,edge.track);
         }
     }
-    private record SectionKey(BlockPos track,boolean front) { }
-    private record Section(Set<EdgeKey> edges,Set<BlockPos> exits,boolean valid) { }
+    private static final class SectionKey {
+        private final BlockPos track;
+        private final boolean front;
+
+        private SectionKey(BlockPos track, boolean front) {
+            this.track = track;
+            this.front = front;
+        }
+
+        public BlockPos track() { return track; }
+        public boolean front() { return front; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof SectionKey)) return false;
+            SectionKey other = (SectionKey) obj;
+            return Objects.equals(track, other.track)
+                    && front == other.front;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(track);
+            return 31 * result + Boolean.hashCode(front);
+        }
+
+        @Override
+        public String toString() {
+            return "SectionKey[track=" + track + ", front=" + front + "]";
+        }
+    }
+    private static final class Section {
+        private final Set<EdgeKey> edges;
+        private final Set<BlockPos> exits;
+        private final boolean valid;
+
+        private Section(Set<EdgeKey> edges, Set<BlockPos> exits, boolean valid) {
+            this.edges = edges;
+            this.exits = exits;
+            this.valid = valid;
+        }
+
+        public Set<EdgeKey> edges() { return edges; }
+        public Set<BlockPos> exits() { return exits; }
+        public boolean valid() { return valid; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Section)) return false;
+            Section other = (Section) obj;
+            return Objects.equals(edges, other.edges)
+                    && Objects.equals(exits, other.exits)
+                    && valid == other.valid;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(edges);
+            result = 31 * result + Objects.hashCode(exits);
+            return 31 * result + Boolean.hashCode(valid);
+        }
+
+        @Override
+        public String toString() {
+            return "Section[edges=" + edges + ", exits=" + exits + ", valid=" + valid + "]";
+        }
+    }
     private void ensureSignalIndex() {
         if(!signalIndexDirty)return;
         signalBoundaries.clear();
@@ -207,7 +486,7 @@ public final class RailwayNetworkData extends WorldSavedData {
         Set<EdgeKey> edges=new HashSet<>();if(current.dimension()==dimension())edges.add(EdgeKey.of(current));
         for(Travel edge:carriage.occupiedTrainPath(this))if(edge.dimension()==dimension())edges.add(EdgeKey.of(edge));
         com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity body=null;
-        for(var copy:carriage.dimensionalCopies())if(copy.world.provider.getDimension()==dimension()){body=copy.body();break;}
+        for(RailwayCarriageEntity copy:carriage.dimensionalCopies())if(copy.world.provider.getDimension()==dimension()){body=copy.body();break;}
         if(body!=null&&body.dimension==dimension()) {
             AxisAlignedBB box=body.getEntityBoundingBox().grow(.15D,1.25D,.15D);
             int minX=(int)Math.floor(box.minX/16D),maxX=(int)Math.floor(box.maxX/16D);
@@ -260,7 +539,8 @@ public final class RailwayNetworkData extends WorldSavedData {
         if(!cross||section.exits.isEmpty())return false;
         for(BlockPos exit:section.exits) {
             if(!world.isBlockLoaded(exit))continue;
-            if(world.getTileEntity(exit) instanceof RailwayTargetTile.Signal signal&&signal.isGreen())return false;
+            TileEntity signalCandidate = world.getTileEntity(exit);
+            if(signalCandidate instanceof RailwayTargetTile.Signal&&((RailwayTargetTile.Signal) signalCandidate).isGreen())return false;
         }
         return true;
     }
@@ -272,9 +552,10 @@ public final class RailwayNetworkData extends WorldSavedData {
             Vec3d facing=record.shape.axis().normalize().scale(target.front?1D:-1D);
             if(travelDirection.dotProduct(facing)<.7D)continue;
             if(!world.isBlockLoaded(target.owner))return true;
-            if(!(world.getTileEntity(target.owner) instanceof RailwayTargetTile.Signal signal)
+            TileEntity signalCandidate2 = world.getTileEntity(target.owner);
+            if(!(signalCandidate2 instanceof RailwayTargetTile.Signal)
                     ||world.isBlockPowered(target.owner)
-                    ||signalBlocked(world,target.track,target.front,signal.crossSignal(),train))return true;
+                    ||signalBlocked(world,target.track,target.front,((RailwayTargetTile.Signal) signalCandidate2).crossSignal(),train))return true;
         }
         return false;
     }
@@ -334,12 +615,26 @@ public final class RailwayNetworkData extends WorldSavedData {
                 spatialEdges.computeIfAbsent(ChunkPos.asLong(x,z),k->new ArrayList<>()).add(forward);
     }
     private static List<Vec3d> axes(TrackShape shape) {
-        Vec3d second=switch(shape){
-            case CR_O -> new Vec3d(1,0,0);case CR_D -> new Vec3d(-1,0,1);
-            case CR_PDX,CR_PDZ -> new Vec3d(1,0,1);
-            case CR_NDX,CR_NDZ -> new Vec3d(-1,0,1);
-            default -> null;
-        };
+        Vec3d second;
+        switch (shape) {
+            case CR_O:
+                second = new Vec3d(1,0,0);
+                break;
+            case CR_D:
+                second = new Vec3d(-1,0,1);
+                break;
+            case CR_PDX:
+            case CR_PDZ:
+                second = new Vec3d(1,0,1);
+                break;
+            case CR_NDX:
+            case CR_NDZ:
+                second = new Vec3d(-1,0,1);
+                break;
+            default:
+                second = null;
+                break;
+        }
         return second==null?Collections.singletonList(shape.axis()):Arrays.asList(shape.axis(),second);
     }
     /** Shortest route across straight segments, junctions and saved curves. */
@@ -350,11 +645,104 @@ public final class RailwayNetworkData extends WorldSavedData {
     List<Travel> route(Node source,Node destination,@Nullable Travel incoming,@Nullable Target station) {
         ensureGraph();
         if(source.equals(destination)&&(station==null||incoming!=null&&stationApproach(station,incoming)))return Collections.emptyList();
-        record State(Node node,Travel incoming) { }
-        record Previous(State state,Travel edge) { }
+        final class State {
+            private final Node node;
+            private final Travel incoming;
+
+            State(Node node, Travel incoming) {
+                this.node = node;
+                this.incoming = incoming;
+            }
+
+            public Node node() { return node; }
+            public Travel incoming() { return incoming; }
+
+            @Override
+            public boolean equals(Object obj) {
+                if (this == obj) return true;
+                if (!(obj instanceof State)) return false;
+                State other = (State) obj;
+                return Objects.equals(node, other.node)
+                        && Objects.equals(incoming, other.incoming);
+            }
+
+            @Override
+            public int hashCode() {
+                int result = Objects.hashCode(node);
+                return 31 * result + Objects.hashCode(incoming);
+            }
+
+            @Override
+            public String toString() {
+                return "State[node=" + node + ", incoming=" + incoming + "]";
+            }
+        }
+        final class Previous {
+            private final State state;
+            private final Travel edge;
+
+            Previous(State state, Travel edge) {
+                this.state = state;
+                this.edge = edge;
+            }
+
+            public State state() { return state; }
+            public Travel edge() { return edge; }
+
+            @Override
+            public boolean equals(Object obj) {
+                if (this == obj) return true;
+                if (!(obj instanceof Previous)) return false;
+                Previous other = (Previous) obj;
+                return Objects.equals(state, other.state)
+                        && Objects.equals(edge, other.edge);
+            }
+
+            @Override
+            public int hashCode() {
+                int result = Objects.hashCode(state);
+                return 31 * result + Objects.hashCode(edge);
+            }
+
+            @Override
+            public String toString() {
+                return "Previous[state=" + state + ", edge=" + edge + "]";
+            }
+        }
         Map<State,Double> distance=new HashMap<>();
         Map<State,Previous> previous=new HashMap<>();
-        record Candidate(State state,double distance){}
+        final class Candidate {
+            private final State state;
+            private final double distance;
+
+            Candidate(State state, double distance) {
+                this.state = state;
+                this.distance = distance;
+            }
+
+            public State state() { return state; }
+            public double distance() { return distance; }
+
+            @Override
+            public boolean equals(Object obj) {
+                if (this == obj) return true;
+                if (!(obj instanceof Candidate)) return false;
+                Candidate other = (Candidate) obj;
+                return Objects.equals(state, other.state)
+                        && Double.compare(distance, other.distance) == 0;
+            }
+
+            @Override
+            public int hashCode() {
+                int result = Objects.hashCode(state);
+                return 31 * result + Double.hashCode(distance);
+            }
+
+            @Override
+            public String toString() {
+                return "Candidate[state=" + state + ", distance=" + distance + "]";
+            }
+        }
         PriorityQueue<Candidate> queue=new PriorityQueue<>(Comparator.comparingDouble(Candidate::distance));
         State origin=new State(source,incoming),goal=null;
         distance.put(origin,0D);queue.add(new Candidate(origin,0D));

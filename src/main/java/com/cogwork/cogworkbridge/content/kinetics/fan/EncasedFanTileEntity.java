@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.fan;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.content.processing.burner.BlazeBurnerTileEntity;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
@@ -94,14 +95,19 @@ public final class EncasedFanTileEntity extends KineticTileEntity {
             if (!BlockCampfire.isLit(state, world, current)) return Medium.NONE;
             return state.getBlock() == FFDBlocks.SOUL_CAMPFIRE ? Medium.HAUNTING : Medium.SMOKING;
         }
-        if (world.getTileEntity(current) instanceof BlazeBurnerTileEntity burner) {
+        TileEntity burnerCandidate = world.getTileEntity(current);
+        if (burnerCandidate instanceof BlazeBurnerTileEntity) {
+            BlazeBurnerTileEntity burner = (BlazeBurnerTileEntity) burnerCandidate;
             if (!burner.isOccupied() && burner.getEmptyFlame() == BlazeBurnerTileEntity.FlameType.SOUL)
                 return Medium.HAUNTING;
-            return switch (burner.getHeatLevel()) {
-                case NONE -> Medium.NONE;
-                case SMOULDERING -> Medium.SMOKING;
-                default -> burner.isOccupied() ? Medium.BLASTING : Medium.SMOKING;
-            };
+            switch (burner.getHeatLevel()) {
+                case NONE:
+                    return Medium.NONE;
+                case SMOULDERING:
+                    return Medium.SMOKING;
+                default:
+                    return burner.isOccupied() ? Medium.BLASTING : Medium.SMOKING;
+            }
         }
         return state.getBlock() == Blocks.FIRE ? Medium.SMOKING : Medium.NONE;
     }

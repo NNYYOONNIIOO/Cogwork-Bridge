@@ -62,9 +62,14 @@ public final class DeployerRenderer extends TileEntitySpecialRenderer<DeployerTi
         boolean blockItem = held.getItem() instanceof ItemBlock && Minecraft.getMinecraft().getRenderItem()
                 .getItemModelWithOverrides(held, tile.getWorld(), null).isGui3d();
         boolean display = facing == EnumFacing.UP && tile.getSpeed() == 0 && !punching;
-        float yRot = switch (facing) {
-            case SOUTH -> 180F; case WEST -> 450F; case NORTH -> 360F; case EAST -> 270F; default -> 180F;
-        };
+        float yRot;
+        switch (facing) {
+            case SOUTH: yRot = 180F; break;
+            case WEST: yRot = 450F; break;
+            case NORTH: yRot = 360F; break;
+            case EAST: yRot = 270F; break;
+            default: yRot = 180F; break;
+        }
         float xRot = facing == EnumFacing.UP ? 90F : facing == EnumFacing.DOWN ? 270F : 0F;
         GlStateManager.pushMatrix();
         GlStateManager.translate(x + offset.x + .5D, y + offset.y + .5D, z + offset.z + .5D);
@@ -121,13 +126,14 @@ public final class DeployerRenderer extends TileEntitySpecialRenderer<DeployerTi
 
     private static void orient(IBlockState state, boolean axisDirectionMatters) {
         EnumFacing facing = state.getValue(DeployerBlock.FACING);
-        float yRot = switch (facing) {
-            case SOUTH -> 0.0F;
-            case WEST -> 270.0F;
-            case NORTH -> 180.0F;
-            case EAST -> 90.0F;
-            default -> 0.0F;
-        };
+        float yRot;
+        switch (facing) {
+            case SOUTH: yRot = 0.0F; break;
+            case WEST: yRot = 270.0F; break;
+            case NORTH: yRot = 180.0F; break;
+            case EAST: yRot = 90.0F; break;
+            default: yRot = 0.0F; break;
+        }
         float xRot = facing == EnumFacing.UP ? 270.0F
                 : facing == EnumFacing.DOWN ? 90.0F : 0.0F;
         boolean alongFirst = state.getValue(DeployerBlock.AXIS_ALONG_FIRST_COORDINATE)

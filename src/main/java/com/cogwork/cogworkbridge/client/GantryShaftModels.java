@@ -61,7 +61,13 @@ public final class GantryShaftModels {
                     "facing=" + facing.getName());
             IBakedModel original = event.getModelRegistry().getObject(key);
             int x = facing == EnumFacing.DOWN ? 180 : facing == EnumFacing.UP ? 0 : 90;
-            int y = switch (facing) { case EAST -> 90; case SOUTH -> 180; case WEST -> 270; default -> 0; };
+            int y;
+            switch (facing) {
+                case EAST: y = 90; break;
+                case SOUTH: y = 180; break;
+                case WEST: y = 270; break;
+                default: y = 0; break;
+            }
             boolean flipped = facing.getAxisDirection() == EnumFacing.AxisDirection.NEGATIVE;
             IBakedModel[] variants = new IBakedModel[8];
             for (int i = 0; i < variants.length; i++)
@@ -76,7 +82,7 @@ public final class GantryShaftModels {
         private final IBakedModel[] variants;
         private RackModel(IBakedModel original, IBakedModel[] variants) { super(original); this.variants = variants; }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            Integer visual = state instanceof IExtendedBlockState extended ? extended.getValue(GantryShaftBlock.VISUAL) : null;
+            Integer visual = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(GantryShaftBlock.VISUAL) : null;
             return variants[visual == null ? 0 : visual].getQuads(state, side, random);
         }
     }

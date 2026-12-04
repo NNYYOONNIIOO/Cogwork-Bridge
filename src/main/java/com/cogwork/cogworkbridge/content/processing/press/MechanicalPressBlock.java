@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.processing.press;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.content.processing.basin.BasinBlock;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import net.minecraft.block.material.Material;
@@ -55,8 +56,9 @@ public final class MechanicalPressBlock extends KineticBlock {
         for (EnumFacing side : EnumFacing.HORIZONTALS) {
             BlockPos neighbourPos = pos.offset(side);
             IBlockState neighbour = world.getBlockState(neighbourPos);
-            if (!(neighbour.getBlock() instanceof KineticBlock kinetic)
-                    || !kinetic.canConnectShaftTowards(world, neighbourPos, neighbour, side.getOpposite())) continue;
+            Block kineticCandidate = neighbour.getBlock();
+            if (!(kineticCandidate instanceof KineticBlock)
+                    || !((KineticBlock) kineticCandidate).canConnectShaftTowards(world, neighbourPos, neighbour, side.getOpposite())) continue;
             if (preferred != null && preferred != side.getAxis()) {
                 preferred = null;
                 break;

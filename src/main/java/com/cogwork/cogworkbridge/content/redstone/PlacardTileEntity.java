@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.redstone;
 
+import net.minecraft.world.World;
+import net.minecraft.block.state.IBlockState;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -17,9 +19,13 @@ public final class PlacardTileEntity extends TileEntity implements ITickable {
     @Override public void update() { if (world != null && !world.isRemote && remaining > 0 && --remaining == 0) changed(true); }
     private void changed(boolean power) {
         markDirty(); if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().markTileDirty(pos);
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
+            fake.getMobileChunk().markTileDirty(pos);
+        }
         else world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 2);
-        if (power) { var state = world.getBlockState(pos); world.notifyNeighborsOfStateChange(pos, state.getBlock(), false);
+        if (power) { IBlockState state = world.getBlockState(pos); world.notifyNeighborsOfStateChange(pos, state.getBlock(), false);
             if (state.getBlock() instanceof PlacardBlock) world.notifyNeighborsOfStateChange(pos.offset(PlacardBlock.outward(state).getOpposite()), state.getBlock(), false); }
     }
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) { super.writeToNBT(tag); if (!item.isEmpty()) tag.setTag("Item", item.writeToNBT(new NBTTagCompound())); tag.setInteger("PoweredTicks", remaining); return tag; }

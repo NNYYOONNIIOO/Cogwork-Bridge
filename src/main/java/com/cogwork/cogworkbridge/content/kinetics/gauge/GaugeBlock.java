@@ -65,7 +65,8 @@ public final class GaugeBlock extends KineticBlock {
     @Override public boolean isFullCube(IBlockState state) { return false; }
     @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
     @Override public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
-        return world.getTileEntity(pos) instanceof GaugeTileEntity gauge ? gauge.getComparatorValue() : 0;
+        TileEntity gaugeCandidate = world.getTileEntity(pos);
+        return gaugeCandidate instanceof GaugeTileEntity ? ((GaugeTileEntity) gaugeCandidate).getComparatorValue() : 0;
     }
     private static final com.cogwork.cogworkbridge.util.BlockShape GAUGE_SHAPE = com.cogwork.cogworkbridge.util.BlockShape.pixels(1,0,0,15,2,16, 2,2,1,14,14,15);
     private static final java.util.Map<net.minecraft.util.EnumFacing, com.cogwork.cogworkbridge.util.BlockShape> COLLISION = GAUGE_SHAPE.fromUp();

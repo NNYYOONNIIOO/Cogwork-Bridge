@@ -3,6 +3,7 @@ package com.cogwork.cogworkbridge.client;
 import com.cogwork.cogworkbridge.content.logistics.port.PackagePortConfigPacket;
 import com.cogwork.cogworkbridge.content.logistics.port.PackagePortContainer;
 import com.cogwork.cogworkbridge.network.ModNetwork;
+import net.minecraft.block.Block;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.inventory.GuiContainer;
@@ -37,7 +38,7 @@ public final class PackagePortScreen extends GuiContainer {
         if (button.id == 1) { sendConfig(); mc.player.closeScreen(); }
     }
     @Override public void onGuiClosed() {
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         Keyboard.enableRepeatEvents(false); super.onGuiClosed();
     }
     @Override protected void keyTyped(char typed, int key) throws IOException {
@@ -50,8 +51,8 @@ public final class PackagePortScreen extends GuiContainer {
     @Override public void drawScreen(int x, int y, float partial) { super.drawScreen(x, y, partial); suggestions.draw(); }
     @Override protected void drawGuiContainerBackgroundLayer(float partial, int mouseX, int mouseY) {
         GlStateManager.color(1, 1, 1, 1); mc.getTextureManager().bindTexture(BACKGROUND);
-        var block = container.port().getWorld().getBlockState(container.port().getPos()).getBlock();
-        boolean frog = block instanceof com.cogwork.cogworkbridge.content.logistics.port.PackagePortBlock port && port.isFrog();
+        Block block = container.port().getWorld().getBlockState(container.port().getPos()).getBlock();
+        boolean frog = block instanceof com.cogwork.cogworkbridge.content.logistics.port.PackagePortBlock && ((com.cogwork.cogworkbridge.content.logistics.port.PackagePortBlock) block).isFrog();
         drawTexturedModalRect(guiLeft, guiTop - (frog ? 17 : 24), 0, frog ? 0 : 23, 214, frog ? 17 : 24);
         drawTexturedModalRect(guiLeft, guiTop, 0, 47, 220, 82);
         mc.getTextureManager().bindTexture(INVENTORY); drawTexturedModalRect(guiLeft + 30, guiTop + 90, 0, 0, 176, 100);

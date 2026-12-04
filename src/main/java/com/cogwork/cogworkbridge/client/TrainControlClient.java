@@ -16,6 +16,7 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import java.util.List;
 
 @Mod.EventBusSubscriber(modid=Reference.MOD_ID,value=Side.CLIENT)
 public final class TrainControlClient {
@@ -53,7 +54,7 @@ public final class TrainControlClient {
         Minecraft mc=Minecraft.getMinecraft();
         String hint=I18n.format("cogworkbridge.train.controls_hint",mc.gameSettings.keyBindJump.getDisplayName(),
                 mc.gameSettings.keyBindSprint.getDisplayName(),mc.gameSettings.keyBindSneak.getDisplayName());
-        var lines=mc.fontRenderer.listFormattedStringToWidth(hint,Math.max(1,event.getResolution().getScaledWidth()-20));
+        List<String> lines=mc.fontRenderer.listFormattedStringToWidth(hint,Math.max(1,event.getResolution().getScaledWidth()-20));
         int y=event.getResolution().getScaledHeight()-55-(lines.size()-1)*mc.fontRenderer.FONT_HEIGHT;
         for(String line:lines) {
             mc.fontRenderer.drawStringWithShadow(line,(event.getResolution().getScaledWidth()-mc.fontRenderer.getStringWidth(line))/2F,y,0xffffff);

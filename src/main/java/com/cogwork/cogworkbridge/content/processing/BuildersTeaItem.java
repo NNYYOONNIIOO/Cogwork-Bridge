@@ -16,7 +16,8 @@ public final class BuildersTeaItem extends ItemFood {
     @Override public EnumAction getItemUseAction(ItemStack stack) { return EnumAction.DRINK; }
     @Override public ItemStack onItemUseFinish(ItemStack stack, World world, EntityLivingBase user) {
         ItemStack remaining = super.onItemUseFinish(stack, world, user);
-        if (world.isRemote || !(user instanceof EntityPlayer player)) return remaining;
+        if (world.isRemote || !(user instanceof EntityPlayer)) return remaining;
+        EntityPlayer player = (EntityPlayer) user;
         player.addPotionEffect(new PotionEffect(MobEffects.HASTE, 3600, 0, false, false));
         ItemStack bottle = new ItemStack(Items.GLASS_BOTTLE);
         if (remaining.isEmpty()) return bottle;

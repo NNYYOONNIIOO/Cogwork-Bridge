@@ -34,11 +34,14 @@ public final class NixieTubeTileEntity extends TileEntity implements ITickable, 
         if (world != null) setValue(String.format(java.util.Locale.ROOT, "%02d", world.getRedstonePowerFromNeighbors(pos)), false, "");
     }
     private static EnumFacing left(IBlockState state) {
-        return switch (state.getValue(NixieTubeBlock.MOUNT)) {
-            case WALL -> EnumFacing.UP;
-            case WALL_REVERSED -> EnumFacing.DOWN;
-            default -> state.getValue(NixieTubeBlock.FACING).getOpposite();
-        };
+        switch (state.getValue(NixieTubeBlock.MOUNT)) {
+            case WALL:
+                return EnumFacing.UP;
+            case WALL_REVERSED:
+                return EnumFacing.DOWN;
+            default:
+                return state.getValue(NixieTubeBlock.FACING).getOpposite();
+        }
     }
     private void refreshConnectedRow() {
         IBlockState state = world.getBlockState(pos);
@@ -54,7 +57,9 @@ public final class NixieTubeTileEntity extends TileEntity implements ITickable, 
         for (int i = 0; i < 32; i++) {
             BlockPos at = start.offset(left.getOpposite(), i);
             if (!sameTube(at, state)) break;
-            if (world.getTileEntity(at) instanceof NixieTubeTileEntity tube && tube.manual) {
+            TileEntity tubeCandidate = world.getTileEntity(at);
+            if (tubeCandidate instanceof NixieTubeTileEntity && ((NixieTubeTileEntity) tubeCandidate).manual) {
+                NixieTubeTileEntity tube = (NixieTubeTileEntity) tubeCandidate;
                 distribute(tube.rowText, true);
                 return;
             }
@@ -72,7 +77,9 @@ public final class NixieTubeTileEntity extends TileEntity implements ITickable, 
         for (int i = 0; i < 32; i++) {
             BlockPos at = start.offset(left.getOpposite(), i);
             if (!world.isBlockLoaded(at) || world.getBlockState(at) != state) break;
-            if (world.getTileEntity(at) instanceof NixieTubeTileEntity tube && tube.color != color) {
+            TileEntity tubeCandidate2 = world.getTileEntity(at);
+            if (tubeCandidate2 instanceof NixieTubeTileEntity && ((NixieTubeTileEntity) tubeCandidate2).color != color) {
+                NixieTubeTileEntity tube = (NixieTubeTileEntity) tubeCandidate2;
                 tube.color = color; tube.changed();
             }
         }
@@ -87,7 +94,9 @@ public final class NixieTubeTileEntity extends TileEntity implements ITickable, 
         for (int i = 0; i < 32; i++) {
             BlockPos at = start.offset(left.getOpposite(), i);
             if (!world.isBlockLoaded(at) || world.getBlockState(at) != state) break;
-            if (world.getTileEntity(at) instanceof NixieTubeTileEntity tube) {
+            TileEntity tubeCandidate3 = world.getTileEntity(at);
+            if (tubeCandidate3 instanceof NixieTubeTileEntity) {
+                NixieTubeTileEntity tube = (NixieTubeTileEntity) tubeCandidate3;
                 if (!manual) tube.setValue(String.format(java.util.Locale.ROOT, "%02d", world.getRedstonePowerFromNeighbors(at)), false, "");
                 else {
                     int from = Math.min(i * 2, input.length());

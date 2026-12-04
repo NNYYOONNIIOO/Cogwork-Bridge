@@ -9,6 +9,8 @@
  */
 package com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.FakeChunk;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunk;
 import com.google.common.base.Predicate;
@@ -60,8 +62,10 @@ public class FakeWorld extends World {
 
     private com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld
     contraptionWorld() {
-        if (mobileChunk.getEntityMovingWorld() instanceof
-                com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing) {
+        EntityMovingWorld bearingCandidate = mobileChunk.getEntityMovingWorld();
+        if (bearingCandidate instanceof
+                com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) {
+                    com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing = (com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) bearingCandidate;
             return bearing.getContraptionLocalWorld();
         }
         return null;
@@ -72,7 +76,8 @@ public class FakeWorld extends World {
             return localPos;
         }
         net.minecraft.entity.Entity entity = mobileChunk.getEntityMovingWorld();
-        if (entity instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing) {
+        if (entity instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) {
+            com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing = (com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) entity;
             net.minecraft.util.math.Vec3d center =
                     bearing.localBlockCenterToWorld(localPos);
             return new BlockPos(center);
@@ -88,7 +93,7 @@ public class FakeWorld extends World {
     @Override
     public List<Entity> getEntitiesWithinAABBExcludingEntity(
             @Nullable Entity excluded, AxisAlignedBB area) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local == null ? Collections.emptyList()
                 : local.getEntitiesWithinAABBExcludingEntity(excluded, area);
     }
@@ -97,7 +102,7 @@ public class FakeWorld extends World {
     public List<Entity> getEntitiesInAABBexcluding(
             @Nullable Entity excluded, AxisAlignedBB area,
             @Nullable Predicate<? super Entity> predicate) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local == null ? Collections.emptyList()
                 : local.getEntitiesInAABBexcluding(excluded, area, predicate);
     }
@@ -105,7 +110,7 @@ public class FakeWorld extends World {
     @Override
     public <T extends Entity> List<T> getEntitiesWithinAABB(
             Class<? extends T> entityType, AxisAlignedBB area) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local == null ? Collections.emptyList()
                 : local.getEntitiesWithinAABB(entityType, area);
     }
@@ -114,7 +119,7 @@ public class FakeWorld extends World {
     public <T extends Entity> List<T> getEntitiesWithinAABB(
             Class<? extends T> entityType, AxisAlignedBB area,
             @Nullable Predicate<? super T> filter) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local == null ? Collections.emptyList()
                 : local.getEntitiesWithinAABB(entityType, area, filter);
     }
@@ -185,7 +190,7 @@ public class FakeWorld extends World {
 
     @Override
     public boolean setBlockState(BlockPos pos, IBlockState state, int flags) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local != null ? local.setBlockState(pos, state, flags)
                 : mobileChunk.setBlockState(pos, state);
     }
@@ -193,7 +198,7 @@ public class FakeWorld extends World {
     @Override
     public void scheduleBlockUpdate(BlockPos pos, net.minecraft.block.Block block,
                                     int delay, int priority) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         if (local != null) {
             local.scheduleBlockUpdate(pos, block, delay, priority);
         }
@@ -212,13 +217,13 @@ public class FakeWorld extends World {
 
     @Override
     public boolean isUpdateScheduled(BlockPos pos, net.minecraft.block.Block block) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local != null && local.isUpdateScheduled(pos, block);
     }
 
     @Override
     public boolean isBlockTickPending(BlockPos pos, net.minecraft.block.Block block) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local != null && local.isBlockTickPending(pos, block);
     }
 
@@ -226,7 +231,7 @@ public class FakeWorld extends World {
     public void notifyNeighborsOfStateChange(BlockPos pos,
                                              net.minecraft.block.Block block,
                                              boolean updateObservers) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         if (local != null) {
             local.notifyNeighborsOfStateChange(pos, block, updateObservers);
         }
@@ -234,66 +239,66 @@ public class FakeWorld extends World {
 
     @Override
     public void notifyBlockUpdate(BlockPos pos, IBlockState oldState, IBlockState newState, int flags) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         if (local != null) local.notifyBlockUpdate(pos, oldState, newState, flags);
     }
 
     @Override
     public boolean spawnEntity(Entity entity) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local != null && local.spawnEntity(entity);
     }
 
     @Override
     public void playEvent(int type, BlockPos pos, int data) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         if (local != null) local.playEvent(type, pos, data);
     }
 
     @Override
     public void playEvent(@Nullable EntityPlayer player, int type, BlockPos pos, int data) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         if (local != null) local.playEvent(player, type, pos, data);
     }
 
     @Override
     public int getStrongPower(BlockPos pos, EnumFacing direction) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local == null ? 0 : local.getStrongPower(pos, direction);
     }
 
     @Override
     public int getStrongPower(BlockPos pos) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local == null ? 0 : local.getStrongPower(pos);
     }
 
     @Override
     public int getRedstonePower(BlockPos pos, EnumFacing direction) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local == null ? 0 : local.getRedstonePower(pos, direction);
     }
 
     @Override
     public int getRedstonePowerFromNeighbors(BlockPos pos) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local == null ? 0 : local.getRedstonePowerFromNeighbors(pos);
     }
 
     @Override
     public boolean isBlockPowered(BlockPos pos) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local != null && local.isBlockPowered(pos);
     }
 
     public boolean isBlockIndirectlyGettingPowered(BlockPos pos) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local != null && local.isBlockIndirectlyGettingPowered(pos);
     }
 
     @Override
     public boolean isSidePowered(BlockPos pos, EnumFacing side) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local != null && local.isSidePowered(pos, side);
     }
 
@@ -301,7 +306,7 @@ public class FakeWorld extends World {
     public void playSound(@Nullable EntityPlayer player, double x, double y,
                           double z, SoundEvent sound, SoundCategory category,
                           float volume, float pitch) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         if (local != null) {
             local.playSound(player, x, y, z, sound, category, volume, pitch);
         }
@@ -311,7 +316,7 @@ public class FakeWorld extends World {
     public void spawnParticle(EnumParticleTypes particle, double x, double y,
                               double z, double vx, double vy, double vz,
                               int... parameters) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         if (local != null) {
             local.spawnParticle(particle, x, y, z, vx, vy, vz, parameters);
         }
@@ -361,19 +366,19 @@ public class FakeWorld extends World {
 
     @Override
     public Biome getBiome(BlockPos pos) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local == null ? getParentWorld().getBiome(toWorldPos(pos)) : local.getBiome(pos);
     }
 
     @Override
     public boolean canSeeSky(BlockPos pos) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local == null ? getParentWorld().canSeeSky(toWorldPos(pos)) : local.canSeeSky(pos);
     }
 
     @Override
     public boolean isRainingAt(BlockPos pos) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         return local == null ? getParentWorld().isRainingAt(toWorldPos(pos)) : local.isRainingAt(pos);
     }
 
@@ -414,7 +419,7 @@ public class FakeWorld extends World {
     @Override
     public int getLightFor(net.minecraft.world.EnumSkyBlock type,
                            BlockPos pos) {
-        var local = contraptionWorld();
+        ContraptionWorld local = contraptionWorld();
         if (local != null) return local.getLightFor(type, pos);
         return super.getLightFor(type, pos);
     }

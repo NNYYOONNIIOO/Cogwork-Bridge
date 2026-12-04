@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -24,7 +25,7 @@ public final class PulseDiodeConfigClient {
                 || !mc.player.getHeldItemMainhand().isEmpty() || mc.objectMouseOver == null
                 || mc.objectMouseOver.typeOfHit != RayTraceResult.Type.BLOCK || mc.objectMouseOver.sideHit != EnumFacing.UP
                 || !(mc.world.getBlockState(mc.objectMouseOver.getBlockPos()).getBlock() instanceof PulseDiodeBlock)) return false;
-        var local = mc.objectMouseOver.hitVec.subtract(mc.objectMouseOver.getBlockPos().getX(), mc.objectMouseOver.getBlockPos().getY(), mc.objectMouseOver.getBlockPos().getZ());
+        Vec3d local = mc.objectMouseOver.hitVec.subtract(mc.objectMouseOver.getBlockPos().getX(), mc.objectMouseOver.getBlockPos().getY(), mc.objectMouseOver.getBlockPos().getZ());
         return Math.abs(local.x - .5D) <= .24D && Math.abs(local.z - .5D) <= .24D;
     }
     @SubscribeEvent public static void mouse(MouseEvent event) {

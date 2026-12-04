@@ -172,7 +172,8 @@ final class NestedBearingManager {
         java.util.Set<BlockPos> found = new java.util.LinkedHashSet<>();
         for (TileEntity tile :
                 new ArrayList<>(owner.getMovingWorldChunk().chunkTileEntityMap.values())) {
-            if (tile instanceof MechanicalBearingTileEntity bearing) {
+            if (tile instanceof MechanicalBearingTileEntity) {
+                MechanicalBearingTileEntity bearing = (MechanicalBearingTileEntity) tile;
                 BlockPos localPos = tile.getPos().toImmutable();
                 found.add(localPos);
                 if (!children.containsKey(localPos)) {
@@ -395,9 +396,13 @@ final class NestedBearingManager {
             double sine;
             double cosine = up.y();
             switch (facing.getAxis()) {
-                case X -> sine = up.z();
-                case Z -> sine = -up.x();
-                default -> {
+                case X:
+                    sine = up.z();
+                    break;
+                case Z:
+                    sine = -up.x();
+                    break;
+                default: {
                     return null;
                 }
             }
@@ -605,8 +610,8 @@ final class NestedBearingManager {
             }
             TileEntity tile =
                     parent.getMovingWorldChunk().getTileEntity(localPos);
-            return tile instanceof MechanicalBearingTileEntity bearing
-                    ? bearing : null;
+            return tile instanceof MechanicalBearingTileEntity
+                    ? ((MechanicalBearingTileEntity) tile) : null;
         }
 
         private BearingContraptionEntity entity(

@@ -1,5 +1,10 @@
 package com.cogwork.cogworkbridge.content.redstone;
 
+import net.minecraft.block.Block;
+import net.minecraft.world.World;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.util.math.BlockPos;
+import net.minecraftforge.fluids.capability.IFluidTankProperties;
 import com.cogwork.cogworkbridge.content.fluids.FluidPipeTileEntity;
 import com.cogwork.cogworkbridge.content.fluids.ListFilterItem;
 import com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity;
@@ -51,29 +56,41 @@ public final class DetectorTileEntity extends TileEntity implements ITickable {
     public static void onFunnelTransfer(net.minecraft.world.World world, net.minecraft.util.math.BlockPos funnel, ItemStack stack) {
         if (world == null || world.isRemote || stack.isEmpty()) return;
         for (EnumFacing direction : EnumFacing.values()) {
-            var position = funnel.offset(direction);
-            var state = world.getBlockState(position);
-            if (!(state.getBlock() instanceof DetectorBlock block) || block.isThreshold()
+            BlockPos position = funnel.offset(direction);
+            IBlockState state = world.getBlockState(position);
+            Block blockCandidate = state.getBlock();
+            if (!(blockCandidate instanceof DetectorBlock) || ((DetectorBlock) blockCandidate).isThreshold()
                     || DetectorBlock.target(state) != direction.getOpposite()) continue;
-            if (world.getTileEntity(position) instanceof DetectorTileEntity detector && ListFilterItem.matchesItem(detector.filter, stack))
-                detector.activate(4);
+            TileEntity detectorCandidate = world.getTileEntity(position);
+            if (detectorCandidate instanceof DetectorTileEntity && ListFilterItem.matchesItem(((DetectorTileEntity) detectorCandidate).filter, stack))
+                {
+                    DetectorTileEntity detector = (DetectorTileEntity) detectorCandidate;
+                    detector.activate(4);
+                }
         }
     }
     public static void onChainPackage(net.minecraft.world.World world, net.minecraft.util.math.BlockPos target, ItemStack stack) {
         if (world == null || world.isRemote || stack.isEmpty()) return;
         for (EnumFacing direction : EnumFacing.values()) {
-            var position = target.offset(direction);
+            BlockPos position = target.offset(direction);
             if (!world.isBlockLoaded(position)) continue;
-            var state = world.getBlockState(position);
-            if (state.getBlock() instanceof DetectorBlock block && !block.isThreshold()
+            IBlockState state = world.getBlockState(position);
+            Block blockCandidate2 = state.getBlock();
+            TileEntity detectorCandidate2;
+            if (blockCandidate2 instanceof DetectorBlock && !((DetectorBlock) blockCandidate2).isThreshold()
                     && DetectorBlock.target(state) == direction.getOpposite()
-                    && world.getTileEntity(position) instanceof DetectorTileEntity detector
-                    && ListFilterItem.matchesItem(detector.filter, stack)) detector.activate(6);
+                    && (detectorCandidate2 = world.getTileEntity(position)) instanceof DetectorTileEntity
+                    && ListFilterItem.matchesItem(((DetectorTileEntity) detectorCandidate2).filter, stack)) {
+                        DetectorTileEntity detector = (DetectorTileEntity) detectorCandidate2;
+                        detector.activate(6);
+                    }
         }
     }
     private void updateOutput(boolean next) { if (output == next) return; output = next; changed(true); }
     @Override public void update() {
-        if (world == null || world.isRemote || !(world.getBlockState(pos).getBlock() instanceof DetectorBlock block)) return;
+        Block blockCandidate3;
+        if (world == null || world.isRemote || !((blockCandidate3 = world.getBlockState(pos).getBlock()) instanceof DetectorBlock)) return;
+        DetectorBlock block = (DetectorBlock) blockCandidate3;
         if (block.isThreshold()) {
             if (delay > 0 && --delay == 0) updateOutput(desired ^ inverted);
             if (world.getTotalWorldTime() % 10 == 0) scanThreshold();
@@ -85,16 +102,26 @@ public final class DetectorTileEntity extends TileEntity implements ITickable {
             if (remaining == 0) updateOutput(false);
         }
     }
-    private TileEntity observed() { var state = world.getBlockState(pos); return world.getTileEntity(pos.offset(DetectorBlock.target(state))); }
+    private TileEntity observed() { IBlockState state = world.getBlockState(pos); return world.getTileEntity(pos.offset(DetectorBlock.target(state))); }
     /** Address of the first matching parcel currently visible to a smart observer. */
     public String observedPackageAddress() {
-        if (world == null || !(world.getBlockState(pos).getBlock() instanceof DetectorBlock block) || block.isThreshold()) return "";
+        Block blockCandidate4;
+        if (world == null || !((blockCandidate4 = world.getBlockState(pos).getBlock()) instanceof DetectorBlock) || ((DetectorBlock) blockCandidate4).isThreshold()) return "";
         EnumFacing direction = DetectorBlock.target(world.getBlockState(pos));
         TileEntity target = observed();
-        if (target instanceof com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity chain)
-            return packageAddress(chain.matchingPackage(filter));
-        if (target instanceof BeltTileEntity belt) return packageAddress(belt.getCarried());
-        if (target instanceof TransportedItemHolder holder) return packageAddress(holder.getTransportedItem());
+        if (target instanceof com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity)
+            {
+                com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity chain = (com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity) target;
+                return packageAddress(chain.matchingPackage(filter));
+            }
+        if (target instanceof BeltTileEntity) {
+            BeltTileEntity belt = (BeltTileEntity) target;
+            return packageAddress(belt.getCarried());
+        }
+        if (target instanceof TransportedItemHolder) {
+            TransportedItemHolder holder = (TransportedItemHolder) target;
+            return packageAddress(holder.getTransportedItem());
+        }
         if (target == null) return "";
         IItemHandler handler = target.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, direction.getOpposite());
         if (handler == null) handler = target.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, null);
@@ -111,11 +138,13 @@ public final class DetectorTileEntity extends TileEntity implements ITickable {
                 ? com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem.address(stack) : "";
     }
     private void scanObserver() {
-        var state = world.getBlockState(pos); EnumFacing direction = DetectorBlock.target(state); var targetPos = pos.offset(direction);
-        var targetState = world.getBlockState(targetPos); Item item = Item.getItemFromBlock(targetState.getBlock());
+        IBlockState state = world.getBlockState(pos); EnumFacing direction = DetectorBlock.target(state); BlockPos targetPos = pos.offset(direction);
+        IBlockState targetState = world.getBlockState(targetPos); Item item = Item.getItemFromBlock(targetState.getBlock());
         if (!filter.isEmpty() && item != net.minecraft.init.Items.AIR) {
             ItemStack observedBlock = new ItemStack(item, 1, targetState.getBlock().getMetaFromState(targetState));
-            if (world.getTileEntity(targetPos) instanceof net.minecraft.tileentity.TileEntityShulkerBox shulker) {
+            TileEntity shulkerCandidate = world.getTileEntity(targetPos);
+            if (shulkerCandidate instanceof net.minecraft.tileentity.TileEntityShulkerBox) {
+                net.minecraft.tileentity.TileEntityShulkerBox shulker = (net.minecraft.tileentity.TileEntityShulkerBox) shulkerCandidate;
                 NBTTagCompound contents = shulker.writeToNBT(new NBTTagCompound());
                 contents.removeTag("x"); contents.removeTag("y"); contents.removeTag("z"); contents.removeTag("id");
                 NBTTagCompound root = new NBTTagCompound(); root.setTag("BlockEntityTag", contents); observedBlock.setTagCompound(root);
@@ -123,19 +152,23 @@ public final class DetectorTileEntity extends TileEntity implements ITickable {
             if (ListFilterItem.matchesItem(filter, observedBlock)) { activate(3); return; }
         }
         TileEntity target = observed();
-        if (target instanceof com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity chain) {
+        if (target instanceof com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity) {
+            com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity chain = (com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity) target;
             if (!chain.matchingPackage(filter).isEmpty()) activate(6); return;
         }
-        if (target instanceof BeltTileEntity belt) {
+        if (target instanceof BeltTileEntity) {
+            BeltTileEntity belt = (BeltTileEntity) target;
             ItemStack carried = belt.getCarried(); if (!carried.isEmpty() && Math.abs(belt.renderPosition(1) - .5F) <= .45F && ListFilterItem.matchesItem(filter, carried)) activate(6);
             return;
         }
-        if (target instanceof TransportedItemHolder holder) {
+        if (target instanceof TransportedItemHolder) {
+            TransportedItemHolder holder = (TransportedItemHolder) target;
             ItemStack stack = holder.getTransportedItem(); if (!stack.isEmpty() && ListFilterItem.matchesItem(filter, stack)) activate(6);
             return;
         }
-        if (target instanceof FluidPipeTileEntity pipe) {
-            for (EnumFacing side : EnumFacing.values()) { var flow = pipe.getFlow(side, 1); if (flow != null && flow.inbound() && flow.progress() >= 1 && ListFilterItem.matchesFluid(filter, flow.fluid())) { activate(6); return; } }
+        if (target instanceof FluidPipeTileEntity) {
+            FluidPipeTileEntity pipe = (FluidPipeTileEntity) target;
+            for (EnumFacing side : EnumFacing.values()) { FluidPipeTileEntity.FlowView flow = pipe.getFlow(side, 1); if (flow != null && flow.inbound() && flow.progress() >= 1 && ListFilterItem.matchesFluid(filter, flow.fluid())) { activate(6); return; } }
             return;
         }
         if (target == null) return;
@@ -147,13 +180,14 @@ public final class DetectorTileEntity extends TileEntity implements ITickable {
         }
         IFluidHandler fluid = target.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, null);
         if (fluid == null) fluid = target.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, direction.getOpposite());
-        if (fluid != null) for (var property : fluid.getTankProperties()) {
+        if (fluid != null) for (IFluidTankProperties property : fluid.getTankProperties()) {
             FluidStack stack = property.getContents(); if (stack != null && stack.amount > 0 && ListFilterItem.matchesFluid(filter, stack)) { activate(6); return; }
         }
     }
     private void scanThreshold() {
         TileEntity target = observed(); int current = 0, max = 0, nextType = 0; boolean found = false;
-        if (target instanceof ThresholdObservable observable) {
+        if (target instanceof ThresholdObservable) {
+            ThresholdObservable observable = (ThresholdObservable) target;
             found = true; nextType = 3; max = Math.max(0, observable.thresholdMaximum() - observable.thresholdMinimum());
             current = Math.max(0, Math.min(max, observable.thresholdValue() - observable.thresholdMinimum()));
         } else if (target != null) {
@@ -166,7 +200,7 @@ public final class DetectorTileEntity extends TileEntity implements ITickable {
             } }
             IFluidHandler fluid = target.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, null);
             if (fluid == null) fluid = target.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side);
-            if (fluid != null) { found = true; if (nextType == 0) nextType = 2; for (var property : fluid.getTankProperties()) {
+            if (fluid != null) { found = true; if (nextType == 0) nextType = 2; for (IFluidTankProperties property : fluid.getTankProperties()) {
                 max = (int) Math.min(Integer.MAX_VALUE, (long) max + property.getCapacity()); FluidStack stack = property.getContents();
                 if (stack != null && ListFilterItem.matchesFluid(filter, stack)) current = (int) Math.min(Integer.MAX_VALUE, (long) current + stack.amount);
             } }
@@ -181,8 +215,12 @@ public final class DetectorTileEntity extends TileEntity implements ITickable {
     }
     private void changed(boolean power) {
         markDirty(); if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().markTileDirty(pos);
-        else { var state = world.getBlockState(pos); world.notifyBlockUpdate(pos, state, state, 2); }
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
+            fake.getMobileChunk().markTileDirty(pos);
+        }
+        else { IBlockState state = world.getBlockState(pos); world.notifyBlockUpdate(pos, state, state, 2); }
         if (power) world.notifyNeighborsOfStateChange(pos, world.getBlockState(pos).getBlock(), false);
     }
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {

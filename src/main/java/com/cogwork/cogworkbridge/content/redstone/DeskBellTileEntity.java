@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.redstone;
 
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
@@ -22,7 +23,11 @@ public final class DeskBellTileEntity extends TileEntity implements ITickable {
     private void changed() {
         markDirty();
         if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().markTileDirty(pos);
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
+            fake.getMobileChunk().markTileDirty(pos);
+        }
         else world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 2);
         DeskBellBlock.notifyOutputs(world, pos, world.getBlockState(pos));
     }

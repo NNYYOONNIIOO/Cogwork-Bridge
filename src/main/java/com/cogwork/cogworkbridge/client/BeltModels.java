@@ -81,7 +81,13 @@ public final class BeltModels {
                         && (direction.equals("north") || direction.equals("west"));
                 String displayed = swapEnds ? part.equals("start") ? "end" : part.equals("end") ? "start" : part : part;
                 String name = (diagonal ? "diagonal_" : "") + displayed;
-                int rotation = switch (direction) { case "east" -> 270; case "north" -> 180; case "west" -> 90; default -> 0; };
+                int rotation;
+                switch (direction) {
+                    case "east": rotation = 270; break;
+                    case "north": rotation = 180; break;
+                    case "west": rotation = 90; break;
+                    default: rotation = 0; break;
+                }
                 if (slope.equals("up")) rotation = (rotation + 180) % 360;
                 ModelRotation transform = slope.equals("sideways") ? ModelRotation.X0_Y0
                         : rotation(rotation, slope.equals("vertical"));
@@ -126,20 +132,26 @@ public final class BeltModels {
         }
     }
     private static ModelRotation sidewaysCasingRotation(String direction) {
-        return switch (direction) {
-            case "east" -> ModelRotation.X0_Y270; case "west" -> ModelRotation.X180_Y90;
-            case "south" -> ModelRotation.X0_Y0; default -> ModelRotation.X180_Y180;
-        };
+        switch (direction) {
+            case "east": return ModelRotation.X0_Y270;
+            case "west": return ModelRotation.X180_Y90;
+            case "south": return ModelRotation.X0_Y0;
+            default: return ModelRotation.X180_Y180;
+        }
     }
     private static ModelRotation rotation(int y, boolean vertical) {
-        if (vertical) return switch (y) {
-            case 90 -> ModelRotation.X90_Y90; case 180 -> ModelRotation.X90_Y180;
-            case 270 -> ModelRotation.X90_Y270; default -> ModelRotation.X90_Y0;
-        };
-        return switch (y) {
-            case 90 -> ModelRotation.X0_Y90; case 180 -> ModelRotation.X0_Y180;
-            case 270 -> ModelRotation.X0_Y270; default -> ModelRotation.X0_Y0;
-        };
+        if (vertical) switch (y) {
+            case 90: return ModelRotation.X90_Y90;
+            case 180: return ModelRotation.X90_Y180;
+            case 270: return ModelRotation.X90_Y270;
+            default: return ModelRotation.X90_Y0;
+        }
+        switch (y) {
+            case 90: return ModelRotation.X0_Y90;
+            case 180: return ModelRotation.X0_Y180;
+            case 270: return ModelRotation.X0_Y270;
+            default: return ModelRotation.X0_Y0;
+        }
     }
     private static final class BeltModel extends BakedModelWrapper<IBakedModel> {
         private final Map<String, IBakedModel[]> models;
@@ -148,7 +160,8 @@ public final class BeltModels {
         // assumes a unit cube and can produce dark seams at those boundaries.
         @Override public boolean isAmbientOcclusion() { return false; }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            if (state instanceof IExtendedBlockState extended) {
+            if (state instanceof IExtendedBlockState) {
+                IExtendedBlockState extended = (IExtendedBlockState) state;
                 IBakedModel[] parts = models.get(extended.getValue(BeltBlock.MODEL));
                 if (parts != null) {
                     // Keep a baked surface in the chunk. The animated TESR is an

@@ -60,8 +60,8 @@ public final class SplitShaftModels {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            boolean powered = state instanceof IExtendedBlockState extended
-                    && Boolean.TRUE.equals(extended.getValue(SplitShaftBlock.POWERED));
+            boolean powered = state instanceof IExtendedBlockState
+                    && Boolean.TRUE.equals(((IExtendedBlockState) state).getValue(SplitShaftBlock.POWERED));
             return (powered ? poweredModel : originalModel).getQuads(state, side, random);
         }
     }

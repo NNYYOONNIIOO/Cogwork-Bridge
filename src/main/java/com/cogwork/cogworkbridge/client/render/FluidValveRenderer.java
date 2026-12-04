@@ -17,7 +17,9 @@ public final class FluidValveRenderer extends TileEntitySpecialRenderer<FluidVal
                        float partialTicks, int destroyStage, float alpha) {
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof FluidValveBlock valve)) return;
+        Object candidateValve = state.getBlock();
+        if (!(candidateValve instanceof FluidValveBlock)) return;
+        FluidValveBlock valve = (FluidValveBlock) candidateValve;
         EnumFacing facing = state.getValue(FluidValveBlock.FACING);
         EnumFacing.Axis shaftAxis = valve.getAxis(state);
         EnumFacing.Axis pipeAxis = FluidValveBlock.getPipeAxis(state);

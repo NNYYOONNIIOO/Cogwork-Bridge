@@ -15,7 +15,43 @@ import java.util.Set;
 final class TrackCollisionGeometry {
     private static final double WIDTH=1.375D;
     private static final EnumMap<TrackShape,List<AxisAlignedBB>> SHAPES=new EnumMap<>(TrackShape.class);
-    private record Cell(int x,int y,int z) { }
+    private static final class Cell {
+        private final int x;
+        private final int y;
+        private final int z;
+
+        private Cell(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        public int x() { return x; }
+        public int y() { return y; }
+        public int z() { return z; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Cell)) return false;
+            Cell other = (Cell) obj;
+            return x == other.x
+                    && y == other.y
+                    && z == other.z;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = x;
+            result = 31 * result + y;
+            return 31 * result + z;
+        }
+
+        @Override
+        public String toString() {
+            return "Cell[x=" + x + ", y=" + y + ", z=" + z + "]";
+        }
+    }
     private TrackCollisionGeometry() { }
 
     static List<AxisAlignedBB> straight(TrackShape shape) {
@@ -26,13 +62,26 @@ final class TrackCollisionGeometry {
         if(shape==TrackShape.ZO)return Collections.singletonList(new AxisAlignedBB(-.875D,0,0,1.875D,.125D,1));
         Set<Cell> cells=new LinkedHashSet<>();
         addStraight(cells,shape.axis(),shape.slope());
-        Vec3d second=switch(shape) {
-            case CR_O -> new Vec3d(1,0,0);
-            case CR_D -> new Vec3d(-1,0,1);
-            case CR_PDX,CR_PDZ -> new Vec3d(1,0,1);
-            case CR_NDX,CR_NDZ -> new Vec3d(-1,0,1);
-            default -> null;
-        };
+        Vec3d second;
+        switch (shape) {
+            case CR_O:
+                second = new Vec3d(1,0,0);
+                break;
+            case CR_D:
+                second = new Vec3d(-1,0,1);
+                break;
+            case CR_PDX:
+            case CR_PDZ:
+                second = new Vec3d(1,0,1);
+                break;
+            case CR_NDX:
+            case CR_NDZ:
+                second = new Vec3d(-1,0,1);
+                break;
+            default:
+                second = null;
+                break;
+        }
         if(second!=null)addStraight(cells,second,false);
         return boxes(cells);
     }

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.redstone;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -24,7 +25,9 @@ public final class LinkedControllerInputPacket implements IMessage {
             player.getServerWorld().addScheduledTask(() -> {
                 ItemStack held;
                 if (message.lectern) {
-                    if (!player.world.isBlockLoaded(message.pos) || !(player.world.getTileEntity(message.pos) instanceof LecternControllerTileEntity tile) || !tile.usedBy(player) || !tile.inRange(player)) return;
+                    TileEntity tileCandidate;
+                    if (!player.world.isBlockLoaded(message.pos) || !((tileCandidate = player.world.getTileEntity(message.pos)) instanceof LecternControllerTileEntity) || !((LecternControllerTileEntity) tileCandidate).usedBy(player) || !((LecternControllerTileEntity) tileCandidate).inRange(player)) return;
+                    LecternControllerTileEntity tile = (LecternControllerTileEntity) tileCandidate;
                     if (message.stop) { tile.stop(player); return; }
                     held=tile.controller();
                 } else held=player.getHeldItem(message.offhand ? EnumHand.OFF_HAND : EnumHand.MAIN_HAND);

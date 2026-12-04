@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.glue;
 
+import com.google.common.collect.ImmutableSet;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
@@ -14,7 +15,7 @@ public final class GlueAreaUpdatePacket implements IMessage {
 
     private int entityId;
     private GlueBox box = GlueBox.of(0, 0, 0, 1, 1, 1);
-    private Set<GridPos> cells = Set.of();
+    private Set<GridPos> cells = ImmutableSet.of();
     private boolean created;
 
     public GlueAreaUpdatePacket() {
@@ -32,7 +33,7 @@ public final class GlueAreaUpdatePacket implements IMessage {
                                 boolean created) {
         this.entityId = entityId;
         this.box = box;
-        this.cells = Set.copyOf(cells);
+        this.cells = ImmutableSet.copyOf(cells);
         this.created = created;
     }
 
@@ -46,7 +47,7 @@ public final class GlueAreaUpdatePacket implements IMessage {
         for (int i = 0; i < count; i++) {
             received.add(new GridPos(buffer.readInt(), buffer.readInt(), buffer.readInt()));
         }
-        cells = Set.copyOf(received);
+        cells = ImmutableSet.copyOf(received);
         created = buffer.readBoolean();
     }
 

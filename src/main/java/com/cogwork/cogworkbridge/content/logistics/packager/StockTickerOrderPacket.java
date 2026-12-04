@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import net.minecraft.inventory.Container;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -43,8 +44,10 @@ public final class StockTickerOrderPacket implements IMessage {
         @Override public IMessage onMessage(StockTickerOrderPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (!(player.openContainer instanceof StockTickerContainer container) || container.windowId != message.window
-                        || !container.canInteractWith(player) || message.address.length() > 25 || message.order.isEmpty()) return;
+                Container containerCandidate = player.openContainer;
+                if (!(containerCandidate instanceof StockTickerContainer) || ((StockTickerContainer) containerCandidate).windowId != message.window
+                        || !((StockTickerContainer) containerCandidate).canInteractWith(player) || message.address.length() > 25 || message.order.isEmpty()) return;
+                StockTickerContainer container = (StockTickerContainer) containerCandidate;
                 for (StockOrder.Line line : message.order)
                     if (line.item().isEmpty() || line.count() <= 0 || line.count() > 4096) return;
                 List<StockOrder.Line> lines = StockOrder.normalize(message.order);
@@ -59,8 +62,12 @@ public final class StockTickerOrderPacket implements IMessage {
                     }
                 }
                 if (!StockOrder.matchesCrafts(lines, message.crafts)) message.crafts.clear();
-                if (target instanceof RedstoneRequesterTileEntity requester) { requester.configure(lines, message.address); requester.setCrafts(message.crafts); return; }
-                if (!(target instanceof StockTickerTileEntity ticker)) return;
+                if (target instanceof RedstoneRequesterTileEntity) {
+                    RedstoneRequesterTileEntity requester = (RedstoneRequesterTileEntity) target;
+                    requester.configure(lines, message.address); requester.setCrafts(message.crafts); return;
+                }
+                if (!(target instanceof StockTickerTileEntity)) return;
+                StockTickerTileEntity ticker = (StockTickerTileEntity) target;
                 ticker.setPreviousAddress(message.address);
                 if (held.getItem() instanceof RedstoneRequesterItem
                         || net.minecraft.block.Block.getBlockFromItem(held.getItem()) instanceof com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock) {

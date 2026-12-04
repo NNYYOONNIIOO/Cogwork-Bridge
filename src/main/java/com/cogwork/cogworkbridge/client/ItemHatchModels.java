@@ -43,10 +43,13 @@ public final class ItemHatchModels {
             ModelResourceLocation key = new ModelResourceLocation(AllBlocks.ITEM_HATCH.getRegistryName(), "facing=" + facing.getName());
             IBakedModel original = event.getModelRegistry().getObject(key);
             if (original == null) continue;
-            ModelRotation rotation = switch (facing) {
-                case SOUTH -> ModelRotation.X0_Y180; case EAST -> ModelRotation.X0_Y90;
-                case WEST -> ModelRotation.X0_Y270; default -> ModelRotation.X0_Y0;
-            };
+            ModelRotation rotation;
+            switch (facing) {
+                case SOUTH: rotation = ModelRotation.X0_Y180; break;
+                case EAST: rotation = ModelRotation.X0_Y90; break;
+                case WEST: rotation = ModelRotation.X0_Y270; break;
+                default: rotation = ModelRotation.X0_Y0; break;
+            }
             IBakedModel opened = model(true).bake(rotation, DefaultVertexFormats.BLOCK,
                     texture -> atlas.getAtlasSprite(texture.toString()));
             event.getModelRegistry().putObject(key, new HatchModel(original, opened));
@@ -56,7 +59,7 @@ public final class ItemHatchModels {
         private final IBakedModel open;
         private HatchModel(IBakedModel original, IBakedModel open) { super(original); this.open = open; }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            return state instanceof IExtendedBlockState extended && Boolean.TRUE.equals(extended.getValue(ItemHatchBlock.OPEN))
+            return state instanceof IExtendedBlockState && Boolean.TRUE.equals(((IExtendedBlockState) state).getValue(ItemHatchBlock.OPEN))
                     ? open.getQuads(state, side, random) : originalModel.getQuads(state, side, random);
         }
     }

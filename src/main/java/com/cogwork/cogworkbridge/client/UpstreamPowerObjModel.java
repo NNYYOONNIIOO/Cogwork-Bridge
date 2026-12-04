@@ -72,10 +72,16 @@ final class UpstreamPowerObjModel implements IModel {
             String log = wood.equals("dark_oak") ? "big_oak" : wood;
             boolean nether = wood.equals("crimson") || wood.equals("warped");
             String logTexture = nether ? "farmers_future_delight:block/" + wood + "_stem" : "minecraft:blocks/log_" + log;
-            String planksTexture = nether ? "farmers_future_delight:block/" + wood + "_planks" : "minecraft:blocks/planks_" + wood;
-            model = model.retexture(ImmutableMap.of("#gearbox", "create:block/gearbox", "#axis", "create:block/axis", "#axis_top", "create:block/axis_top",
-                    "#metal", "create:block/waterwheel_metal", "#log", logTexture,
-                    "#log_top", logTexture + "_top", "#planks", planksTexture));
+            String planksTexture = nether ? "farmers_future_delight:block/" + wood + "_planks" : "minecraft:blocks/planks_" + log;
+            model = model.retexture(ImmutableMap.<String, String>builder()
+                    .put("#gearbox", "create:block/gearbox")
+                    .put("#axis", "create:block/axis")
+                    .put("#axis_top", "create:block/axis_top")
+                    .put("#metal", "create:block/waterwheel_metal")
+                    .put("#log", logTexture)
+                    .put("#log_top", logTexture + "_top")
+                    .put("#planks", planksTexture)
+                    .build());
         }
         ResourceLocation transformModel = chain && itemModel ? new ResourceLocation("create", "block/chain_conveyor/item") : smallWheel && itemModel
                 ? new ResourceLocation("create", "block/water_wheel/item") : new ResourceLocation("create", path);

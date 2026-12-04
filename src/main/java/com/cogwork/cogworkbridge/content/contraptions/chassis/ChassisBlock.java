@@ -56,7 +56,7 @@ public final class ChassisBlock extends BlockContainer {
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
         return ((IExtendedBlockState) state).withProperty(STICKY,
-                tile instanceof ChassisTileEntity chassis ? chassis.stickyMask() : 0)
+                tile instanceof ChassisTileEntity ? ((ChassisTileEntity) tile).stickyMask() : 0)
                 .withProperty(ConnectedTextureData.CONTEXT, radial ? 0L : ConnectedTextureData.capture(world, pos, state));
     }
     @Override public TileEntity createNewTileEntity(World world, int meta) { return new ChassisTileEntity(); }
@@ -95,8 +95,10 @@ public final class ChassisBlock extends BlockContainer {
             for (int candidate : OreDictionary.getOreIDs(held)) if (candidate == id) glue = true;
         }
         boolean removing = held.isEmpty() && player.isSneaking();
+        TileEntity chassisCandidate;
         if ((!glue && !removing) || !acceptsGlue(world, pos, state, side)
-                || !(world.getTileEntity(pos) instanceof ChassisTileEntity chassis)) return false;
+                || !((chassisCandidate = world.getTileEntity(pos)) instanceof ChassisTileEntity)) return false;
+        ChassisTileEntity chassis = (ChassisTileEntity) chassisCandidate;
         if (!world.isRemote) {
             if (glue && chassis.isSticky(side)) {
                 for (EnumFacing other : EnumFacing.VALUES)
@@ -106,7 +108,9 @@ public final class ChassisBlock extends BlockContainer {
         return true;
     }
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block, BlockPos fromPos) {
-        if (world.isRemote || radial || !(world.getTileEntity(pos) instanceof ChassisTileEntity chassis)) return;
+        TileEntity chassisCandidate2;
+        if (world.isRemote || radial || !((chassisCandidate2 = world.getTileEntity(pos)) instanceof ChassisTileEntity)) return;
+        ChassisTileEntity chassis = (ChassisTileEntity) chassisCandidate2;
         for (EnumFacing side : EnumFacing.VALUES) {
             if (!pos.offset(side).equals(fromPos) || side.getAxis() != state.getValue(AXIS)) continue;
             IBlockState neighbour = world.getBlockState(fromPos);

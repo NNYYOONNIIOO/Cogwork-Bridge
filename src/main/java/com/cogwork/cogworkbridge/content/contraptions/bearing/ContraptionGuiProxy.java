@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import java.util.Objects;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockChest;
 import net.minecraft.block.BlockShulkerBox;
@@ -74,7 +75,9 @@ public final class ContraptionGuiProxy implements IInteractionObject {
         if (tile == null) {
             return false;
         }
-        if (state.getBlock() instanceof BlockChest chest) {
+        Block chestCandidate = state.getBlock();
+        if (chestCandidate instanceof BlockChest) {
+            BlockChest chest = (BlockChest) chestCandidate;
             ILockableContainer inventory = chest.getContainer(
                     interactionWorld, localPos, false);
             if (inventory == null || inventory.isLocked()
@@ -85,18 +88,19 @@ public final class ContraptionGuiProxy implements IInteractionObject {
                     contraption, localPos, inventory, ContainerKind.CHEST));
             return true;
         }
-        if (tile instanceof IInteractionObject interaction
-                && canOpen(interaction, player)) {
+        if (tile instanceof IInteractionObject
+                && canOpen(((IInteractionObject) tile), player)) {
+                    IInteractionObject interaction = (IInteractionObject) tile;
             openInteractionObject(player, interaction, contraption,
                     localPos, tile);
             return true;
         }
-        if (!(tile instanceof IInventory inventory)
-                || inventory.getSizeInventory() <= 0
-                || inventory instanceof ILockableContainer lockable
-                && (lockable.isLocked()
-                || !player.canOpen(lockable.getLockCode()))) {
-            return false;
+        if (!(tile instanceof IInventory)) return false;
+        IInventory inventory = (IInventory) tile;
+        if (inventory.getSizeInventory() <= 0) return false;
+        if (inventory instanceof ILockableContainer) {
+            ILockableContainer lockable = (ILockableContainer) inventory;
+            if (lockable.isLocked() || !player.canOpen(lockable.getLockCode())) return false;
         }
         ContainerKind kind = ContainerKind.from(
                 state.getBlock(), inventory);
@@ -158,7 +162,9 @@ public final class ContraptionGuiProxy implements IInteractionObject {
 
     /** Keeps a foreign mod's actual Container type visible to its own packets. */
     public static boolean canInteract(Object containerObject, Object playerObject) {
-        if (!(containerObject instanceof Container container) || !(playerObject instanceof EntityPlayer player)) return false;
+        if (!(containerObject instanceof Container) || !(playerObject instanceof EntityPlayer)) return false;
+        Container container = (Container) containerObject;
+        EntityPlayer player = (EntityPlayer) playerObject;
         ActiveGui active = ACTIVE_GUIS.get(player.getEntityId());
         if (active != null && active.player == player && active.container == container && active.foreign) {
             return active.isValid();
@@ -168,7 +174,8 @@ public final class ContraptionGuiProxy implements IInteractionObject {
 
     /** Run an optional mod's scheduled GUI operation in the carried tile's coordinates. */
     public static Runnable contextualize(Runnable task, Object playerObject) {
-        if (!(playerObject instanceof EntityPlayerMP player)) return task;
+        if (!(playerObject instanceof EntityPlayerMP)) return task;
+        EntityPlayerMP player = (EntityPlayerMP) playerObject;
         return () -> {
             ActiveGui active = ACTIVE_GUIS.get(player.getEntityId());
             if (active == null || active.player != player || !active.foreign || player.openContainer != active.container) {
@@ -243,8 +250,9 @@ public final class ContraptionGuiProxy implements IInteractionObject {
                 continue;
             }
             for (Slot slot : open.inventorySlots) {
-                if (!(slot.inventory instanceof TileEntity tile)
-                        || !capturedPositions.contains(tile.getPos())) {
+                IInventory tileCandidate = slot.inventory;
+                if (!(tileCandidate instanceof TileEntity)
+                        || !capturedPositions.contains(((TileEntity) tileCandidate).getPos())) {
                     continue;
                 }
                 player.closeContainer();
@@ -255,22 +263,22 @@ public final class ContraptionGuiProxy implements IInteractionObject {
 
     private static boolean canOpen(IInteractionObject interaction,
                                    EntityPlayerMP player) {
-        if (interaction instanceof ILockableContainer lockable
-                && (lockable.isLocked()
-                || !player.canOpen(lockable.getLockCode()))) {
+        if (interaction instanceof ILockableContainer
+                && (((ILockableContainer) interaction).isLocked()
+                || !player.canOpen(((ILockableContainer) interaction).getLockCode()))) {
             return false;
         }
-        return !(interaction instanceof IInventory inventory)
-                || inventory.isUsableByPlayer(player);
+        return !(interaction instanceof IInventory)
+                || ((IInventory) interaction).isUsableByPlayer(player);
     }
 
     private static void openInteractionObject(
             EntityPlayerMP player, IInteractionObject interaction,
             BearingContraptionEntity contraption, BlockPos localPos,
             TileEntity tile) {
-        IInventory carrierInventory = tile instanceof IInventory inventory
+        IInventory carrierInventory = tile instanceof IInventory
                 ? new ContraptionInventory(
-                        inventory, contraption)
+                        ((IInventory) tile), contraption)
                 : player.inventory;
         Container delegate;
         World previousWorld = player.world;
@@ -425,18 +433,29 @@ public final class ContraptionGuiProxy implements IInteractionObject {
         private Container create(InventoryPlayer playerInventory,
                                  IInventory inventory,
                                  EntityPlayer player) {
-            return switch (this) {
-                case CHEST -> new ContainerChest(playerInventory, inventory, player);
-                case FURNACE -> new ContainerFurnace(playerInventory, inventory);
-                case HOPPER -> new ContainerHopper(playerInventory, inventory, player);
-                case DISPENSER -> new ContainerDispenser(playerInventory, inventory);
-                case BREWING -> new ContainerBrewingStand(playerInventory, inventory);
-                case SHULKER -> new ContainerShulkerBox(
-                        playerInventory, inventory, player);
-                case BEACON -> new ContainerBeacon(playerInventory, inventory);
-                case GENERIC -> new GenericContainer(playerInventory, inventory, player);
-                case NONE -> throw new IllegalStateException("Unsupported contraption container");
-            };
+            switch (this) {
+                case CHEST:
+                    return new ContainerChest(playerInventory, inventory, player);
+                case FURNACE:
+                    return new ContainerFurnace(playerInventory, inventory);
+                case HOPPER:
+                    return new ContainerHopper(playerInventory, inventory, player);
+                case DISPENSER:
+                    return new ContainerDispenser(playerInventory, inventory);
+                case BREWING:
+                    return new ContainerBrewingStand(playerInventory, inventory);
+                case SHULKER:
+                    return new ContainerShulkerBox(
+                            playerInventory, inventory, player);
+                case BEACON:
+                    return new ContainerBeacon(playerInventory, inventory);
+                case GENERIC:
+                    return new GenericContainer(playerInventory, inventory, player);
+                case NONE:
+                    throw new IllegalStateException("Unsupported contraption container");
+                default:
+                    throw new AssertionError("Unexpected switch value");
+            }
         }
     }
 
@@ -604,8 +623,65 @@ public final class ContraptionGuiProxy implements IInteractionObject {
         }
     }
 
-    private record ActiveGui(EntityPlayerMP player, Container container, BearingContraptionEntity contraption,
-                             BlockPos localPos, TileEntity tile, boolean foreign) {
+    private static final class ActiveGui {
+        private final EntityPlayerMP player;
+        private final Container container;
+        private final BearingContraptionEntity contraption;
+        private final BlockPos localPos;
+        private final TileEntity tile;
+        private final boolean foreign;
+
+        private ActiveGui(
+            EntityPlayerMP player,
+            Container container,
+            BearingContraptionEntity contraption,
+            BlockPos localPos,
+            TileEntity tile,
+            boolean foreign) {
+            this.player = player;
+            this.container = container;
+            this.contraption = contraption;
+            this.localPos = localPos;
+            this.tile = tile;
+            this.foreign = foreign;
+        }
+
+        public EntityPlayerMP player() { return player; }
+        public Container container() { return container; }
+        public BearingContraptionEntity contraption() { return contraption; }
+        public BlockPos localPos() { return localPos; }
+        public TileEntity tile() { return tile; }
+        public boolean foreign() { return foreign; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof ActiveGui)) return false;
+            ActiveGui other = (ActiveGui) obj;
+            return Objects.equals(player, other.player)
+                    && Objects.equals(container, other.container)
+                    && Objects.equals(contraption, other.contraption)
+                    && Objects.equals(localPos, other.localPos)
+                    && Objects.equals(tile, other.tile)
+                    && foreign == other.foreign;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(player);
+            result = 31 * result + Objects.hashCode(container);
+            result = 31 * result + Objects.hashCode(contraption);
+            result = 31 * result + Objects.hashCode(localPos);
+            result = 31 * result + Objects.hashCode(tile);
+            return 31 * result + Boolean.hashCode(foreign);
+        }
+
+        @Override
+        public String toString() {
+            return "ActiveGui[player=" + player + ", container=" + container + ", contraption=" + contraption
+                    + ", localPos=" + localPos + ", tile=" + tile + ", foreign=" + foreign + "]";
+        }
+
         private ActiveGui(EntityPlayerMP player, CommitContainer container) {
             this(player, container, container.contraption, container.localPos, null, false);
         }
@@ -618,7 +694,11 @@ public final class ContraptionGuiProxy implements IInteractionObject {
         }
         private void flush() {
             if (contraption.getContraption() == null) return;
-            if (container instanceof CommitContainer commit) commit.flush();
+            Container commitCandidate = container;
+            if (commitCandidate instanceof CommitContainer) {
+                CommitContainer commit = (CommitContainer) commitCandidate;
+                commit.flush();
+            }
             else {
                 if (tile != null) tile.markDirty();
                 contraption.persistAndSyncInteractionBlock(localPos);
@@ -689,7 +769,8 @@ public final class ContraptionGuiProxy implements IInteractionObject {
             // coordinates. Validate reach against the rendered world block,
             // while the interaction handler owns the authoritative reach and
             // visibility checks.
-            if (player instanceof EntityPlayerMP serverPlayer) {
+            if (player instanceof EntityPlayerMP) {
+                EntityPlayerMP serverPlayer = (EntityPlayerMP) player;
                 double maxDistance = serverPlayer.isCreative()
                         ? 64.0D : 32.0D;
                 return contraption.getDistanceSq(player)

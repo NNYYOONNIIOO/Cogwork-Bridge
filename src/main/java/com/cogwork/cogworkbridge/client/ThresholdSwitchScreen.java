@@ -34,7 +34,8 @@ public final class ThresholdSwitchScreen extends GuiScreen {
 
     private DetectorTileEntity tile() {
         if (mc.world == null) return null;
-        return mc.world.getTileEntity(pos) instanceof DetectorTileEntity detector ? detector : null;
+        Object candidateDetector = mc.world.getTileEntity(pos);
+        return candidateDetector instanceof DetectorTileEntity ? ((DetectorTileEntity) candidateDetector) : null;
     }
 
     @Override public void initGui() {
@@ -46,7 +47,7 @@ public final class ThresholdSwitchScreen extends GuiScreen {
             inverted = detector.isInverted(); stacks = detector.isInStacks(); initialized = true;
         }
         if (detector != null) { type = detector.targetType(); maximum = detector.getMaximum(); normalizeValues(); }
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         buttonList.clear();
         buttonList.add(new CreateIconButton(0, left + 149, top + 79, 0, 1));
         buttonList.add(new CreateIconButton(1, left + 120, top + 79, 8, 4));
@@ -133,7 +134,7 @@ public final class ThresholdSwitchScreen extends GuiScreen {
 
     @Override public void onGuiClosed() {
         send();
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         super.onGuiClosed();
     }
 

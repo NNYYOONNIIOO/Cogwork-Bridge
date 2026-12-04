@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import net.minecraft.item.Item;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Container;
@@ -66,7 +67,8 @@ public final class ToolboxTileEntity extends TileEntityLockable implements net.m
     }
     private void syncViewers() { markDirty(); world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 2); }
     @Override public boolean isItemValidForSlot(int slot, ItemStack stack) {
-        if (slot < 0 || slot >= 36 || slot % 9 == 8 || stack.isEmpty() || stack.getItem() instanceof net.minecraft.item.ItemBlock blockItem && blockItem.getBlock() instanceof ToolboxBlock) return false;
+        Item blockItemCandidate;
+        if (slot < 0 || slot >= 36 || slot % 9 == 8 || stack.isEmpty() || (blockItemCandidate = stack.getItem()) instanceof net.minecraft.item.ItemBlock && ((net.minecraft.item.ItemBlock) blockItemCandidate).getBlock() instanceof ToolboxBlock) return false;
         ItemStack filter = filters.get(slot % 9);
         return filter.isEmpty() || sameItem(filter, stack);
     }

@@ -19,27 +19,45 @@ public enum MechanicalCrafterDirection implements IStringSerializable {
 
     public EnumFacing relativeTo(EnumFacing facing) {
         if (facing == EnumFacing.UP) {
-            return switch (this) {
-                case UP -> EnumFacing.SOUTH;
-                case DOWN -> EnumFacing.NORTH;
-                case LEFT -> EnumFacing.WEST;
-                case RIGHT -> EnumFacing.EAST;
-            };
+            switch (this) {
+                case UP:
+                    return EnumFacing.SOUTH;
+                case DOWN:
+                    return EnumFacing.NORTH;
+                case LEFT:
+                    return EnumFacing.WEST;
+                case RIGHT:
+                    return EnumFacing.EAST;
+                default:
+                    throw new AssertionError("Unexpected switch value");
+            }
         }
         if (facing == EnumFacing.DOWN) {
-            return switch (this) {
-                case UP -> EnumFacing.NORTH;
-                case DOWN -> EnumFacing.SOUTH;
-                case LEFT -> EnumFacing.WEST;
-                case RIGHT -> EnumFacing.EAST;
-            };
+            switch (this) {
+                case UP:
+                    return EnumFacing.NORTH;
+                case DOWN:
+                    return EnumFacing.SOUTH;
+                case LEFT:
+                    return EnumFacing.WEST;
+                case RIGHT:
+                    return EnumFacing.EAST;
+                default:
+                    throw new AssertionError("Unexpected switch value");
+            }
         }
-        return switch (this) {
-            case UP -> EnumFacing.UP;
-            case DOWN -> EnumFacing.DOWN;
-            case LEFT -> facing.rotateYCCW();
-            case RIGHT -> facing.rotateY();
-        };
+        switch (this) {
+            case UP:
+                return EnumFacing.UP;
+            case DOWN:
+                return EnumFacing.DOWN;
+            case LEFT:
+                return facing.rotateYCCW();
+            case RIGHT:
+                return facing.rotateY();
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     public static MechanicalCrafterDirection relativeTo(EnumFacing facing, EnumFacing side) {

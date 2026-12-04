@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.tunnel;
 
+import net.minecraft.tileentity.TileEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.math.BlockPos;
@@ -18,8 +19,10 @@ public final class BrassTunnelConfigPacket implements IMessage {
         @Override public IMessage onMessage(BrassTunnelConfigPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
+                TileEntity tunnelCandidate;
                 if (message.mode > 6 || player.getDistanceSq(message.pos) > 64 || !player.world.isBlockLoaded(message.pos)
-                        || !(player.world.getTileEntity(message.pos) instanceof BrassTunnelTileEntity tunnel)) return;
+                        || !((tunnelCandidate = player.world.getTileEntity(message.pos)) instanceof BrassTunnelTileEntity)) return;
+                BrassTunnelTileEntity tunnel = (BrassTunnelTileEntity) tunnelCandidate;
                 tunnel.setMode(message.mode);
             });
             return null;

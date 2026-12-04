@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import com.google.common.collect.ImmutableMap;
+import java.util.Objects;
+import net.minecraft.util.math.AxisAlignedBB;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.registry.ModCreativeTab;
@@ -122,14 +125,14 @@ public final class SymmetryWandItem extends Item {
 
     private static Map<BlockPos, IBlockState> targets(ItemStack wand, World world,
                                                       BlockPos pos, IBlockState state) {
-        if (!enabled(wand, world)) return Map.of();
+        if (!enabled(wand, world)) return ImmutableMap.of();
         NBTTagCompound settings = data(wand);
         BlockPos origin = origin(wand, pos);
-        if (origin.distanceSq(pos) > 100D * 100D) return Map.of();
+        if (origin.distanceSq(pos) > 100D * 100D) return ImmutableMap.of();
         if (!settings.hasKey("Origin") && mode(wand) == 0
                 && settings.getInteger("Axis") == EnumFacing.Axis.Y.ordinal()) {
             BlockPos target = new BlockPos(pos.getX(), origin.getY() * 2 - pos.getY(), pos.getZ());
-            return target.equals(pos) ? Map.of() : Map.of(target, state);
+            return target.equals(pos) ? ImmutableMap.of() : ImmutableMap.of(target, state);
         }
         return SymmetryGeometry.targets(origin, pos, state, mode(wand), alignment(wand));
     }
@@ -142,10 +145,13 @@ public final class SymmetryWandItem extends Item {
         return ItemStack.EMPTY;
     }
     @SubscribeEvent(priority = EventPriority.LOWEST) public static void placed(BlockEvent.PlaceEvent event) {
+        EntityPlayer playerCandidate;
         if (event.isCanceled() || COPYING.get() || event.getWorld().isRemote
-                || !(event.getPlayer() instanceof EntityPlayerMP player)) return;
+                || !((playerCandidate = event.getPlayer()) instanceof EntityPlayerMP)) return;
+        EntityPlayerMP player = (EntityPlayerMP) playerCandidate;
         ItemStack wand = wand(player); if (wand.isEmpty()) return;
-        if (event instanceof BlockEvent.MultiPlaceEvent multi) {
+        if (event instanceof BlockEvent.MultiPlaceEvent) {
+            BlockEvent.MultiPlaceEvent multi = (BlockEvent.MultiPlaceEvent) event;
             if (!enabled(wand, event.getWorld()) || origin(wand, event.getPos()).distanceSq(event.getPos()) > 10000) return;
             Map<BlockPos, IBlockState> originals = new java.util.LinkedHashMap<>();
             for (BlockSnapshot snapshot : multi.getReplacedBlockSnapshots())
@@ -158,7 +164,7 @@ public final class SymmetryWandItem extends Item {
             BlockPos center = origin(wand, event.getPos());
             for (Map<BlockPos, IBlockState> copy : SymmetryGeometry.groups(center, originals, mode(wand), alignment(wand)))
                 MULTI.computeIfAbsent(player, ignored -> new ArrayList<>()).add(new PendingGroup(event.getWorld(),
-                        Map.copyOf(originals), copy, material.copy(), event.getHand(), center));
+                        ImmutableMap.copyOf(originals), copy, material.copy(), event.getHand(), center));
             return;
         }
         BlockPos mirrorOrigin = origin(wand, event.getPos());
@@ -169,7 +175,9 @@ public final class SymmetryWandItem extends Item {
         }
     }
     @SubscribeEvent public static void finishPlacements(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.player instanceof EntityPlayerMP player)) return;
+        EntityPlayer playerCandidate2;
+        if (event.phase != TickEvent.Phase.END || !((playerCandidate2 = event.player) instanceof EntityPlayerMP)) return;
+        EntityPlayerMP player = (EntityPlayerMP) playerCandidate2;
         List<PendingPlacement> placements = PENDING.remove(player);
         List<PendingGroup> groups = MULTI.remove(player);
         if (player.isDead) return;
@@ -177,21 +185,82 @@ public final class SymmetryWandItem extends Item {
         if (groups != null) for (PendingGroup group : groups) placeGroup(player, group);
     }
     @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.player instanceof EntityPlayerMP player) { PENDING.remove(player); MULTI.remove(player); }
+        EntityPlayer playerCandidate3 = event.player;
+        if (playerCandidate3 instanceof EntityPlayerMP) {
+            EntityPlayerMP player = (EntityPlayerMP) playerCandidate3;
+            PENDING.remove(player); MULTI.remove(player);
+        }
     }
-    private record PendingGroup(World world, Map<BlockPos, IBlockState> originals,
-            Map<BlockPos, IBlockState> copy, ItemStack material, EnumHand hand, BlockPos origin) { }
+    private static final class PendingGroup {
+        private final World world;
+        private final Map<BlockPos, IBlockState> originals;
+        private final Map<BlockPos, IBlockState> copy;
+        private final ItemStack material;
+        private final EnumHand hand;
+        private final BlockPos origin;
+
+        private PendingGroup(
+            World world,
+            Map<BlockPos, IBlockState> originals,
+            Map<BlockPos, IBlockState> copy,
+            ItemStack material,
+            EnumHand hand,
+            BlockPos origin) {
+            this.world = world;
+            this.originals = originals;
+            this.copy = copy;
+            this.material = material;
+            this.hand = hand;
+            this.origin = origin;
+        }
+
+        public World world() { return world; }
+        public Map<BlockPos, IBlockState> originals() { return originals; }
+        public Map<BlockPos, IBlockState> copy() { return copy; }
+        public ItemStack material() { return material; }
+        public EnumHand hand() { return hand; }
+        public BlockPos origin() { return origin; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof PendingGroup)) return false;
+            PendingGroup other = (PendingGroup) obj;
+            return Objects.equals(world, other.world)
+                    && Objects.equals(originals, other.originals)
+                    && Objects.equals(copy, other.copy)
+                    && Objects.equals(material, other.material)
+                    && Objects.equals(hand, other.hand)
+                    && Objects.equals(origin, other.origin);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(world);
+            result = 31 * result + Objects.hashCode(originals);
+            result = 31 * result + Objects.hashCode(copy);
+            result = 31 * result + Objects.hashCode(material);
+            result = 31 * result + Objects.hashCode(hand);
+            return 31 * result + Objects.hashCode(origin);
+        }
+
+        @Override
+        public String toString() {
+            return "PendingGroup[world=" + world + ", originals=" + originals + ", copy=" + copy + ", material=" + material
+                    + ", hand=" + hand + ", origin=" + origin + "]";
+        }
+    }
     private static void placeGroup(EntityPlayerMP player, PendingGroup group) {
         World world = group.world();
         if (player.world != world) return;
-        for (var entry : group.originals().entrySet())
+        for (Map.Entry<BlockPos, IBlockState> entry : group.originals().entrySet())
             if (!world.isBlockLoaded(entry.getKey()) || !world.getBlockState(entry.getKey()).equals(entry.getValue())) return;
         for (BlockPos pos : group.copy().keySet())
             if (!world.isBlockLoaded(pos) || !world.isBlockModifiable(player, pos)
                     || !player.canPlayerEdit(pos, EnumFacing.UP, group.material())
                     || !world.getBlockState(pos).getBlock().isReplaceable(world, pos)) return;
-        for(var entry:group.copy().entrySet()) {
-            var box=entry.getValue().getCollisionBoundingBox(world,entry.getKey());
+        for(Map.Entry<BlockPos, IBlockState> entry:group.copy().entrySet()) {
+            AxisAlignedBB box=entry.getValue().getCollisionBoundingBox(world,entry.getKey());
             if(box!=null&&!world.checkNoEntityCollision(box.offset(entry.getKey())))return;
         }
         int slot = -1;
@@ -205,12 +274,12 @@ public final class SymmetryWandItem extends Item {
         List<BlockSnapshot> before = new ArrayList<>(); boolean success = false;
         COPYING.set(true);
         try {
-            for (var entry : group.copy().entrySet()) {
+            for (Map.Entry<BlockPos, IBlockState> entry : group.copy().entrySet()) {
                 before.add(BlockSnapshot.getBlockSnapshot(world, entry.getKey()));
                 if (!world.setBlockState(entry.getKey(), entry.getValue(), 2)) return;
             }
             if (ForgeEventFactory.onPlayerMultiBlockPlace(player, before, EnumFacing.UP, group.hand()).isCanceled()) return;
-            for (var entry : group.copy().entrySet()) {
+            for (Map.Entry<BlockPos, IBlockState> entry : group.copy().entrySet()) {
                 world.notifyNeighborsOfStateChange(entry.getKey(), entry.getValue().getBlock(), false);
                 spawnEffect(world, group.origin(), entry.getKey());
             }
@@ -254,10 +323,75 @@ public final class SymmetryWandItem extends Item {
             spawnEffect(world, placement.mirrorOrigin(), target);
         } finally { COPYING.set(false); }
     }
-    private record PendingPlacement(World world, BlockPos source, BlockPos target,
-                                    IBlockState state, IBlockState mirroredState, EnumHand hand, BlockPos mirrorOrigin) { }
+    private static final class PendingPlacement {
+        private final World world;
+        private final BlockPos source;
+        private final BlockPos target;
+        private final IBlockState state;
+        private final IBlockState mirroredState;
+        private final EnumHand hand;
+        private final BlockPos mirrorOrigin;
+
+        private PendingPlacement(
+            World world,
+            BlockPos source,
+            BlockPos target,
+            IBlockState state,
+            IBlockState mirroredState,
+            EnumHand hand,
+            BlockPos mirrorOrigin) {
+            this.world = world;
+            this.source = source;
+            this.target = target;
+            this.state = state;
+            this.mirroredState = mirroredState;
+            this.hand = hand;
+            this.mirrorOrigin = mirrorOrigin;
+        }
+
+        public World world() { return world; }
+        public BlockPos source() { return source; }
+        public BlockPos target() { return target; }
+        public IBlockState state() { return state; }
+        public IBlockState mirroredState() { return mirroredState; }
+        public EnumHand hand() { return hand; }
+        public BlockPos mirrorOrigin() { return mirrorOrigin; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof PendingPlacement)) return false;
+            PendingPlacement other = (PendingPlacement) obj;
+            return Objects.equals(world, other.world)
+                    && Objects.equals(source, other.source)
+                    && Objects.equals(target, other.target)
+                    && Objects.equals(state, other.state)
+                    && Objects.equals(mirroredState, other.mirroredState)
+                    && Objects.equals(hand, other.hand)
+                    && Objects.equals(mirrorOrigin, other.mirrorOrigin);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(world);
+            result = 31 * result + Objects.hashCode(source);
+            result = 31 * result + Objects.hashCode(target);
+            result = 31 * result + Objects.hashCode(state);
+            result = 31 * result + Objects.hashCode(mirroredState);
+            result = 31 * result + Objects.hashCode(hand);
+            return 31 * result + Objects.hashCode(mirrorOrigin);
+        }
+
+        @Override
+        public String toString() {
+            return "PendingPlacement[world=" + world + ", source=" + source + ", target=" + target + ", state=" + state
+                    + ", mirroredState=" + mirroredState + ", hand=" + hand + ", mirrorOrigin=" + mirrorOrigin + "]";
+        }
+    }
     @SubscribeEvent(priority = EventPriority.LOWEST) public static void broken(BlockEvent.BreakEvent event) {
-        if (event.isCanceled() || COPYING.get() || event.getWorld().isRemote || !(event.getPlayer() instanceof EntityPlayerMP player)) return;
+        EntityPlayer playerCandidate4;
+        if (event.isCanceled() || COPYING.get() || event.getWorld().isRemote || !((playerCandidate4 = event.getPlayer()) instanceof EntityPlayerMP)) return;
+        EntityPlayerMP player = (EntityPlayerMP) playerCandidate4;
         ItemStack wand = wand(event.getPlayer()); if (wand.isEmpty()) return;
         for (BlockPos target : targets(wand, event.getWorld(), event.getPos(), event.getState()).keySet()) {
             if (!event.getWorld().isBlockLoaded(target) || !event.getWorld().isBlockModifiable(player, target)) continue;
@@ -274,7 +408,8 @@ public final class SymmetryWandItem extends Item {
     }
 
     private static void spawnEffect(World world, BlockPos start, BlockPos end) {
-        if (!(world instanceof WorldServer server)) return;
+        if (!(world instanceof WorldServer)) return;
+        WorldServer server = (WorldServer) world;
         double dx = end.getX() - start.getX(), dy = end.getY() - start.getY(), dz = end.getZ() - start.getZ();
         int steps = Math.min(40, Math.max(1, (int) Math.sqrt(dx * dx + dy * dy + dz * dz)));
         for (int i = 1; i <= steps; i++) {

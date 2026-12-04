@@ -2,6 +2,7 @@ package com.cogwork.cogworkbridge.client;
 
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.Reference;
+import com.cogwork.cogworkbridge.content.processing.CompatCrushedOres.ConfiguredItem;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import net.minecraft.block.Block;
@@ -82,28 +83,28 @@ public final class UpstreamItemModels {
         register(AllBlocks.SCHEMATIC_TABLE);
         register(AllBlocks.SCHEMATICANNON);
         register(AllBlocks.FACTORY_GAUGE);
-        for (var seat : AllBlocks.SEATS) register(seat);
-        for (var toolbox : AllBlocks.TOOLBOXES) register(toolbox);
+        for (Block seat : AllBlocks.SEATS) register(seat);
+        for (Block toolbox : AllBlocks.TOOLBOXES) register(toolbox);
         register(AllBlocks.PECULIAR_BELL);
         register(AllBlocks.HAUNTED_BELL);
         register(AllBlocks.ANDESITE_SCAFFOLDING);
         register(AllBlocks.BRASS_SCAFFOLDING);
         register(AllBlocks.COPPER_SCAFFOLDING);
-        for (var cloth : AllBlocks.TABLE_CLOTHS) register(cloth);
+        for (Block cloth : AllBlocks.TABLE_CLOTHS) register(cloth);
         register(AllBlocks.ANDESITE_TABLE_CLOTH);
         register(AllBlocks.BRASS_TABLE_CLOTH);
         register(AllBlocks.COPPER_TABLE_CLOTH);
         register(AllBlocks.PACKAGE_FROGPORT);
         register(AllBlocks.CHAIN_CONVEYOR);
-        for (var postbox : AllBlocks.POSTBOXES) register(postbox);
+        for (Block postbox : AllBlocks.POSTBOXES) register(postbox);
         register(AllBlocks.REPACKAGER);
         register(AllBlocks.REDSTONE_REQUESTER);
         register(AllBlocks.STOCK_TICKER);
         register(AllBlocks.STOCK_LINK);
         ModelLoader.setCustomModelResourceLocation(AllItems.PACKAGE_FILTER, 0, new ModelResourceLocation(new ResourceLocation("create", "package_filter"), "inventory"));
         ModelLoader.setCustomModelResourceLocation(AllItems.SHOPPING_LIST, 0, new ModelResourceLocation(new ResourceLocation("create", "shopping_list"), "inventory"));
-        for (var box : AllItems.CARDBOARD_PACKAGES) ModelLoader.setCustomModelResourceLocation(box, 0, new ModelResourceLocation(new ResourceLocation("create", box.getRegistryName().getPath()), "inventory"));
-        for (var box : AllItems.RARE_PACKAGES) ModelLoader.setCustomModelResourceLocation(box, 0, new ModelResourceLocation(new ResourceLocation("create", box.getRegistryName().getPath()), "inventory"));
+        for (Item box : AllItems.CARDBOARD_PACKAGES) ModelLoader.setCustomModelResourceLocation(box, 0, new ModelResourceLocation(new ResourceLocation("create", box.getRegistryName().getPath()), "inventory"));
+        for (Item box : AllItems.RARE_PACKAGES) ModelLoader.setCustomModelResourceLocation(box, 0, new ModelResourceLocation(new ResourceLocation("create", box.getRegistryName().getPath()), "inventory"));
         register(AllBlocks.CONTENT_OBSERVER);
         register(AllBlocks.STOCKPILE_SWITCH);
         register(AllBlocks.PLACARD);
@@ -135,7 +136,7 @@ public final class UpstreamItemModels {
         registerLocal(AllBlocks.STRESSOMETER);
         register(AllBlocks.HAND_CRANK);
         register(AllBlocks.COPPER_VALVE_HANDLE);
-        for (var valve : AllBlocks.COLOR_VALVE_HANDLES) register(valve);
+        for (Block valve : AllBlocks.COLOR_VALVE_HANDLES) register(valve);
         register(AllBlocks.LARGE_WATER_WHEEL);
         register(AllBlocks.WATER_WHEEL);
         register(AllBlocks.WINDMILL_BEARING);
@@ -158,7 +159,7 @@ public final class UpstreamItemModels {
         register(AllBlocks.CART_ASSEMBLER);
         register(AllBlocks.CONTROLLER_RAIL);
         register(AllBlocks.STEAM_ENGINE);
-        for (var sail : AllBlocks.SAILS) register(sail);
+        for (Block sail : AllBlocks.SAILS) register(sail);
         register(AllBlocks.SHAFT);
         register(AllBlocks.SHAFT_ENCASED_ANDESITE, "andesite_encased_shaft");
         register(AllBlocks.SHAFT_ENCASED_BRASS, "brass_encased_shaft");
@@ -256,7 +257,7 @@ public final class UpstreamItemModels {
 
     @SubscribeEvent
     public static void colors(net.minecraftforge.client.event.ColorHandlerEvent.Item event) {
-        for (var item : com.cogwork.cogworkbridge.content.processing.CompatCrushedOres.configuredItems())
+        for (ConfiguredItem item : com.cogwork.cogworkbridge.content.processing.CompatCrushedOres.configuredItems())
             event.getItemColors().registerItemColorHandler((stack, tint) -> tint == 0 ? item.color() : 0xffffff, item);
     }
 

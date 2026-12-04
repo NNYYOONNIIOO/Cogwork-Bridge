@@ -1,12 +1,23 @@
 package com.cogwork.cogworkbridge.client;
 
+import com.cogwork.cogworkbridge.CogworkBridge;
+import com.cogwork.cogworkbridge.client.model.OcclusionGeometry;
+import com.cogwork.cogworkbridge.client.model.OcclusionModel;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import net.minecraft.client.resources.IResource;
 import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.util.BlockRenderLayer;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.model.ICustomModelLoader;
 import net.minecraftforge.client.model.IModel;
 import net.minecraftforge.client.model.ModelLoader;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.util.EnumMap;
 
 /**
  * Selects models from the runtime Create asset pack and lets Forge bake them.
@@ -29,7 +40,7 @@ public final class UpstreamModelLoader implements ICustomModelLoader {
     @Override
     public void onResourceManagerReload(IResourceManager resourceManager) {
         resources = resourceManager;
-        com.cogwork.cogworkbridge.client.model.OcclusionGeometry.clear();
+        OcclusionGeometry.clear();
     }
 
     @Override
@@ -44,6 +55,8 @@ public final class UpstreamModelLoader implements ICustomModelLoader {
                 || UpstreamPowerObjModel.accepts(location)
                 || UpstreamCrushingWheelObjModel.accepts(location)
                 || UpstreamRollerObjModel.isItem(location) || UpstreamRollerObjModel.isWheel(location)
+                // Forge's registry passes these as models/block/... without the .json suffix.
+                || UpstreamCompositeModel.bodyLayer(location) != null
                 || (path.startsWith("models/") && path.endsWith(".json"))
                 || path.startsWith("block/")
                 || path.startsWith("entity/")
@@ -52,7 +65,30 @@ public final class UpstreamModelLoader implements ICustomModelLoader {
 
     @Override
     public IModel loadModel(ResourceLocation location) throws Exception {
-        return new com.cogwork.cogworkbridge.client.model.OcclusionModel(loadUpstreamModel(location));
+        IModel full = loadUpstreamModel(location);
+        if (UpstreamCompositeModel.bodyLayer(location) == null) return new OcclusionModel(full);
+
+        EnumMap<BlockRenderLayer, IModel> layers = new EnumMap<>(BlockRenderLayer.class);
+        String path = location.getPath();
+        if (!path.startsWith("models/")) path = "models/" + path;
+        ResourceLocation jsonLocation = new ResourceLocation(location.getNamespace(), path + ".json");
+        try (IResource resource = resources.getResource(jsonLocation)) {
+            JsonElement names = new JsonParser().parse(new InputStreamReader(resource.getInputStream(),
+                    StandardCharsets.UTF_8)).getAsJsonObject().get(UpstreamCompositeModel.LAYERS_KEY);
+            if (names != null && names.isJsonArray()) {
+                for (JsonElement name : names.getAsJsonArray()) {
+                    BlockRenderLayer layer = BlockRenderLayer.valueOf(name.getAsString());
+                    layers.put(layer, VANILLA_LOADER.loadModel(UpstreamCompositeModel.alias(location, layer)));
+                }
+            }
+        } catch (IOException | RuntimeException exception) {
+            CogworkBridge.LOGGER.warn("Could not split {}; keeping the complete translucent model",
+                    location, exception);
+            layers.clear();
+        }
+        // Also preserve the former rendering path for a pack that replaces this with plain 1.12 JSON.
+        if (layers.isEmpty()) layers.put(BlockRenderLayer.TRANSLUCENT, full);
+        return new UpstreamCompositeModel(full, layers);
     }
 
     private IModel loadUpstreamModel(ResourceLocation location) throws Exception {

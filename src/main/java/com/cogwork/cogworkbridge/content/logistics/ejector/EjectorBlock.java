@@ -43,7 +43,8 @@ public final class EjectorBlock extends KineticBlock {
     }
     @Override public IBlockState getStateForPlacement(World world, BlockPos pos, EnumFacing side,
             float x, float y, float z, int meta, EntityLivingBase placer, EnumHand hand) {
-        if (placer instanceof EntityPlayer player) {
+        if (placer instanceof EntityPlayer) {
+            EntityPlayer player = (EntityPlayer) placer;
             EnumFacing selected = EjectorItem.targetFacing(player.getHeldItem(hand), world, pos);
             if (selected != null) return getDefaultState().withProperty(FACING, selected);
         }
@@ -64,27 +65,38 @@ public final class EjectorBlock extends KineticBlock {
     @Override public BlockRenderLayer getRenderLayer() { return BlockRenderLayer.CUTOUT_MIPPED; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) { return SHAPE; }
     @Override public void onEntityCollision(World world, BlockPos pos, IBlockState state, Entity entity) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof EjectorTileEntity ejector) {
-            if (entity instanceof EntityItem item) ejector.acceptEntity(item);
+        TileEntity ejectorCandidate;
+        if (!world.isRemote && (ejectorCandidate = world.getTileEntity(pos)) instanceof EjectorTileEntity) {
+            EjectorTileEntity ejector = (EjectorTileEntity) ejectorCandidate;
+            if (entity instanceof EntityItem) {
+                EntityItem item = (EntityItem) entity;
+                ejector.acceptEntity(item);
+            }
             else if (entity.posY >= pos.getY() + 0.75D) ejector.requestLaunch();
         }
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float x, float y, float z) {
+        TileEntity ejectorCandidate2;
         if (side != EnumFacing.UP || player.getHeldItem(hand).getItem() == AllItems.WRENCH
-                || !(world.getTileEntity(pos) instanceof EjectorTileEntity ejector)) return false;
+                || !((ejectorCandidate2 = world.getTileEntity(pos)) instanceof EjectorTileEntity)) return false;
+        EjectorTileEntity ejector = (EjectorTileEntity) ejectorCandidate2;
         if (!world.isRemote) ejector.interact(player, hand);
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof EjectorTileEntity ejector) {
+        TileEntity ejectorCandidate3;
+        if (!world.isRemote && (ejectorCandidate3 = world.getTileEntity(pos)) instanceof EjectorTileEntity) {
+            EjectorTileEntity ejector = (EjectorTileEntity) ejectorCandidate3;
             ItemTransfer.drop(world, pos, ejector.takeAll()); ejector.dropFlights();
         }
         super.breakBlock(world, pos, state);
     }
     @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
     @Override public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
-        if (!(world.getTileEntity(pos) instanceof EjectorTileEntity ejector)) return 0;
+        TileEntity ejectorCandidate4 = world.getTileEntity(pos);
+        if (!(ejectorCandidate4 instanceof EjectorTileEntity)) return 0;
+        EjectorTileEntity ejector = (EjectorTileEntity) ejectorCandidate4;
         ItemStack stack = ejector.getStackInSlot(0);
         return stack.isEmpty() ? 0 : 1 + (int) (14.0F * stack.getCount() / stack.getMaxStackSize());
     }

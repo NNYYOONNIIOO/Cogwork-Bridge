@@ -40,7 +40,10 @@ public final class ItemVaultBlock extends BlockContainer {
         return new ExtendedBlockState(this, new IProperty<?>[]{AXIS}, new IUnlistedProperty<?>[]{CONNECTED});
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        if (!(state instanceof IExtendedBlockState extended) || !(world.getTileEntity(pos) instanceof ItemVaultTileEntity vault)) return state;
+        TileEntity vaultCandidate;
+        if (!(state instanceof IExtendedBlockState) || !((vaultCandidate = world.getTileEntity(pos)) instanceof ItemVaultTileEntity)) return state;
+        IExtendedBlockState extended = (IExtendedBlockState) state;
+        ItemVaultTileEntity vault = (ItemVaultTileEntity) vaultCandidate;
         int value = (vault.width() > 1 ? 1 : 0) << 24;
         EnumFacing.Axis axis = state.getValue(AXIS);
         for (EnumFacing face : EnumFacing.VALUES) {
@@ -62,8 +65,9 @@ public final class ItemVaultBlock extends BlockContainer {
         return extended.withProperty(CONNECTED, value);
     }
     private static boolean connected(IBlockAccess world, ItemVaultTileEntity vault, BlockPos other) {
-        return world.getTileEntity(other) instanceof ItemVaultTileEntity neighbor
-                && vault.axis() == neighbor.axis() && vault.controllerPos().equals(neighbor.controllerPos());
+        TileEntity neighborCandidate = world.getTileEntity(other);
+        return neighborCandidate instanceof ItemVaultTileEntity
+                && vault.axis() == ((ItemVaultTileEntity) neighborCandidate).axis() && vault.controllerPos().equals(((ItemVaultTileEntity) neighborCandidate).controllerPos());
     }
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(AXIS) == EnumFacing.Axis.X ? 0 : 1; }
     @Override public IBlockState getStateFromMeta(int meta) {
@@ -90,7 +94,9 @@ public final class ItemVaultBlock extends BlockContainer {
         VaultConnectivity.markAround(world, pos);
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof ItemVaultTileEntity vault) {
+        TileEntity vaultCandidate2;
+        if (!world.isRemote && (vaultCandidate2 = world.getTileEntity(pos)) instanceof ItemVaultTileEntity) {
+            ItemVaultTileEntity vault = (ItemVaultTileEntity) vaultCandidate2;
             for (int slot = 0; slot < vault.ownInventory().getSlots(); slot++)
                 ItemTransfer.drop(world, pos, vault.ownInventory().extractItem(slot, 64, false));
         }
@@ -99,6 +105,7 @@ public final class ItemVaultBlock extends BlockContainer {
     }
     @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
     @Override public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
-        return world.getTileEntity(pos) instanceof ItemVaultTileEntity vault ? vault.comparatorLevel() : 0;
+        TileEntity vaultCandidate3 = world.getTileEntity(pos);
+        return vaultCandidate3 instanceof ItemVaultTileEntity ? ((ItemVaultTileEntity) vaultCandidate3).comparatorLevel() : 0;
     }
 }

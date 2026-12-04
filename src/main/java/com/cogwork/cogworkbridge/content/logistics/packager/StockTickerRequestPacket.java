@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import net.minecraft.inventory.Container;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -22,15 +23,19 @@ public final class StockTickerRequestPacket implements IMessage {
         @Override public IMessage onMessage(StockTickerRequestPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (!(player.openContainer instanceof StockTickerContainer container) || container.windowId != message.window
-                        || !container.canInteractWith(player) || message.item.isEmpty() || message.amount <= 0 || message.amount > 4096
+                Container containerCandidate = player.openContainer;
+                if (!(containerCandidate instanceof StockTickerContainer) || ((StockTickerContainer) containerCandidate).windowId != message.window
+                        || !((StockTickerContainer) containerCandidate).canInteractWith(player) || message.item.isEmpty() || message.amount <= 0 || message.amount > 4096
                         || message.address.length() > 25) return;
+                StockTickerContainer container = (StockTickerContainer) containerCandidate;
                 net.minecraft.tileentity.TileEntity target = player.world.getTileEntity(container.position());
-                if (target instanceof RedstoneRequesterTileEntity requester) {
+                if (target instanceof RedstoneRequesterTileEntity) {
+                    RedstoneRequesterTileEntity requester = (RedstoneRequesterTileEntity) target;
                     requester.configure(message.item, message.amount, message.address);
                     return;
                 }
-                if (!(target instanceof StockTickerTileEntity ticker)) return;
+                if (!(target instanceof StockTickerTileEntity)) return;
+                StockTickerTileEntity ticker = (StockTickerTileEntity) target;
                 ItemStack held = player.getHeldItemMainhand();
                 if (held.getItem() instanceof RedstoneRequesterItem) {
                     net.minecraft.nbt.NBTTagCompound tag = held.hasTagCompound() ? held.getTagCompound() : new net.minecraft.nbt.NBTTagCompound();

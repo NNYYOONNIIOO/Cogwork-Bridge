@@ -94,7 +94,8 @@ public final class FluidTankModels {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            if (state instanceof IExtendedBlockState extended) {
+            if (state instanceof IExtendedBlockState) {
+                IExtendedBlockState extended = (IExtendedBlockState) state;
                 IBakedModel model = models.get(extended.getValue(FluidTankBlock.MODEL));
                 if (model != null) {
                     // 1.21 culls the faces between members of the same tank, even

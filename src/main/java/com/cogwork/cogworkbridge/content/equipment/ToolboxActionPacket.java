@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import net.minecraft.tileentity.TileEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.math.BlockPos;
@@ -23,8 +24,10 @@ public final class ToolboxActionPacket implements IMessage {
                 if (message.hotbar < 0 || message.hotbar >= 9) return;
                 if (message.action == 1) { ToolboxLinks.detach(player, message.hotbar, true); return; }
                 BlockPos pos = BlockPos.fromLong(message.pos);
+                TileEntity boxCandidate;
                 if (!player.world.isBlockLoaded(pos) || player.getDistanceSq(pos) >= 100D
-                        || !(player.world.getTileEntity(pos) instanceof ToolboxTileEntity box)) return;
+                        || !((boxCandidate = player.world.getTileEntity(pos)) instanceof ToolboxTileEntity)) return;
+                ToolboxTileEntity box = (ToolboxTileEntity) boxCandidate;
                 if (message.action == 0) ToolboxLinks.equip(player, box, message.compartment, message.hotbar);
                 if (message.action == 2) ToolboxLinks.deposit(player, box);
             });

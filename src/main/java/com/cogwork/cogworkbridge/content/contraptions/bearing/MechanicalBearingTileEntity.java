@@ -365,7 +365,8 @@ public class MechanicalBearingTileEntity extends KineticTileEntity {
                     break;
                 }
                 net.minecraft.tileentity.TileEntity tile = world.getTileEntity(predecessor);
-                if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleTileEntity valve && valve.isTurning()) {
+                if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleTileEntity && ((com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleTileEntity) tile).isTurning()) {
+                    com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleTileEntity valve = (com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleTileEntity) tile;
                     float sourceSpeed = valve.generatedSpeed();
                     if (sourceSpeed != 0.0F) {
                         found = true;
@@ -379,7 +380,8 @@ public class MechanicalBearingTileEntity extends KineticTileEntity {
                     }
                     break;
                 }
-                if (tile instanceof SequencedGearshiftTileEntity sequencer) {
+                if (tile instanceof SequencedGearshiftTileEntity) {
+                    SequencedGearshiftTileEntity sequencer = (SequencedGearshiftTileEntity) tile;
                     EnumFacing input = sequencer.getInputFace();
                     SequencerInstruction instruction = sequencer.getActiveInstruction();
                     float outputSpeed = sequencer.getSpeed() * sequencer.getOutputModifier();
@@ -408,12 +410,16 @@ public class MechanicalBearingTileEntity extends KineticTileEntity {
     }
 
     private boolean canPlaceOnStop() {
-        return switch (rotationMode) {
-            case ROTATE_PLACE -> true;
-            case ROTATE_PLACE_RETURNED ->
-                    Math.abs(ContraptionTransform.shortestDelta(angleDegrees, 0.0D)) < 22.5D;
-            case ROTATE_NEVER_PLACE -> false;
-        };
+        switch (rotationMode) {
+            case ROTATE_PLACE:
+                return true;
+            case ROTATE_PLACE_RETURNED:
+                return Math.abs(ContraptionTransform.shortestDelta(angleDegrees, 0.0D)) < 22.5D;
+            case ROTATE_NEVER_PLACE:
+                return false;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     private void recoverLoadedContraption() {
@@ -540,9 +546,10 @@ public class MechanicalBearingTileEntity extends KineticTileEntity {
             return null;
         }
         net.minecraft.entity.Entity entity = world.getEntityByID(contraptionEntityId);
-        if (entity instanceof BearingContraptionEntity candidate
-                && candidate.getBearingPos().equals(pos)
-                && candidate.hasContraptionData()) {
+        if (entity instanceof BearingContraptionEntity
+                && ((BearingContraptionEntity) entity).getBearingPos().equals(pos)
+                && ((BearingContraptionEntity) entity).hasContraptionData()) {
+                    BearingContraptionEntity candidate = (BearingContraptionEntity) entity;
             rememberContraptionEntity(candidate);
             return candidate;
         }

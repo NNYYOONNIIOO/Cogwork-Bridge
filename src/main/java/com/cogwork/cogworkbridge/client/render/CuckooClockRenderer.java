@@ -20,7 +20,14 @@ public final class CuckooClockRenderer extends TileEntitySpecialRenderer<CuckooC
         // This half-shaft model occupies the side opposite to its facing property.
         RotatingModelRenderer.renderRotated(tile.getWorld(),tile.getPos(),AllBlocks.MECHANICAL_BEARING_SHAFT.getDefaultState().withProperty(RenderPartBlock.FACING,face),face.getAxis(),RotatingModelRenderer.kineticAngle(tile,partial));
         GlStateManager.translate(.5,.5,.5);
-        GlStateManager.rotate(switch(face){case NORTH -> -90F;case EAST -> 180F;case SOUTH -> 90F;default -> 0F;},0,1,0);
+        float rotation;
+        switch (face) {
+            case NORTH: rotation = -90F; break;
+            case EAST: rotation = 180F; break;
+            case SOUTH: rotation = 90F; break;
+            default: rotation = 0F; break;
+        }
+        GlStateManager.rotate(rotation,0,1,0);
         GlStateManager.translate(-.5,-.5,-.5);
         hand(AllBlocks.CUCKOO_HOUR,tile.hour(partial)); hand(AllBlocks.CUCKOO_MINUTE,tile.minute(partial));
         float angle=0; int type=tile.animation(); float value=tile.progress(partial); int step=type==3?3:15;

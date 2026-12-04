@@ -113,8 +113,9 @@ public abstract class KineticBlock extends Block implements ITileEntityProvider 
                 continue;
             }
             IBlockState neighbour = world.getBlockState(neighbourPos);
-            if (!(neighbour.getBlock() instanceof KineticBlock kinetic)
-                    || !kinetic.canConnectShaftTowards(world, neighbourPos,
+            Block kineticCandidate = neighbour.getBlock();
+            if (!(kineticCandidate instanceof KineticBlock)
+                    || !((KineticBlock) kineticCandidate).canConnectShaftTowards(world, neighbourPos,
                             neighbour, side.getOpposite())) {
                 continue;
             }

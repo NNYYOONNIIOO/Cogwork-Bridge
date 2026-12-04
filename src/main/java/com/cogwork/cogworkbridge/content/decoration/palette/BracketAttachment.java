@@ -49,8 +49,14 @@ public final class BracketAttachment {
         if (!type.equals("shaft") && !type.equals("cog") && !type.equals("pipe")) { present = false; type = "shaft"; }
     }
     @Nullable public static BracketAttachment of(TileEntity tile) {
-        if (tile instanceof KineticTileEntity kinetic) return kinetic.bracket();
-        if (tile instanceof FluidPipeTileEntity pipe) return pipe.bracket();
+        if (tile instanceof KineticTileEntity) {
+            KineticTileEntity kinetic = (KineticTileEntity) tile;
+            return kinetic.bracket();
+        }
+        if (tile instanceof FluidPipeTileEntity) {
+            FluidPipeTileEntity pipe = (FluidPipeTileEntity) tile;
+            return pipe.bracket();
+        }
         return null;
     }
     public static void changed(TileEntity tile) {
@@ -72,8 +78,12 @@ public final class BracketAttachment {
             BracketAttachment attachment = of(tile); EnumFacing.Axis axis; String kind;
             if (attachment == null) return EnumActionResult.PASS;
             if (target.getClass() == ShaftBlock.class) { axis = ((KineticBlock) target).getAxis(state); kind = "shaft"; }
-            else if (target instanceof CogwheelBlock cog && !cog.isLarge()) { axis = cog.getAxis(state); kind = "cog"; }
-            else if (target.getClass() == FluidPipeBlock.class && tile instanceof FluidPipeTileEntity pipe && pipe.getStraightAxis() != null) {
+            else if (target instanceof CogwheelBlock && !((CogwheelBlock) target).isLarge()) {
+                CogwheelBlock cog = (CogwheelBlock) target;
+                axis = cog.getAxis(state); kind = "cog";
+            }
+            else if (target.getClass() == FluidPipeBlock.class && tile instanceof FluidPipeTileEntity && ((FluidPipeTileEntity) tile).getStraightAxis() != null) {
+                FluidPipeTileEntity pipe = (FluidPipeTileEntity) tile;
                 axis = pipe.getStraightAxis(); kind = "pipe";
             } else return EnumActionResult.PASS;
             if (!player.canPlayerEdit(pos, side, player.getHeldItem(hand)) || !world.isBlockModifiable(player, pos)) return EnumActionResult.FAIL;

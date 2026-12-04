@@ -80,14 +80,22 @@ public final class MechanicalDrillBlock extends KineticBlock {
 
     @Override
     public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING)) {
-            case DOWN -> new AxisAlignedBB(0, 0.25D, 0, 1, 1, 1);
-            case UP -> new AxisAlignedBB(0, 0, 0, 1, 0.75D, 1);
-            case NORTH -> new AxisAlignedBB(0, 0, 0.25D, 1, 1, 1);
-            case SOUTH -> new AxisAlignedBB(0, 0, 0, 1, 1, 0.75D);
-            case WEST -> new AxisAlignedBB(0.25D, 0, 0, 1, 1, 1);
-            case EAST -> new AxisAlignedBB(0, 0, 0, 0.75D, 1, 1);
-        };
+        switch (state.getValue(FACING)) {
+            case DOWN:
+                return new AxisAlignedBB(0, 0.25D, 0, 1, 1, 1);
+            case UP:
+                return new AxisAlignedBB(0, 0, 0, 1, 0.75D, 1);
+            case NORTH:
+                return new AxisAlignedBB(0, 0, 0.25D, 1, 1, 1);
+            case SOUTH:
+                return new AxisAlignedBB(0, 0, 0, 1, 1, 0.75D);
+            case WEST:
+                return new AxisAlignedBB(0.25D, 0, 0, 1, 1, 1);
+            case EAST:
+                return new AxisAlignedBB(0, 0, 0, 0.75D, 1, 1);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     @Override
@@ -109,7 +117,8 @@ public final class MechanicalDrillBlock extends KineticBlock {
             return;
         }
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof MechanicalDrillTileEntity drill && drill.getSpeed() != 0.0F) {
+        if (tile instanceof MechanicalDrillTileEntity && ((MechanicalDrillTileEntity) tile).getSpeed() != 0.0F) {
+            MechanicalDrillTileEntity drill = (MechanicalDrillTileEntity) tile;
             float speed = Math.abs(drill.getSpeed());
             float damage = MathHelper.clamp(Math.min(speed / 16.0F, 2.0F)
                     + Math.min(speed / 32.0F, 4.0F)
@@ -121,7 +130,8 @@ public final class MechanicalDrillBlock extends KineticBlock {
     @Override
     public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block, BlockPos fromPos) {
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof MechanicalDrillTileEntity drill) {
+        if (tile instanceof MechanicalDrillTileEntity) {
+            MechanicalDrillTileEntity drill = (MechanicalDrillTileEntity) tile;
             drill.wakeBreaker();
         }
     }

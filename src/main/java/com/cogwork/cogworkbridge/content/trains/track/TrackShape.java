@@ -31,15 +31,22 @@ public enum TrackShape implements IStringSerializable {
     }
     public boolean contains(TrackShape axis) {
         if (this == axis) return true;
-        return switch (this) {
-            case CR_O -> axis == XO || axis == ZO;
-            case CR_D -> axis == PD || axis == ND;
-            case CR_PDX -> axis == PD || axis == XO;
-            case CR_PDZ -> axis == PD || axis == ZO;
-            case CR_NDX -> axis == ND || axis == XO;
-            case CR_NDZ -> axis == ND || axis == ZO;
-            default -> false;
-        };
+        switch (this) {
+            case CR_O:
+                return axis == XO || axis == ZO;
+            case CR_D:
+                return axis == PD || axis == ND;
+            case CR_PDX:
+                return axis == PD || axis == XO;
+            case CR_PDZ:
+                return axis == PD || axis == ZO;
+            case CR_NDX:
+                return axis == ND || axis == XO;
+            case CR_NDZ:
+                return axis == ND || axis == ZO;
+            default:
+                return false;
+        }
     }
     @Override public String getName() { return name().toLowerCase(java.util.Locale.ROOT); }
     public static TrackShape byMeta(int meta) {

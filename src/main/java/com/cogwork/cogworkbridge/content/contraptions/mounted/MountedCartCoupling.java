@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.mounted;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockRailBase;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.MoverType;
@@ -76,31 +77,49 @@ public final class MountedCartCoupling {
         if (BlockRailBase.isRailBlock(world, railPos.down())) railPos = railPos.down();
         if (!world.isBlockLoaded(railPos)) return null;
         IBlockState state = world.getBlockState(railPos);
-        if (!(state.getBlock() instanceof BlockRailBase rail)) return null;
-        return switch (rail.getRailDirection(world, railPos, state, cart)) {
-            case NORTH_SOUTH -> new Vec3d(0D, 0D, 1D);
-            case EAST_WEST -> new Vec3d(1D, 0D, 0D);
-            case ASCENDING_EAST -> new Vec3d(1D, 1D, 0D).normalize();
-            case ASCENDING_WEST -> new Vec3d(-1D, 1D, 0D).normalize();
-            case ASCENDING_NORTH -> new Vec3d(0D, 1D, -1D).normalize();
-            case ASCENDING_SOUTH -> new Vec3d(0D, 1D, 1D).normalize();
-            case NORTH_EAST, SOUTH_WEST -> new Vec3d(1D, 0D, 1D).normalize();
-            case NORTH_WEST, SOUTH_EAST -> new Vec3d(1D, 0D, -1D).normalize();
-        };
+        Block railCandidate = state.getBlock();
+        if (!(railCandidate instanceof BlockRailBase)) return null;
+        BlockRailBase rail = (BlockRailBase) railCandidate;
+        switch (rail.getRailDirection(world, railPos, state, cart)) {
+            case NORTH_SOUTH:
+                return new Vec3d(0D, 0D, 1D);
+            case EAST_WEST:
+                return new Vec3d(1D, 0D, 0D);
+            case ASCENDING_EAST:
+                return new Vec3d(1D, 1D, 0D).normalize();
+            case ASCENDING_WEST:
+                return new Vec3d(-1D, 1D, 0D).normalize();
+            case ASCENDING_NORTH:
+                return new Vec3d(0D, 1D, -1D).normalize();
+            case ASCENDING_SOUTH:
+                return new Vec3d(0D, 1D, 1D).normalize();
+            case NORTH_EAST:
+            case SOUTH_WEST:
+                return new Vec3d(1D, 0D, 1D).normalize();
+            case NORTH_WEST:
+            case SOUTH_EAST:
+                return new Vec3d(1D, 0D, -1D).normalize();
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     private static double maxSpeed(EntityMinecart cart, Vec3d position) {
         World world = cart.world;
         BlockPos railPos = new BlockPos(position);
         if (BlockRailBase.isRailBlock(world, railPos.down())) railPos = railPos.down();
-        if (world.isBlockLoaded(railPos) && world.getBlockState(railPos).getBlock() instanceof BlockRailBase rail)
-            return Math.max(0D, Math.min(cart.getCurrentCartSpeedCapOnRail(), rail.getRailMaxSpeed(world, cart, railPos)));
+        Block railCandidate2;
+        if (world.isBlockLoaded(railPos) && (railCandidate2 = world.getBlockState(railPos).getBlock()) instanceof BlockRailBase)
+            {
+                BlockRailBase rail = (BlockRailBase) railCandidate2;
+                return Math.max(0D, Math.min(cart.getCurrentCartSpeedCapOnRail(), rail.getRailMaxSpeed(world, cart, railPos)));
+            }
         return Math.max(0D, cart.getMaxCartSpeedOnRail());
     }
 
     private static boolean canAddMotion(EntityMinecart cart) {
-        return !(cart instanceof EntityMinecartFurnace furnace)
-                || Math.abs(furnace.pushX) < 1.0E-7D && Math.abs(furnace.pushZ) < 1.0E-7D;
+        return !(cart instanceof EntityMinecartFurnace)
+                || Math.abs(((EntityMinecartFurnace) cart).pushX) < 1.0E-7D && Math.abs(((EntityMinecartFurnace) cart).pushZ) < 1.0E-7D;
     }
 
     private static Vec3d motion(EntityMinecart cart) { return new Vec3d(cart.motionX, cart.motionY, cart.motionZ); }

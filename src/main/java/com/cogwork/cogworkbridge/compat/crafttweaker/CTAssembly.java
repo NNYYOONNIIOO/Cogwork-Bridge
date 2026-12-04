@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.compat.crafttweaker;
 
+import com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes;
+import net.minecraft.item.ItemStack;
 import com.cogwork.cogworkbridge.content.processing.*;
 import crafttweaker.annotations.ModOnly;
 import crafttweaker.annotations.ZenRegister;
@@ -29,8 +31,8 @@ public final class CTAssembly {
         }
         CTRecipes.require(Double.isFinite(sum), "Total weight is too large");
         for (int i = 0; i < outputs.length; i++) results.add(new AssemblyLineRecipes.Output(CTRecipes.output(outputs[i]), (float) (weights[i] / sum)));
-        var item = CTRecipes.output(transitional); CTRecipes.require(item.getCount() == 1, "Transitional item count must be 1");
-        var line = new ScriptedAssemblyRecipes.Line(RecipeControl.id(name), CTRecipes.ingredient(input, true), item, operations, loops, results);
+        ItemStack item = CTRecipes.output(transitional); CTRecipes.require(item.getCount() == 1, "Transitional item count must be 1");
+        ScriptedAssemblyRecipes.Line line = new ScriptedAssemblyRecipes.Line(RecipeControl.id(name), CTRecipes.ingredient(input, true), item, operations, loops, results);
         CTRecipes.change("add assembly " + line.id(), () -> ScriptedAssemblyRecipes.add(line));
     }
 }

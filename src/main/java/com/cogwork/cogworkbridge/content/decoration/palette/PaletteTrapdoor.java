@@ -28,11 +28,13 @@ public class PaletteTrapdoor extends BlockTrapDoor {
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(FACING).getHorizontalIndex() | (state.getValue(HALF) == DoorHalf.TOP ? 4 : 0); }
     @Override public IBlockState getActualState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        return tile instanceof DoorStateTile door ? state.withProperty(OPEN, door.open) : state;
+        return tile instanceof DoorStateTile ? state.withProperty(OPEN, ((DoorStateTile) tile).open) : state;
     }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) { return super.getBoundingBox(getActualState(state, world, pos), world, pos); }
     @Override public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, net.minecraft.entity.EntityLivingBase placer, net.minecraft.item.ItemStack stack) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof DoorStateTile door) {
+        TileEntity doorCandidate;
+        if (!world.isRemote && (doorCandidate = world.getTileEntity(pos)) instanceof DoorStateTile) {
+            DoorStateTile door = (DoorStateTile) doorCandidate;
             door.powered = world.isBlockPowered(pos); door.open = door.powered; door.changed();
         }
     }
@@ -41,14 +43,16 @@ public class PaletteTrapdoor extends BlockTrapDoor {
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing face, float x, float y, float z) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof DoorStateTile door)) return false;
+        if (!(tile instanceof DoorStateTile)) return false;
+        DoorStateTile door = (DoorStateTile) tile;
         if (!world.isRemote) { door.open = !door.open; door.changed(); playSound(player, world, pos, door.open); }
         return true;
     }
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, Block from, BlockPos fromPos) {
         if (world.isRemote) return;
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof DoorStateTile door)) return;
+        if (!(tile instanceof DoorStateTile)) return;
+        DoorStateTile door = (DoorStateTile) tile;
         boolean powered = world.isBlockPowered(pos);
         if (powered != door.powered) { door.powered = powered; door.open = powered; door.changed(); playSound(null, world, pos, powered); }
     }

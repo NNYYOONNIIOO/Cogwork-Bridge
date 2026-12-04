@@ -34,7 +34,8 @@ public final class CopycatModels {
     private CopycatModels() { }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
         for (ResourceLocation key : new ArrayList<>(event.getModelRegistry().getKeys())) {
-            if (!(key instanceof ModelResourceLocation model) || model.getVariant().equals("inventory") || !Reference.MOD_ID.equals(model.getNamespace())) continue;
+            if (!(key instanceof ModelResourceLocation) || ((ModelResourceLocation) key).getVariant().equals("inventory") || !Reference.MOD_ID.equals(((ModelResourceLocation) key).getNamespace())) continue;
+            ModelResourceLocation model = (ModelResourceLocation) key;
             if (!model.getPath().equals("copycat_panel") && !model.getPath().equals("copycat_step")) continue;
             IBakedModel original = event.getModelRegistry().getObject(model);
             if (original != null) event.getModelRegistry().putObject(model, new CopycatModel(original));
@@ -44,7 +45,8 @@ public final class CopycatModels {
         event.getBlockColors().registerBlockColorHandler((state, access, pos, tint) -> {
             if (access == null || pos == null) return 0xffffff;
             TileEntity tile = access.getTileEntity(pos);
-            if (!(tile instanceof CopycatTile copycat) || copycat.material().getBlock() == Blocks.AIR) return 0xffffff;
+            if (!(tile instanceof CopycatTile) || ((CopycatTile) tile).material().getBlock() == Blocks.AIR) return 0xffffff;
+            CopycatTile copycat = (CopycatTile) tile;
             return event.getBlockColors().colorMultiplier(copycat.material(), access, pos, tint);
         }, BlockFamily.get("copycat_panel"), BlockFamily.get("copycat_step"));
     }
@@ -53,12 +55,12 @@ public final class CopycatModels {
         CopycatModel(IBakedModel model) { super(model); }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
             BlockRenderLayer layer = MinecraftForgeClient.getRenderLayer();
-            IBlockState material = state instanceof IExtendedBlockState extended ? extended.getValue(CopycatBlock.MATERIAL) : null;
+            IBlockState material = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(CopycatBlock.MATERIAL) : null;
             if (material == null || material.getBlock() == Blocks.AIR) {
                 return layer == null || layer == BlockRenderLayer.CUTOUT ? originalModel.getQuads(state, side, random) : Collections.emptyList();
             }
             if (layer != null && !material.getBlock().canRenderInLayer(material, layer)) return Collections.emptyList();
-            IBlockState modelState = material instanceof IExtendedBlockState extended ? extended.getClean() : material;
+            IBlockState modelState = material instanceof IExtendedBlockState ? ((IExtendedBlockState) material).getClean() : material;
             IBakedModel source = Minecraft.getMinecraft().getBlockRendererDispatcher().getModelForState(modelState);
             if (state.getBlock() instanceof CopycatBlock.Panel && material.getBlock() instanceof net.minecraft.block.BlockTrapDoor)
                 return source.getQuads(material, side, random);
@@ -70,7 +72,7 @@ public final class CopycatModels {
             }
             if (side != null) return Collections.emptyList();
             AxisAlignedBB bounds = ((CopycatBlock) state.getBlock()).bounds(state);
-            Integer hidden = state instanceof IExtendedBlockState extended ? extended.getValue(CopycatBlock.OCCLUSION) : null;
+            Integer hidden = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(CopycatBlock.OCCLUSION) : null;
             int occlusion = hidden == null ? 0 : hidden;
             List<BakedQuad> output = new ArrayList<>();
             for (EnumFacing face : EnumFacing.VALUES)

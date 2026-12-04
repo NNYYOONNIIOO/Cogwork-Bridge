@@ -54,7 +54,7 @@ public final class CreativeFluidTankTileEntity extends FluidTankTileEntity {
 
     @Nullable private CreativeFluidTankTileEntity controller() {
         FluidTankTileEntity root = getControllerTile();
-        return root instanceof CreativeFluidTankTileEntity creative ? creative : null;
+        return root instanceof CreativeFluidTankTileEntity ? ((CreativeFluidTankTileEntity) root) : null;
     }
 
     @Nullable FluidStack getRawSelected() { return selectedFluid; }

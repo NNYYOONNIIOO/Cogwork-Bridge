@@ -41,8 +41,13 @@ public final class CartAssemblerBlock extends BlockRailBase {
         return new ExtendedBlockState(this, new IProperty<?>[]{SHAPE}, new IUnlistedProperty<?>[]{VISUAL});
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        if (state instanceof IExtendedBlockState extended && world.getTileEntity(pos) instanceof CartAssemblerTileEntity tile)
-            return extended.withProperty(VISUAL, tile.getRailType() + (tile.isPowered() ? 5 : 0));
+        TileEntity tileCandidate;
+        if (state instanceof IExtendedBlockState && (tileCandidate = world.getTileEntity(pos)) instanceof CartAssemblerTileEntity)
+            {
+                IExtendedBlockState extended = (IExtendedBlockState) state;
+                CartAssemblerTileEntity tile = (CartAssemblerTileEntity) tileCandidate;
+                return extended.withProperty(VISUAL, tile.getRailType() + (tile.isPowered() ? 5 : 0));
+            }
         return state;
     }
     @Override public IBlockState getStateFromMeta(int meta) { return getDefaultState().withProperty(SHAPE, (meta & 1) != 0 ? EnumRailDirection.EAST_WEST : EnumRailDirection.NORTH_SOUTH); }
@@ -54,7 +59,9 @@ public final class CartAssemblerBlock extends BlockRailBase {
     @Override public PropertyEnum<EnumRailDirection> getShapeProperty() { return SHAPE; }
     @Override public boolean canMakeSlopes(IBlockAccess world, BlockPos pos) { return false; }
     @Override public void onMinecartPass(World world, EntityMinecart cart, BlockPos pos) {
-        if (world.isRemote || !(world.getTileEntity(pos) instanceof CartAssemblerTileEntity assembler)) return;
+        TileEntity assemblerCandidate;
+        if (world.isRemote || !((assemblerCandidate = world.getTileEntity(pos)) instanceof CartAssemblerTileEntity)) return;
+        CartAssemblerTileEntity assembler = (CartAssemblerTileEntity) assemblerCandidate;
         if (assembler.getRailType() == 4)
             ControllerRailBlock.applyToMinecart(world, cart, pos, assembler.getRailState(world.getBlockState(pos)),
                     ControllerRailBlock.power(world, pos));
@@ -65,7 +72,11 @@ public final class CartAssemblerBlock extends BlockRailBase {
     @Override public void getDrops(net.minecraft.util.NonNullList<ItemStack> drops, IBlockAccess world, BlockPos pos,
                                    IBlockState state, int fortune) {
         super.getDrops(drops, world, pos, state, fortune);
-        if (world.getTileEntity(pos) instanceof CartAssemblerTileEntity assembler) drops.add(assembler.getRailDrop());
+        TileEntity assemblerCandidate2 = world.getTileEntity(pos);
+        if (assemblerCandidate2 instanceof CartAssemblerTileEntity) {
+            CartAssemblerTileEntity assembler = (CartAssemblerTileEntity) assemblerCandidate2;
+            drops.add(assembler.getRailDrop());
+        }
     }
     @Override public boolean isOpaqueCube(IBlockState state) { return false; }
     @Override public boolean isFullCube(IBlockState state) { return false; }
@@ -86,7 +97,9 @@ public final class CartAssemblerBlock extends BlockRailBase {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                               EnumHand hand, EnumFacing side, float x, float y, float z) {
         ItemStack held = player.getHeldItem(hand);
-        if (!(world.getTileEntity(pos) instanceof CartAssemblerTileEntity assembler)) return false;
+        TileEntity assemblerCandidate3 = world.getTileEntity(pos);
+        if (!(assemblerCandidate3 instanceof CartAssemblerTileEntity)) return false;
+        CartAssemblerTileEntity assembler = (CartAssemblerTileEntity) assemblerCandidate3;
         return assembler.changeRail(player, held);
     }
 }

@@ -3,6 +3,7 @@ package com.cogwork.cogworkbridge.client;
 import com.cogwork.cogworkbridge.content.equipment.WorldshaperItem;
 import com.cogwork.cogworkbridge.content.equipment.WorldshaperPacket;
 import com.cogwork.cogworkbridge.network.ModNetwork;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
@@ -45,7 +46,7 @@ public final class WorldshaperScreen extends GuiScreen {
         for (int candidate : TOOLS[shape]) if (tool == candidate) supported = true;
         if (!supported) tool = TOOLS[shape][0];
         left = (width - 234) / 2 - 10; top = (height - 103) / 2;
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         buttonList.clear();
         for (int i = 0; i < 6; i++) buttonList.add(new CreateIconButton(10 + i, left + 158 + i % 3 * 18, top + 21 + i / 3 * 18,
                 i < 4 ? i : i - 4, i < 4 ? 6 : 7));
@@ -63,8 +64,8 @@ public final class WorldshaperScreen extends GuiScreen {
     }
     private void labels() {
         for (GuiButton button : buttonList) {
-            if (button instanceof CreateIconButton icon)
-                icon.setSelected(button.id == 10 + pattern || button.id == 20 + tool
+            if (button instanceof CreateIconButton)
+                ((CreateIconButton) button).setSelected(button.id == 10 + pattern || button.id == 20 + tool
                         || shape < 3 && button.id == 30 + placement);
         }
     }
@@ -143,7 +144,7 @@ public final class WorldshaperScreen extends GuiScreen {
             String value = Integer.toString(values[i]);
             fontRenderer.drawStringWithShadow(value, left + 65 + i * 20 - fontRenderer.getStringWidth(value) / 2, top + 45, 0xffffff);
         }
-        var state = WorldshaperItem.selected(mc.player.getHeldItem(hand));
+        IBlockState state = WorldshaperItem.selected(mc.player.getHeldItem(hand));
         if (state != null) itemRender.renderItemAndEffectIntoGUI(new ItemStack(Item.getItemFromBlock(state.getBlock()), 1, state.getBlock().getMetaFromState(state)), left + 20, top + 30);
         super.drawScreen(mouseX, mouseY, partial);
         if (shape >= 3) {
@@ -184,7 +185,7 @@ public final class WorldshaperScreen extends GuiScreen {
     }
     @Override public void onGuiClosed() {
         if (loaded && mc.player != null) save();
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         super.onGuiClosed();
     }
     @Override public boolean doesGuiPauseGame() { return false; }

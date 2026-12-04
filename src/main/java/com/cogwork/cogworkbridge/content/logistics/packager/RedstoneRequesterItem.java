@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.content.fluids.ListFilterGuiHandler;
 import net.minecraft.block.Block;
@@ -30,8 +31,9 @@ public final class RedstoneRequesterItem extends StockLinkItem {
     @Override public EnumActionResult onItemUseFirst(EntityPlayer player, World world, BlockPos pos,
             EnumFacing face, float x, float y, float z, EnumHand hand) {
         if (!player.isSneaking() && hand == EnumHand.MAIN_HAND && world.getTileEntity(pos) instanceof StockTickerTileEntity) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof StockTickerTileEntity ticker
-                    && !LogisticsNetworkSecurity.mayInteract(world, ticker.getNetwork(), player)) {
+            TileEntity tickerCandidate;
+            if (!world.isRemote && (tickerCandidate = world.getTileEntity(pos)) instanceof StockTickerTileEntity
+                    && !LogisticsNetworkSecurity.mayInteract(world, ((StockTickerTileEntity) tickerCandidate).getNetwork(), player)) {
                 player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation("cogworkbridge.stock_ticker.locked"), true); return EnumActionResult.SUCCESS;
             }
             if (!world.isRemote) player.openGui(CogworkBridge.instance, ListFilterGuiHandler.STOCK_TICKER_GUI,

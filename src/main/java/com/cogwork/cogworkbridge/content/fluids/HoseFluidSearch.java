@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import java.util.Objects;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
 import net.minecraft.block.state.IBlockState;
@@ -160,8 +161,9 @@ final class HoseFluidSearch {
         World world = owner.getWorld();
         BlockPos target = sources.poll().pos();
         IBlockState state = world.getBlockState(target);
-        FluidStack drained = state.getBlock() instanceof IFluidBlock block
-                ? block.drain(world, target, true)
+        Block blockCandidate;
+        FluidStack drained = (blockCandidate = state.getBlock()) instanceof IFluidBlock
+                ? ((IFluidBlock) blockCandidate).drain(world, target, true)
                 : world.setBlockState(target, Blocks.AIR.getDefaultState(), 3) ? available : null;
         if (drained != null && drained.amount > 0) {
             resetFillSearch();
@@ -360,7 +362,8 @@ final class HoseFluidSearch {
         if (world == null || !world.isBlockLoaded(pos)) return null;
         IBlockState state = world.getBlockState(pos);
         Block block = state.getBlock();
-        if (block instanceof IFluidBlock fluidBlock) {
+        if (block instanceof IFluidBlock) {
+            IFluidBlock fluidBlock = (IFluidBlock) block;
             return fluidBlock.canDrain(world, pos) ? fluidBlock.drain(world, pos, false) : null;
         }
         Fluid fluid = fluidAt(world, pos);
@@ -376,7 +379,8 @@ final class HoseFluidSearch {
         if (sound == null) sound = pulling ? SoundEvents.ITEM_BUCKET_FILL : SoundEvents.ITEM_BUCKET_EMPTY;
         world.playSound(null, pos, sound, SoundCategory.BLOCKS, 0.3F, 1.0F);
         Block block = fluid.getBlock();
-        if (block != null && world instanceof WorldServer server) {
+        if (block != null && world instanceof WorldServer) {
+            WorldServer server = (WorldServer) world;
             server.spawnParticle(EnumParticleTypes.BLOCK_CRACK,
                     pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
                     20, 0.25D, 0.25D, 0.25D, 0.25D,
@@ -384,5 +388,36 @@ final class HoseFluidSearch {
         }
     }
 
-    private record Entry(BlockPos pos, int distance) { }
+    private static final class Entry {
+        private final BlockPos pos;
+        private final int distance;
+
+        private Entry(BlockPos pos, int distance) {
+            this.pos = pos;
+            this.distance = distance;
+        }
+
+        public BlockPos pos() { return pos; }
+        public int distance() { return distance; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Entry)) return false;
+            Entry other = (Entry) obj;
+            return Objects.equals(pos, other.pos)
+                    && distance == other.distance;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            return 31 * result + distance;
+        }
+
+        @Override
+        public String toString() {
+            return "Entry[pos=" + pos + ", distance=" + distance + "]";
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.registry;
 
+import com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.content.contraptions.glue.SuperGlueItem;
 import com.cogwork.cogworkbridge.content.contraptions.mounted.MinecartContraptionItem;
@@ -33,7 +34,7 @@ public final class AllItems {
     public static final com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem[] RARE_PACKAGES = registerRarePackages();
     private static com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem[] registerRarePackages() {
         String[] names = {"creeper", "darcy", "evan", "jinx", "kryppers", "simi", "starlotte", "thunder", "up", "vector"};
-        var items = new com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem[names.length];
+        PackageItem[] items = new com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem[names.length];
         for (int i = 0; i < names.length; i++) items[i] = register("rare_" + names[i] + "_package", new com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem(12, 10, true));
         return items;
     }
@@ -135,8 +136,8 @@ public final class AllItems {
         }
         event.getRegistry().register(PACKAGE_FILTER);
         event.getRegistry().register(SHOPPING_LIST);
-        for (var box : CARDBOARD_PACKAGES) event.getRegistry().register(box);
-        for (var box : RARE_PACKAGES) event.getRegistry().register(box);
+        for (PackageItem box : CARDBOARD_PACKAGES) event.getRegistry().register(box);
+        for (PackageItem box : RARE_PACKAGES) event.getRegistry().register(box);
         event.getRegistry().register(EMPTY_SCHEMATIC);
         event.getRegistry().register(SCHEMATIC_AND_QUILL);
         event.getRegistry().register(SCHEMATIC);

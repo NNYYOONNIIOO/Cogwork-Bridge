@@ -13,10 +13,18 @@ public final class ToolboxRenderer extends TileEntitySpecialRenderer<ToolboxTile
     @Override public void render(ToolboxTileEntity tile, double x, double y, double z, float partial, int destroy, float alpha) {
         if (tile.getWorld() == null) return;
         IBlockState state = tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof ToolboxBlock block)) return;
+        Object candidateBlock = state.getBlock();
+        if (!(candidateBlock instanceof ToolboxBlock)) return;
+        ToolboxBlock block = (ToolboxBlock) candidateBlock;
         float open = tile.openProgress(partial);
         float drawer = tile.drawerProgress(partial);
-        float angle = switch (state.getValue(ToolboxBlock.FACING)) { case EAST -> -90F; case SOUTH -> 180F; case WEST -> 90F; default -> 0F; };
+        float angle;
+        switch (state.getValue(ToolboxBlock.FACING)) {
+            case EAST: angle = -90F; break;
+            case SOUTH: angle = 180F; break;
+            case WEST: angle = 90F; break;
+            default: angle = 0F; break;
+        }
         GlStateManager.pushMatrix(); GlStateManager.translate(x + .5D, y + .5D, z + .5D); GlStateManager.rotate(angle, 0, 1, 0); GlStateManager.translate(-.5D, -.5D, -.5D);
         GlStateManager.pushMatrix();
         GlStateManager.translate(0, 6D / 16D, 12D / 16D); GlStateManager.rotate(135F * open, 1, 0, 0); GlStateManager.translate(0, -6D / 16D, -12D / 16D);

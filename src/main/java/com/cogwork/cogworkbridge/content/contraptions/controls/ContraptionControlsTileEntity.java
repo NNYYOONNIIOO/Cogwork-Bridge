@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.contraptions.controls;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
@@ -40,7 +42,10 @@ public final class ContraptionControlsTileEntity extends TileEntity implements I
         changed();
     }
     public void toggle() {
-        if (world instanceof FakeWorld fake && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity entity) {
+        World fakeCandidate = world;
+        EntityMovingWorld entityCandidate;
+        if (fakeCandidate instanceof FakeWorld && (entityCandidate = ((FakeWorld) fakeCandidate).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+            BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate;
             entity.toggleActorControl(filter);
             button = 1F;
             changed();
@@ -59,7 +64,10 @@ public final class ContraptionControlsTileEntity extends TileEntity implements I
         if (!powerKnown || powered != current) {
             powerKnown = true;
             powered = current;
-            if (world instanceof FakeWorld fake && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity entity) {
+            World fakeCandidate2 = world;
+            EntityMovingWorld entityCandidate2;
+            if (fakeCandidate2 instanceof FakeWorld && (entityCandidate2 = ((FakeWorld) fakeCandidate2).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate2;
                 if (!entity.isElevator()) entity.setActorControl(filter, current);
                 else disabled = false;
             } else disabled = current;
@@ -77,7 +85,11 @@ public final class ContraptionControlsTileEntity extends TileEntity implements I
     private void changed() {
         markDirty();
         if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().markTileDirty(pos);
+        World fakeCandidate3 = world;
+        if (fakeCandidate3 instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate3;
+            fake.getMobileChunk().markTileDirty(pos);
+        }
         else world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 3);
     }
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {

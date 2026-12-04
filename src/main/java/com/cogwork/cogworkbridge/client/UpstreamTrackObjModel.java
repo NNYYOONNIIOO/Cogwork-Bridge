@@ -29,11 +29,20 @@ final class UpstreamTrackObjModel implements IModel {
         String p=path(location);
         if(!p.startsWith("block/track/"))return false;
         if(p.startsWith("block/track/bogey/bogey_"))return true;
-        return switch(p.substring("block/track/".length())) {
-            case "diag","diag_2","ascending","cross_diag","cross_d1_xo","cross_d1_zo","cross_d2_xo","cross_d2_zo",
-                    "segment_left","segment_right","tie" -> true;
-            default -> false;
-        };
+        switch (p.substring("block/track/".length())) {
+            case "diag":
+            case "diag_2":
+            case "ascending":
+            case "cross_diag":
+            case "cross_d1_xo":
+            case "cross_d1_zo":
+            case "cross_d2_xo":
+            case "cross_d2_zo":
+            case "segment_left":
+            case "segment_right":
+            case "tie": return true;
+            default: return false;
+        }
     }
     static IModel load(IResourceManager manager,ResourceLocation location)throws Exception {
         String p=path(location);

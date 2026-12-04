@@ -55,7 +55,7 @@ public final class SplitShaftBlock extends KineticBlock {
     @Override
     public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        boolean powered = tile instanceof SplitShaftTileEntity split && split.isPowered();
+        boolean powered = tile instanceof SplitShaftTileEntity && ((SplitShaftTileEntity) tile).isPowered();
         return ((IExtendedBlockState) state).withProperty(POWERED, powered);
     }
 
@@ -91,7 +91,9 @@ public final class SplitShaftBlock extends KineticBlock {
     }
 
     private static void updatePower(World world, BlockPos pos) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof SplitShaftTileEntity tile) {
+        TileEntity tileCandidate;
+        if (!world.isRemote && (tileCandidate = world.getTileEntity(pos)) instanceof SplitShaftTileEntity) {
+            SplitShaftTileEntity tile = (SplitShaftTileEntity) tileCandidate;
             tile.updateRedstone();
         }
     }
@@ -102,13 +104,13 @@ public final class SplitShaftBlock extends KineticBlock {
             return false;
         }
         TileEntity tile = world.getTileEntity(pos);
-        return !clutch || !(tile instanceof SplitShaftTileEntity split) || !split.isPowered();
+        return !clutch || !(tile instanceof SplitShaftTileEntity) || !((SplitShaftTileEntity) tile).isPowered();
     }
 
     @Override
     public double shaftPortModifier(World world, BlockPos pos, IBlockState state, EnumFacing side) {
         TileEntity tile = world.getTileEntity(pos);
-        boolean reverse = !clutch && tile instanceof SplitShaftTileEntity split && split.isPowered();
+        boolean reverse = !clutch && tile instanceof SplitShaftTileEntity && ((SplitShaftTileEntity) tile).isPowered();
         return reverse && side.getAxisDirection() == EnumFacing.AxisDirection.NEGATIVE ? -1.0D : 1.0D;
     }
 

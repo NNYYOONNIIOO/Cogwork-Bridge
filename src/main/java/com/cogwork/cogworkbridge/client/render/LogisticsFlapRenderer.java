@@ -10,7 +10,14 @@ public final class LogisticsFlapRenderer {
     public static void render(IBlockState model, EnumFacing side, float flap, boolean tunnel, double zOffset) {
         if (side.getAxis().isVertical()) return;
         GlStateManager.pushMatrix(); GlStateManager.translate(0.5, 0.5, 0.5);
-        GlStateManager.rotate(switch (side) { case EAST -> -90; case SOUTH -> 180; case WEST -> 90; default -> 0; }, 0, 1, 0);
+        float rotation;
+        switch (side) {
+            case EAST: rotation = -90; break;
+            case SOUTH: rotation = 180; break;
+            case WEST: rotation = 90; break;
+            default: rotation = 0; break;
+        }
+        GlStateManager.rotate(rotation, 0, 1, 0);
         GlStateManager.translate(-0.5 + 0.075 / 16D, -0.5, -0.5 + zOffset);
         double pivotZ = (tunnel ? 1 : 9.5) / 16D;
         for (int segment = 0; segment < 4; segment++) {

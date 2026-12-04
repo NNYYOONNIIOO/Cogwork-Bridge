@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import com.google.common.collect.ImmutableSet;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumFacing;
@@ -73,6 +74,6 @@ public final class CarriedBearingAssembly {
     }
 
     public Set<BlockPos> claimedPositions() {
-        return Set.copyOf(claimed);
+        return ImmutableSet.copyOf(claimed);
     }
 }

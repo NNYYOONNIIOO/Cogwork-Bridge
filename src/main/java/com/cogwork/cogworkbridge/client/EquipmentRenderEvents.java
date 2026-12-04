@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
+import net.minecraft.client.renderer.entity.RenderLivingBase;
 import net.minecraft.client.renderer.entity.RenderPlayer;
 import net.minecraft.client.renderer.entity.layers.LayerRenderer;
 import net.minecraft.inventory.EntityEquipmentSlot;
@@ -116,7 +117,7 @@ public final class EquipmentRenderEvents {
     }
     @SubscribeEvent
     public static void installMobBacktankLayer(RenderLivingEvent.Pre<?> event) {
-        var renderer = event.getRenderer();
+        RenderLivingBase<?> renderer = event.getRenderer();
         if (event.getEntity() instanceof net.minecraft.entity.player.EntityPlayer || !(renderer.getMainModel() instanceof net.minecraft.client.model.ModelBiped)
                 || !LIVING_INSTALLED.add(renderer)) return;
         renderer.addLayer(new LayerRenderer<net.minecraft.entity.EntityLivingBase>() {

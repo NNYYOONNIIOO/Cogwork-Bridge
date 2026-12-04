@@ -88,7 +88,8 @@ public final class TunnelModels {
         }
 
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            if (state instanceof IExtendedBlockState extended) {
+            if (state instanceof IExtendedBlockState) {
+                IExtendedBlockState extended = (IExtendedBlockState) state;
                 IBakedModel selected = models.get(extended.getValue(BeltTunnelBlock.MODEL));
                 if (selected != null) return selected.getQuads(state, side, random);
             }

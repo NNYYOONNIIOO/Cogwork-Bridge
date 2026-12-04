@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.util;
 
+import com.google.common.collect.ImmutableList;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.*;
 import java.util.*;
@@ -9,7 +10,7 @@ public final class BlockShape {
     private final List<AxisAlignedBB> boxes;
     private final AxisAlignedBB bounds;
     private BlockShape(List<AxisAlignedBB> boxes) {
-        this.boxes = List.copyOf(boxes);
+        this.boxes = ImmutableList.copyOf(boxes);
         AxisAlignedBB bounds = boxes.get(0);
         for (int i = 1; i < boxes.size(); i++) bounds = bounds.union(boxes.get(i));
         this.bounds = bounds;
@@ -49,9 +50,18 @@ public final class BlockShape {
                 for (int turn = 0; turn < Math.floorMod(quarterTurns, 4); turn++) {
                     double previousX = x, previousY = y;
                     switch (axis) {
-                        case X -> { y = 1 - z; z = previousY; }
-                        case Y -> { x = 1 - z; z = previousX; }
-                        case Z -> { x = 1 - y; y = previousX; }
+                        case X: {
+                            y = 1 - z; z = previousY;
+                            break;
+                        }
+                        case Y: {
+                            x = 1 - z; z = previousX;
+                            break;
+                        }
+                        case Z: {
+                            x = 1 - y; y = previousX;
+                            break;
+                        }
                     }
                 }
                 minX = Math.min(minX, x); minY = Math.min(minY, y); minZ = Math.min(minZ, z);

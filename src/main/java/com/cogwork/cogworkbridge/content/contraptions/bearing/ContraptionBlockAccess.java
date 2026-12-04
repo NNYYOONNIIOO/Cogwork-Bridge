@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import java.util.Objects;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
@@ -167,7 +168,8 @@ public final class ContraptionBlockAccess implements IBlockAccess {
         tile.setWorld(world);
         tile.setPos(worldPos);
         tile.readFromNBT(data);
-        if (tile instanceof com.cogwork.cogworkbridge.kinetic.KineticTileEntity kinetic) {
+        if (tile instanceof com.cogwork.cogworkbridge.kinetic.KineticTileEntity) {
+            com.cogwork.cogworkbridge.kinetic.KineticTileEntity kinetic = (com.cogwork.cogworkbridge.kinetic.KineticTileEntity) tile;
             kinetic.setContraptionRenderContext(state, pos);
         }
         tileEntities.put(pos.toImmutable(), tile);
@@ -490,6 +492,36 @@ public final class ContraptionBlockAccess implements IBlockAccess {
         return getBlockState(pos).isSideSolid(this, pos, side);
     }
 
-    private record LightNode(BlockPos pos, int level) {
+    private static final class LightNode {
+        private final BlockPos pos;
+        private final int level;
+
+        private LightNode(BlockPos pos, int level) {
+            this.pos = pos;
+            this.level = level;
+        }
+
+        public BlockPos pos() { return pos; }
+        public int level() { return level; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof LightNode)) return false;
+            LightNode other = (LightNode) obj;
+            return Objects.equals(pos, other.pos)
+                    && level == other.level;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            return 31 * result + level;
+        }
+
+        @Override
+        public String toString() {
+            return "LightNode[pos=" + pos + ", level=" + level + "]";
+        }
     }
 }

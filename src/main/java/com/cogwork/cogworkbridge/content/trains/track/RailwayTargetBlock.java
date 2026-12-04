@@ -30,17 +30,20 @@ public final class RailwayTargetBlock extends BlockContainer {
     @Override public IBlockState getStateFromMeta(int meta){return getDefaultState();}
     @Override public IBlockState getActualState(IBlockState state,IBlockAccess world,BlockPos pos){
         TileEntity tile=world.getTileEntity(pos);
-        boolean active=tile instanceof RailwayTargetTile.Signal signal&&signal.isRed()
-                ||tile instanceof RailwayTargetTile.Observer observer&&observer.powered();
-        boolean cross=tile instanceof RailwayTargetTile.Signal signal&&signal.crossSignal();
+        boolean active=tile instanceof RailwayTargetTile.Signal&&((RailwayTargetTile.Signal) tile).isRed()
+                ||tile instanceof RailwayTargetTile.Observer&&((RailwayTargetTile.Observer) tile).powered();
+        boolean cross=tile instanceof RailwayTargetTile.Signal&&((RailwayTargetTile.Signal) tile).crossSignal();
         return state.withProperty(ACTIVE,active).withProperty(CROSS,cross);
     }
     @Override public TileEntity createNewTileEntity(World world,int meta) {
-        return switch(kind) {
-            case "station" -> new RailwayTargetTile.Station();
-            case "signal" -> new RailwayTargetTile.Signal();
-            default -> new RailwayTargetTile.Observer();
-        };
+        switch (kind) {
+            case "station":
+                return new RailwayTargetTile.Station();
+            case "signal":
+                return new RailwayTargetTile.Signal();
+            default:
+                return new RailwayTargetTile.Observer();
+        }
     }
     @Override public EnumBlockRenderType getRenderType(IBlockState state){return EnumBlockRenderType.MODEL;}
     @Override public boolean isOpaqueCube(IBlockState state){return false;}
@@ -52,29 +55,34 @@ public final class RailwayTargetBlock extends BlockContainer {
     @Override public boolean hasComparatorInputOverride(IBlockState state){return "station".equals(kind)||"signal".equals(kind);}
     @Override public int getComparatorInputOverride(IBlockState state,World world,BlockPos pos){
         TileEntity tile=world.getTileEntity(pos);
-        return tile instanceof RailwayTargetTile.Station station&&station.trainPresent()
-                ||tile instanceof RailwayTargetTile.Signal signal&&signal.isRed()?15:0;
+        return tile instanceof RailwayTargetTile.Station&&((RailwayTargetTile.Station) tile).trainPresent()
+                ||tile instanceof RailwayTargetTile.Signal&&((RailwayTargetTile.Signal) tile).isRed()?15:0;
     }
     @Override public boolean canProvidePower(IBlockState state){return "observer".equals(kind);}
     @Override public int getWeakPower(IBlockState state,IBlockAccess world,BlockPos pos,EnumFacing side){
-        return world.getTileEntity(pos) instanceof RailwayTargetTile.Observer observer&&observer.powered()?15:0;
+        TileEntity observerCandidate = world.getTileEntity(pos);
+        return observerCandidate instanceof RailwayTargetTile.Observer&&((RailwayTargetTile.Observer) observerCandidate).powered()?15:0;
     }
     @Override public int getStrongPower(IBlockState state,IBlockAccess world,BlockPos pos,EnumFacing side){return getWeakPower(state,world,pos,side);}
     @Override public boolean onBlockActivated(World world,BlockPos pos,IBlockState state,EntityPlayer player,
             EnumHand hand,EnumFacing side,float x,float y,float z) {
         if(player.isSneaking())return false;
         ItemStack held=player.getHeldItem(hand);
-        if(world.getTileEntity(pos) instanceof RailwayTargetTile.Observer observer && side==EnumFacing.UP
+        TileEntity observerCandidate2 = world.getTileEntity(pos);
+        if(observerCandidate2 instanceof RailwayTargetTile.Observer && side==EnumFacing.UP
                 && x>=.25F&&x<=.75F&&z>=.25F&&z<=.75F && held.getItem()!=AllItems.WRENCH) {
+                    RailwayTargetTile.Observer observer = (RailwayTargetTile.Observer) observerCandidate2;
             if(!world.isRemote)observer.setFilter(player,hand);
             return true;
         }
-        if(world.getTileEntity(pos) instanceof RailwayTargetTile.Signal signal && held.getItem()==AllItems.WRENCH) {
+        TileEntity signalCandidate = world.getTileEntity(pos);
+        if(signalCandidate instanceof RailwayTargetTile.Signal && held.getItem()==AllItems.WRENCH) {
+            RailwayTargetTile.Signal signal = (RailwayTargetTile.Signal) signalCandidate;
             if(!world.isRemote){signal.cycle();player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation(
                     signal.crossSignal()?"cogworkbridge.track_signal.cross":"cogworkbridge.track_signal.entry"),true);}
             return true;
         }
-        if(!(world.getTileEntity(pos) instanceof RailwayTargetTile.Station station) || held.getItem()==AllItems.WRENCH)return false;
+        if(!(world.getTileEntity(pos) instanceof RailwayTargetTile.Station) || held.getItem()==AllItems.WRENCH)return false;
         if(world.isRemote)openStation(pos);
         return true;
     }
@@ -82,10 +90,18 @@ public final class RailwayTargetBlock extends BlockContainer {
         net.minecraft.client.Minecraft.getMinecraft().displayGuiScreen(new com.cogwork.cogworkbridge.client.RailwayStationScreen(pos));
     }
     @Override public void breakBlock(World world,BlockPos pos,IBlockState state) {
-        if(!world.isRemote&&world.getTileEntity(pos) instanceof RailwayTargetTile.Observer observer
-                &&com.cogwork.cogworkbridge.content.fluids.ListFilterItem.isFilterItem(observer.filter()))
-            net.minecraft.inventory.InventoryHelper.spawnItemStack(world,pos.getX()+.5D,pos.getY()+.5D,pos.getZ()+.5D,observer.filter());
-        if(world.getTileEntity(pos) instanceof RailwayTargetTile target)target.removeFromNetwork();
+        TileEntity observerCandidate3;
+        if(!world.isRemote&&(observerCandidate3 = world.getTileEntity(pos)) instanceof RailwayTargetTile.Observer
+                &&com.cogwork.cogworkbridge.content.fluids.ListFilterItem.isFilterItem(((RailwayTargetTile.Observer) observerCandidate3).filter()))
+            {
+                RailwayTargetTile.Observer observer = (RailwayTargetTile.Observer) observerCandidate3;
+                net.minecraft.inventory.InventoryHelper.spawnItemStack(world,pos.getX()+.5D,pos.getY()+.5D,pos.getZ()+.5D,observer.filter());
+            }
+        TileEntity targetCandidate = world.getTileEntity(pos);
+        if(targetCandidate instanceof RailwayTargetTile){
+            RailwayTargetTile target = (RailwayTargetTile) targetCandidate;
+            target.removeFromNetwork();
+        }
         super.breakBlock(world,pos,state);
     }
 }

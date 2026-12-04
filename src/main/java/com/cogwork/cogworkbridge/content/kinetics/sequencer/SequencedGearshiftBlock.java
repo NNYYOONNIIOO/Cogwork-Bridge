@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.kinetics.sequencer;
 
+import net.minecraft.block.Block;
+import net.minecraft.item.Item;
 import com.cogwork.cogworkbridge.client.SequencedGearshiftScreen;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import com.cogwork.cogworkbridge.registry.AllItems;
@@ -61,12 +63,16 @@ public final class SequencedGearshiftBlock extends KineticBlock {
 
     @Override
     public IBlockState getStateFromMeta(int meta) {
-        return switch (meta & 3) {
-            case 0 -> getDefaultState().withProperty(HORIZONTAL_AXIS, EnumFacing.Axis.X).withProperty(VERTICAL, false);
-            case 1 -> getDefaultState();
-            case 2 -> getDefaultState().withProperty(HORIZONTAL_AXIS, EnumFacing.Axis.Z).withProperty(VERTICAL, false);
-            default -> getDefaultState().withProperty(HORIZONTAL_AXIS, EnumFacing.Axis.X);
-        };
+        switch (meta & 3) {
+            case 0:
+                return getDefaultState().withProperty(HORIZONTAL_AXIS, EnumFacing.Axis.X).withProperty(VERTICAL, false);
+            case 1:
+                return getDefaultState();
+            case 2:
+                return getDefaultState().withProperty(HORIZONTAL_AXIS, EnumFacing.Axis.Z).withProperty(VERTICAL, false);
+            default:
+                return getDefaultState().withProperty(HORIZONTAL_AXIS, EnumFacing.Axis.X);
+        }
     }
 
     @Override
@@ -97,7 +103,7 @@ public final class SequencedGearshiftBlock extends KineticBlock {
     @Override
     public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        int stage = tile instanceof SequencedGearshiftTileEntity sequencer ? sequencer.getActiveStep() + 1 : 0;
+        int stage = tile instanceof SequencedGearshiftTileEntity ? ((SequencedGearshiftTileEntity) tile).getActiveStep() + 1 : 0;
         return ((IExtendedBlockState) state).withProperty(STAGE, stage);
     }
 
@@ -110,8 +116,9 @@ public final class SequencedGearshiftBlock extends KineticBlock {
             for (EnumFacing side : EnumFacing.VALUES) {
                 BlockPos adjacentPos = pos.offset(side);
                 IBlockState adjacent = world.getBlockState(adjacentPos);
-                if (!(adjacent.getBlock() instanceof KineticBlock block)
-                        || !block.canConnectShaftTowards(world, adjacentPos, adjacent, side.getOpposite())) {
+                Block blockCandidate = adjacent.getBlock();
+                if (!(blockCandidate instanceof KineticBlock)
+                        || !((KineticBlock) blockCandidate).canConnectShaftTowards(world, adjacentPos, adjacent, side.getOpposite())) {
                     continue;
                 }
                 if (preferred != null && preferred != side.getAxis()) {
@@ -134,18 +141,21 @@ public final class SequencedGearshiftBlock extends KineticBlock {
     @Override
     public double shaftPortModifier(World world, BlockPos pos, IBlockState state, EnumFacing side) {
         TileEntity tile = world.getTileEntity(pos);
-        return tile instanceof SequencedGearshiftTileEntity sequencer ? sequencer.portModifier(side) : 0.0D;
+        return tile instanceof SequencedGearshiftTileEntity ? ((SequencedGearshiftTileEntity) tile).portModifier(side) : 0.0D;
     }
 
     @Override
     public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                     EnumHand hand, EnumFacing face, float hitX, float hitY, float hitZ) {
         ItemStack held = player.getHeldItem(hand);
-        if (held.getItem() == AllItems.WRENCH || held.getItem() instanceof ItemBlock item
-                && item.getBlock() instanceof KineticBlock && face.getAxis() == getAxis(state)) {
+        Item itemCandidate;
+        if (held.getItem() == AllItems.WRENCH || (itemCandidate = held.getItem()) instanceof ItemBlock
+                && ((ItemBlock) itemCandidate).getBlock() instanceof KineticBlock && face.getAxis() == getAxis(state)) {
             return false;
         }
-        if (world.isRemote && world.getTileEntity(pos) instanceof SequencedGearshiftTileEntity tile) {
+        TileEntity tileCandidate;
+        if (world.isRemote && (tileCandidate = world.getTileEntity(pos)) instanceof SequencedGearshiftTileEntity) {
+            SequencedGearshiftTileEntity tile = (SequencedGearshiftTileEntity) tileCandidate;
             openScreen(tile);
         }
         return true;
@@ -161,7 +171,7 @@ public final class SequencedGearshiftBlock extends KineticBlock {
     @Override
     public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        return tile instanceof SequencedGearshiftTileEntity sequencer ? sequencer.getActiveStep() + 1 : 0;
+        return tile instanceof SequencedGearshiftTileEntity ? ((SequencedGearshiftTileEntity) tile).getActiveStep() + 1 : 0;
     }
 
     @Override public BlockRenderLayer getRenderLayer() { return BlockRenderLayer.CUTOUT_MIPPED; }

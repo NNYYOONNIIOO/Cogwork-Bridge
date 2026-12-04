@@ -134,8 +134,8 @@ public final class ChainDriveModels {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            Integer model = state instanceof IExtendedBlockState extended
-                    ? extended.getValue(ChainDriveBlock.MODEL) : null;
+            Integer model = state instanceof IExtendedBlockState
+                    ? ((IExtendedBlockState) state).getValue(ChainDriveBlock.MODEL) : null;
             return models.getOrDefault(model, originalModel).getQuads(state, side, random);
         }
     }

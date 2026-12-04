@@ -43,9 +43,13 @@ public final class ElevatorPulleyTileEntity extends KineticTileEntity implements
     @Override public int thresholdValue() { return pos.getY() - (int) getCableOffset(.5F); }
     @Override public boolean ownsLinearContraption(UUID id) { return id != null && id.equals(contraptionId); }
     public float getCableOffset(float partial) {
+        TileEntity parentCandidate;
         if (mirrorParent != null && world != null && world.isBlockLoaded(mirrorParent)
-                && world.getTileEntity(mirrorParent) instanceof ElevatorPulleyTileEntity parent && parent != this)
-            return parent.getCableOffset(partial);
+                && (parentCandidate = world.getTileEntity(mirrorParent)) instanceof ElevatorPulleyTileEntity && ((ElevatorPulleyTileEntity) parentCandidate) != this)
+            {
+                ElevatorPulleyTileEntity parent = (ElevatorPulleyTileEntity) parentCandidate;
+                return parent.getCableOffset(partial);
+            }
         BearingContraptionEntity entity = findEntity();
         if (entity != null) {
             double y = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partial;
@@ -59,9 +63,13 @@ public final class ElevatorPulleyTileEntity extends KineticTileEntity implements
     public void clicked() {
         if (world == null || world.isRemote || world instanceof FakeWorld) return;
         if (mirrorParent != null) {
+            TileEntity parentCandidate2;
             if (world.isBlockLoaded(mirrorParent)
-                    && world.getTileEntity(mirrorParent) instanceof ElevatorPulleyTileEntity parent && parent != this)
-                parent.clicked();
+                    && (parentCandidate2 = world.getTileEntity(mirrorParent)) instanceof ElevatorPulleyTileEntity && ((ElevatorPulleyTileEntity) parentCandidate2) != this)
+                {
+                    ElevatorPulleyTileEntity parent = (ElevatorPulleyTileEntity) parentCandidate2;
+                    parent.clicked();
+                }
             return;
         }
         if (isRunning()) disassemble(); else assemble();
@@ -69,8 +77,10 @@ public final class ElevatorPulleyTileEntity extends KineticTileEntity implements
 
     public void removePulley() {
         if (mirrorParent == null) { disassemble(); return; }
+        TileEntity parentCandidate3;
         if (world.isBlockLoaded(mirrorParent)
-                && world.getTileEntity(mirrorParent) instanceof ElevatorPulleyTileEntity parent) {
+                && (parentCandidate3 = world.getTileEntity(mirrorParent)) instanceof ElevatorPulleyTileEntity) {
+                    ElevatorPulleyTileEntity parent = (ElevatorPulleyTileEntity) parentCandidate3;
             parent.mirrorChildren.remove(pos);
             parent.markDirty();
         }
@@ -104,9 +114,9 @@ public final class ElevatorPulleyTileEntity extends KineticTileEntity implements
         columnFacing = mobileContact.state().getValue(RedstoneContactBlock.FACING).getOpposite();
         column = mobileContact.pos().offset(columnFacing.getOpposite()).toImmutable();
         for (TileEntity tile : new ArrayList<>(world.loadedTileEntityList))
-            if (tile instanceof ElevatorPulleyTileEntity other && other != this && other.isRunning()
-                    && other.column.getX() == column.getX() && other.column.getZ() == column.getZ()
-                    && other.columnFacing == columnFacing) return;
+            if (tile instanceof ElevatorPulleyTileEntity && ((ElevatorPulleyTileEntity) tile) != this && ((ElevatorPulleyTileEntity) tile).isRunning()
+                    && ((ElevatorPulleyTileEntity) tile).column.getX() == column.getX() && ((ElevatorPulleyTileEntity) tile).column.getZ() == column.getZ()
+                    && ((ElevatorPulleyTileEntity) tile).columnFacing == columnFacing) return;
         contactRelativeY = mobileContact.pos().getY() - anchor.getY();
         captureAnchor = anchor.toImmutable();
         targetFloorY = mobileContact.pos().getY();
@@ -150,8 +160,10 @@ public final class ElevatorPulleyTileEntity extends KineticTileEntity implements
             BlockPos support = block.pos();
             if (support.getY() != anchor.getY() || structure.blocks().containsKey(support.up())) continue;
             BlockPos otherPos = new BlockPos(support.getX(), pos.getY(), support.getZ());
+            TileEntity otherCandidate;
             if (otherPos.equals(pos) || !world.isBlockLoaded(otherPos)
-                    || !(world.getTileEntity(otherPos) instanceof ElevatorPulleyTileEntity other) || other.isRunning()) continue;
+                    || !((otherCandidate = world.getTileEntity(otherPos)) instanceof ElevatorPulleyTileEntity) || ((ElevatorPulleyTileEntity) otherCandidate).isRunning()) continue;
+            ElevatorPulleyTileEntity other = (ElevatorPulleyTileEntity) otherCandidate;
             boolean clear = true;
             for (int y = anchor.getY() + 1; y < pos.getY(); y++) {
                 BlockPos segment = new BlockPos(otherPos.getX(), y, otherPos.getZ());
@@ -166,8 +178,10 @@ public final class ElevatorPulleyTileEntity extends KineticTileEntity implements
 
     private void releaseMirrors() {
         for (BlockPos child : mirrorChildren) {
-            if (!world.isBlockLoaded(child) || !(world.getTileEntity(child) instanceof ElevatorPulleyTileEntity mirror)
-                    || !pos.equals(mirror.mirrorParent)) continue;
+            TileEntity mirrorCandidate;
+            if (!world.isBlockLoaded(child) || !((mirrorCandidate = world.getTileEntity(child)) instanceof ElevatorPulleyTileEntity)
+                    || !pos.equals(((ElevatorPulleyTileEntity) mirrorCandidate).mirrorParent)) continue;
+            ElevatorPulleyTileEntity mirror = (ElevatorPulleyTileEntity) mirrorCandidate;
             mirror.mirrorParent = null;
             mirror.offset = mirror.previousOffset = 0F;
             mirror.markDirty();
@@ -208,7 +222,8 @@ public final class ElevatorPulleyTileEntity extends KineticTileEntity implements
         List<RedstoneContactTileEntity> result = new ArrayList<>();
         if (world == null) return result;
         for (TileEntity tile : new ArrayList<>(world.loadedTileEntityList)) {
-            if (!(tile instanceof RedstoneContactTileEntity contact)) continue;
+            if (!(tile instanceof RedstoneContactTileEntity)) continue;
+            RedstoneContactTileEntity contact = (RedstoneContactTileEntity) tile;
             BlockPos p = tile.getPos();
             IBlockState state = world.getBlockState(p);
             if (p.getX() == column.getX() && p.getZ() == column.getZ()
@@ -236,7 +251,9 @@ public final class ElevatorPulleyTileEntity extends KineticTileEntity implements
             NBTTagCompound saved = old == null ? null : old.writeToNBT(new NBTTagCompound());
             world.setBlockState(floor, AllBlocks.ELEVATOR_CONTACT.getDefaultState()
                     .withProperty(RedstoneContactBlock.FACING, columnFacing), 3);
-            if (saved != null && world.getTileEntity(floor) instanceof RedstoneContactTileEntity replacement) {
+            TileEntity replacementCandidate;
+            if (saved != null && (replacementCandidate = world.getTileEntity(floor)) instanceof RedstoneContactTileEntity) {
+                RedstoneContactTileEntity replacement = (RedstoneContactTileEntity) replacementCandidate;
                 replacement.readFromNBT(saved);
                 replacement.markDirty();
             }
@@ -279,8 +296,10 @@ public final class ElevatorPulleyTileEntity extends KineticTileEntity implements
         if (world == null || world.isRemote || world instanceof FakeWorld) return;
         if (mirrorParent != null) {
             if (!world.isBlockLoaded(mirrorParent)) return;
-            if (world.getTileEntity(mirrorParent) instanceof ElevatorPulleyTileEntity parent
-                    && parent.contraptionId != null && parent.mirrorChildren.contains(pos)) {
+            TileEntity parentCandidate4 = world.getTileEntity(mirrorParent);
+            if (parentCandidate4 instanceof ElevatorPulleyTileEntity
+                    && ((ElevatorPulleyTileEntity) parentCandidate4).contraptionId != null && ((ElevatorPulleyTileEntity) parentCandidate4).mirrorChildren.contains(pos)) {
+                        ElevatorPulleyTileEntity parent = (ElevatorPulleyTileEntity) parentCandidate4;
                 if (Float.compare(offset, parent.offset) != 0) {
                     offset = parent.offset;
                     markDirty();

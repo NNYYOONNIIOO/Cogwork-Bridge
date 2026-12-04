@@ -23,9 +23,11 @@ public final class SplitShaftRenderer extends TileEntitySpecialRenderer<SplitSha
         World world = tile.getWorld();
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : world.getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof SplitShaftBlock block)) {
+        Object candidateBlock = state.getBlock();
+        if (!(candidateBlock instanceof SplitShaftBlock)) {
             return;
         }
+        SplitShaftBlock block = (SplitShaftBlock) candidateBlock;
         BlockPos renderPos = tile.getContraptionRenderPos() != null
                 ? tile.getContraptionRenderPos() : tile.getPos();
         GlStateManager.pushMatrix();
@@ -51,11 +53,14 @@ public final class SplitShaftRenderer extends TileEntitySpecialRenderer<SplitSha
         BlockPos otherPos = pos.offset(face);
         IBlockState otherState = world.getBlockState(otherPos);
         TileEntity otherTile = world.getTileEntity(otherPos);
-        if (!(otherState.getBlock() instanceof KineticBlock other)
-                || !(otherTile instanceof KineticTileEntity kinetic)
-                || !other.canConnectShaftTowards(world, otherPos, otherState, face.getOpposite())) {
+        Object candidateOther = otherState.getBlock();
+        if (!(candidateOther instanceof KineticBlock)
+                || !(otherTile instanceof KineticTileEntity)
+                || !((KineticBlock) candidateOther).canConnectShaftTowards(world, otherPos, otherState, face.getOpposite())) {
             return 0.0F;
         }
+        KineticBlock other = (KineticBlock) candidateOther;
+        KineticTileEntity kinetic = (KineticTileEntity) otherTile;
         return RotatingModelRenderer.kineticAngle(kinetic, partialTicks)
                 * (float) other.shaftPortModifier(world, otherPos, otherState, face.getOpposite());
     }

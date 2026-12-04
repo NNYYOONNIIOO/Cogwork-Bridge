@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.kinetic;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock;
 import com.cogwork.cogworkbridge.content.processing.mixer.MechanicalMixerBlock;
 import com.cogwork.cogworkbridge.content.processing.millstone.MillstoneBlock;
@@ -63,11 +64,11 @@ public final class KineticPropagator {
         // An unlocked rack moves the carriage instead of transmitting power.
         if (direction != null) {
             com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftTileEntity shaft =
-                    from instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftTileEntity s ? s
-                    : to instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftTileEntity s ? s : null;
+                    from instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftTileEntity ? ((com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftTileEntity) from)
+                    : to instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftTileEntity ? ((com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftTileEntity) to) : null;
             com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageTileEntity carriage =
-                    from instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageTileEntity c ? c
-                    : to instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageTileEntity c ? c : null;
+                    from instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageTileEntity ? ((com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageTileEntity) from)
+                    : to instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageTileEntity ? ((com.cogwork.cogworkbridge.content.contraptions.gantry.GantryCarriageTileEntity) to) : null;
             if (shaft != null && carriage != null && shaft.isLocked()) {
                 IBlockState shaftState = world.getBlockState(shaft.getPos());
                 IBlockState carriageState = world.getBlockState(carriage.getPos());
@@ -75,21 +76,32 @@ public final class KineticPropagator {
                 if (shaft.getPos().offset(mount).equals(carriage.getPos())) {
                     EnumFacing facing = shaftState.getValue(com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftBlock.FACING);
                     int sign = facing.getAxisDirection() == EnumFacing.AxisDirection.POSITIVE ? 1 : -1;
-                    boolean reverse = switch (facing.getAxis()) {
-                        case Y -> mount == EnumFacing.NORTH || mount == EnumFacing.EAST;
-                        case X -> mount == EnumFacing.DOWN || mount == EnumFacing.SOUTH;
-                        case Z -> mount == EnumFacing.UP || mount == EnumFacing.WEST;
-                    };
+                    boolean reverse;
+                    switch (facing.getAxis()) {
+                        case Y:
+                            reverse = mount == EnumFacing.NORTH || mount == EnumFacing.EAST;
+                            break;
+                        case X:
+                            reverse = mount == EnumFacing.DOWN || mount == EnumFacing.SOUTH;
+                            break;
+                        case Z:
+                            reverse = mount == EnumFacing.UP || mount == EnumFacing.WEST;
+                            break;
+                        default:
+                            throw new AssertionError("Unexpected switch value");
+                    }
                     return reverse ? -sign : sign;
                 }
             }
         }
-        if (from instanceof BeltTileEntity firstBelt && to instanceof BeltTileEntity secondBelt
-                && firstBelt.connectedTo(secondBelt)) return 1.0D;
-        if (from instanceof ChainConveyorTileEntity first && to instanceof ChainConveyorTileEntity second
-                && first.connectedTo(second)) return 1.0D;
-        if (direction != null && from instanceof ChainDriveTileEntity first
-                && to instanceof ChainDriveTileEntity second) {
+        if (from instanceof BeltTileEntity && to instanceof BeltTileEntity
+                && ((BeltTileEntity) from).connectedTo(((BeltTileEntity) to))) return 1.0D;
+        if (from instanceof ChainConveyorTileEntity && to instanceof ChainConveyorTileEntity
+                && ((ChainConveyorTileEntity) from).connectedTo(((ChainConveyorTileEntity) to))) return 1.0D;
+        if (direction != null && from instanceof ChainDriveTileEntity
+                && to instanceof ChainDriveTileEntity) {
+                    ChainDriveTileEntity first = (ChainDriveTileEntity) from;
+                    ChainDriveTileEntity second = (ChainDriveTileEntity) to;
             return first.connects(direction) && second.connects(direction.getOpposite())
                     ? first.chainModifier() / second.chainModifier() : 0.0D;
         }
@@ -133,10 +145,14 @@ public final class KineticPropagator {
         }
         IBlockState controllerState = world.getBlockState(controllerPos);
         IBlockState cogState = world.getBlockState(cogPos);
-        if (!(controllerState.getBlock() instanceof SpeedControllerBlock controller)
-                || !(cogState.getBlock() instanceof CogwheelBlock cog) || !cog.isLarge()) {
+        Block controllerCandidate = controllerState.getBlock();
+        Block cogCandidate;
+        if (!(controllerCandidate instanceof SpeedControllerBlock)
+                || !((cogCandidate = cogState.getBlock()) instanceof CogwheelBlock) || !((CogwheelBlock) cogCandidate).isLarge()) {
             return false;
         }
+        SpeedControllerBlock controller = (SpeedControllerBlock) controllerCandidate;
+        CogwheelBlock cog = (CogwheelBlock) cogCandidate;
         EnumFacing.Axis cogAxis = cog.getAxis(cogState);
         return cogAxis != EnumFacing.Axis.Y && cogAxis != controller.getAxis(controllerState);
     }
@@ -150,12 +166,14 @@ public final class KineticPropagator {
         for (EnumFacing facing : EnumFacing.VALUES) {
             positions.add(from.getPos().offset(facing));
         }
-        if (from instanceof BeltTileEntity belt) {
+        if (from instanceof BeltTileEntity) {
+            BeltTileEntity belt = (BeltTileEntity) from;
             for (BlockPos candidate : belt.beltNeighbors()) {
                 if (!positions.contains(candidate)) positions.add(candidate);
             }
         }
-        if (from instanceof ChainConveyorTileEntity chain) {
+        if (from instanceof ChainConveyorTileEntity) {
+            ChainConveyorTileEntity chain = (ChainConveyorTileEntity) from;
             for (BlockPos candidate : chain.connections()) if (!positions.contains(candidate)) positions.add(candidate);
         }
         KineticGeometry.Block block = describe((KineticBlock) state.getBlock(), state);
@@ -172,8 +190,8 @@ public final class KineticPropagator {
 
     private static KineticGeometry.Block describe(KineticBlock block, IBlockState state) {
         KineticGeometry.Axis axis = KineticGeometry.Axis.valueOf(block.getAxis(state).name());
-        KineticGeometry.Kind kind = block instanceof CogwheelBlock cogwheel
-                ? (cogwheel.isLarge() ? KineticGeometry.Kind.LARGE_COG : KineticGeometry.Kind.SMALL_COG)
+        KineticGeometry.Kind kind = block instanceof CogwheelBlock
+                ? (((CogwheelBlock) block).isLarge() ? KineticGeometry.Kind.LARGE_COG : KineticGeometry.Kind.SMALL_COG)
                 : block instanceof MechanicalMixerBlock || block instanceof MillstoneBlock
                 || block instanceof MechanicalCrafterBlock || block instanceof MechanicalPumpBlock
                 || block instanceof MechanicalArmBlock

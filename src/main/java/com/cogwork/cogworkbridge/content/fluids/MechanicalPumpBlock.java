@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
@@ -51,8 +52,9 @@ public final class MechanicalPumpBlock extends KineticBlock {
             BlockPos neighborPos = pos.offset(candidate);
             if (!world.isBlockLoaded(neighborPos)) continue;
             IBlockState neighbor = world.getBlockState(neighborPos);
-            boolean connectable = neighbor.getBlock() instanceof FluidPipeBlock pipe
-                    && pipe.allowsAxis(neighbor, candidate.getAxis())
+            Block pipeCandidate;
+            boolean connectable = (pipeCandidate = neighbor.getBlock()) instanceof FluidPipeBlock
+                    && ((FluidPipeBlock) pipeCandidate).allowsAxis(neighbor, candidate.getAxis())
                     || neighbor.getBlock() instanceof FluidValveBlock
                     && FluidValveBlock.getPipeAxis(neighbor) == candidate.getAxis()
                     || neighbor.getBlock() instanceof MechanicalPumpBlock

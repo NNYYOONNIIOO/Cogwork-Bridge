@@ -8,6 +8,7 @@ import com.cogwork.cogworkbridge.registry.AllBlocks;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 
 public final class SteamEngineRenderer extends TileEntitySpecialRenderer<SteamEngineTileEntity> {
@@ -16,8 +17,9 @@ public final class SteamEngineRenderer extends TileEntitySpecialRenderer<SteamEn
         IBlockState state = engine.getWorld().getBlockState(engine.getPos());
         if (!(state.getBlock() instanceof SteamEngineBlock)) return;
         EnumFacing facing = state.getValue(SteamEngineBlock.FACING);
-        var target = engine.getWorld().getTileEntity(engine.shaftPos());
-        if (!(target instanceof PoweredShaftTileEntity shaft)) return;
+        TileEntity target = engine.getWorld().getTileEntity(engine.shaftPos());
+        if (!(target instanceof PoweredShaftTileEntity)) return;
+        PoweredShaftTileEntity shaft = (PoweredShaftTileEntity) target;
         IBlockState shaftState = engine.getWorld().getBlockState(engine.shaftPos());
         EnumFacing.Axis axis = shaftState.getValue(KineticBlock.AXIS);
         double angle = Math.toRadians(RotatingModelRenderer.kineticAngle(shaft, partial));
@@ -44,12 +46,12 @@ public final class SteamEngineRenderer extends TileEntitySpecialRenderer<SteamEn
     }
 
     private static float modelYaw(EnumFacing facing) {
-        return switch (facing) {
-            case NORTH -> 180.0F;
-            case SOUTH -> 0.0F;
-            case EAST -> 90.0F;
-            case WEST -> 270.0F;
-            default -> 0.0F;
-        };
+        switch (facing) {
+            case NORTH: return 180.0F;
+            case SOUTH: return 0.0F;
+            case EAST: return 90.0F;
+            case WEST: return 270.0F;
+            default: return 0.0F;
+        }
     }
 }

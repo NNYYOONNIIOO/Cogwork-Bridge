@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.contraptions.elevator;
 
+import net.minecraft.block.Block;
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
@@ -37,7 +39,9 @@ public final class RedstoneContactTileEntity extends TileEntity implements ITick
     public void refresh() {
         if (world == null || world.isRemote) return;
         IBlockState state = world.getBlockState(pos);
-        if (!(state.getBlock() instanceof RedstoneContactBlock contact)) return;
+        Block contactCandidate = state.getBlock();
+        if (!(contactCandidate instanceof RedstoneContactBlock)) return;
+        RedstoneContactBlock contact = (RedstoneContactBlock) contactCandidate;
         EnumFacing facing = state.getValue(RedstoneContactBlock.FACING);
         if (contact.isElevator() && !(world instanceof FakeWorld) && !namesInitialized) {
             namesInitialized = true;
@@ -81,12 +85,16 @@ public final class RedstoneContactTileEntity extends TileEntity implements ITick
                     if (!entity.isElevator()) continue;
                     broadcastFloor(facing);
                     BlockPos controller = entity.getElevatorController();
+                    TileEntity pulleyCandidate;
                     if (!world.isBlockLoaded(controller)
-                            || !(world.getTileEntity(controller) instanceof ElevatorPulleyTileEntity pulley)
-                            || !pulley.isAtFloor(pos.getY())) continue;
+                            || !((pulleyCandidate = world.getTileEntity(controller)) instanceof ElevatorPulleyTileEntity)
+                            || !((ElevatorPulleyTileEntity) pulleyCandidate).isAtFloor(pos.getY())) continue;
                 }
                 TileEntity mobile = entity.getInteractionWorld().getTileEntity(candidate);
-                if (mobile instanceof RedstoneContactTileEntity other) other.touchMobile();
+                if (mobile instanceof RedstoneContactTileEntity) {
+                    RedstoneContactTileEntity other = (RedstoneContactTileEntity) mobile;
+                    other.touchMobile();
+                }
                 found = true;
                 break;
             }
@@ -97,11 +105,13 @@ public final class RedstoneContactTileEntity extends TileEntity implements ITick
     private void initializeFloorNames(EnumFacing facing) {
         java.util.List<RedstoneContactTileEntity> floors = new java.util.ArrayList<>();
         for (TileEntity tile : new java.util.ArrayList<>(world.loadedTileEntityList)) {
-            if (!(tile instanceof RedstoneContactTileEntity other)) continue;
+            if (!(tile instanceof RedstoneContactTileEntity)) continue;
+            RedstoneContactTileEntity other = (RedstoneContactTileEntity) tile;
             BlockPos p = other.getPos();
             IBlockState state = world.getBlockState(p);
+            Block contactCandidate2;
             if (p.getX() == pos.getX() && p.getZ() == pos.getZ()
-                    && state.getBlock() instanceof RedstoneContactBlock contact && contact.isElevator()
+                    && (contactCandidate2 = state.getBlock()) instanceof RedstoneContactBlock && ((RedstoneContactBlock) contactCandidate2).isElevator()
                     && state.getValue(RedstoneContactBlock.FACING) == facing) floors.add(other);
         }
         floors.sort(java.util.Comparator.comparingInt(tile -> tile.getPos().getY()));
@@ -135,11 +145,13 @@ public final class RedstoneContactTileEntity extends TileEntity implements ITick
     }
     private void broadcastFloor(EnumFacing facing) {
         for (TileEntity tile : new java.util.ArrayList<>(world.loadedTileEntityList)) {
-            if (!(tile instanceof RedstoneContactTileEntity other)) continue;
+            if (!(tile instanceof RedstoneContactTileEntity)) continue;
+            RedstoneContactTileEntity other = (RedstoneContactTileEntity) tile;
             BlockPos p = other.getPos();
             IBlockState state = world.getBlockState(p);
+            Block contactCandidate3;
             if (p.getX() != pos.getX() || p.getZ() != pos.getZ()
-                    || !(state.getBlock() instanceof RedstoneContactBlock contact) || !contact.isElevator()
+                    || !((contactCandidate3 = state.getBlock()) instanceof RedstoneContactBlock) || !((RedstoneContactBlock) contactCandidate3).isElevator()
                     || state.getValue(RedstoneContactBlock.FACING) != facing || other.currentFloor.equals(shortName)) continue;
             other.currentFloor = shortName;
             other.changed(false);
@@ -147,11 +159,13 @@ public final class RedstoneContactTileEntity extends TileEntity implements ITick
     }
     private void callFloor(EnumFacing facing) {
         for (TileEntity tile : new java.util.ArrayList<>(world.loadedTileEntityList)) {
-            if (!(tile instanceof RedstoneContactTileEntity other)) continue;
+            if (!(tile instanceof RedstoneContactTileEntity)) continue;
+            RedstoneContactTileEntity other = (RedstoneContactTileEntity) tile;
             BlockPos p = other.getPos();
             IBlockState state = world.getBlockState(p);
-            if (p.getX() != pos.getX() || p.getZ() != pos.getZ() || !(state.getBlock() instanceof RedstoneContactBlock contact)
-                    || !contact.isElevator() || state.getValue(RedstoneContactBlock.FACING) != facing) continue;
+            Block contactCandidate4;
+            if (p.getX() != pos.getX() || p.getZ() != pos.getZ() || !((contactCandidate4 = state.getBlock()) instanceof RedstoneContactBlock)
+                    || !((RedstoneContactBlock) contactCandidate4).isElevator() || state.getValue(RedstoneContactBlock.FACING) != facing) continue;
             boolean value = p.equals(pos);
             if (other.calling != value) { other.calling = value; other.changed(false); }
         }
@@ -159,7 +173,9 @@ public final class RedstoneContactTileEntity extends TileEntity implements ITick
     private void changed(boolean notifyNeighbors) {
         markDirty();
         if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake) {
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
             fake.getMobileChunk().markTileDirty(pos);
             if (notifyNeighbors) world.notifyNeighborsOfStateChange(pos, world.getBlockState(pos).getBlock(), false);
         } else {
@@ -167,7 +183,8 @@ public final class RedstoneContactTileEntity extends TileEntity implements ITick
             world.notifyBlockUpdate(pos, state, state, 2);
             if (notifyNeighbors) {
                 world.notifyNeighborsOfStateChange(pos, state.getBlock(), false);
-                if (state.getBlock() instanceof RedstoneContactBlock block && block.isElevator()) world.checkLight(pos);
+                Block blockCandidate = state.getBlock();
+                if (blockCandidate instanceof RedstoneContactBlock && ((RedstoneContactBlock) blockCandidate).isElevator()) world.checkLight(pos);
             }
         }
     }

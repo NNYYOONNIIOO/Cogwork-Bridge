@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.glue;
 
+import com.cogwork.cogworkbridge.util.MoreCollectors;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -63,7 +64,7 @@ public final class GlueSelectionRules {
                 .filter(SuperGlueEntity.class::isInstance)
                 .map(SuperGlueEntity.class::cast)
                 .filter(SuperGlueEntity::isEntityAlive)
-                .toList();
+                .collect(MoreCollectors.toUnmodifiableList());
     }
 
     public static boolean isMovable(IBlockState state) {

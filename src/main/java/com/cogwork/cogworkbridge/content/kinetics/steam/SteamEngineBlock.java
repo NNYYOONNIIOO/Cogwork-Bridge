@@ -34,11 +34,16 @@ public final class SteamEngineBlock extends BlockContainer {
     @Override public boolean isOpaqueCube(IBlockState state) { return false; }
     @Override public boolean isFullCube(IBlockState state) { return false; }
     @Override public net.minecraft.util.math.AxisAlignedBB getBoundingBox(IBlockState state, net.minecraft.world.IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING).getAxis()) {
-            case X -> new net.minecraft.util.math.AxisAlignedBB(0,1D/16,1D/16,1,15D/16,15D/16);
-            case Y -> new net.minecraft.util.math.AxisAlignedBB(1D/16,0,1D/16,15D/16,1,15D/16);
-            case Z -> new net.minecraft.util.math.AxisAlignedBB(1D/16,1D/16,0,15D/16,15D/16,1);
-        };
+        switch (state.getValue(FACING).getAxis()) {
+            case X:
+                return new net.minecraft.util.math.AxisAlignedBB(0,1D/16,1D/16,1,15D/16,15D/16);
+            case Y:
+                return new net.minecraft.util.math.AxisAlignedBB(1D/16,0,1D/16,15D/16,1,15D/16);
+            case Z:
+                return new net.minecraft.util.math.AxisAlignedBB(1D/16,1D/16,0,15D/16,15D/16,1);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
         ItemStack stack = player.getHeldItem(hand);
@@ -62,7 +67,11 @@ public final class SteamEngineBlock extends BlockContainer {
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
         if (!world.isRemote) {
             BlockPos target = pos.offset(state.getValue(FACING), 2);
-            if (world.isBlockLoaded(target) && world.getTileEntity(target) instanceof PoweredShaftTileEntity shaft) shaft.release(pos);
+            TileEntity shaftCandidate;
+            if (world.isBlockLoaded(target) && (shaftCandidate = world.getTileEntity(target)) instanceof PoweredShaftTileEntity) {
+                PoweredShaftTileEntity shaft = (PoweredShaftTileEntity) shaftCandidate;
+                shaft.release(pos);
+            }
         }
         super.breakBlock(world, pos, state);
     }

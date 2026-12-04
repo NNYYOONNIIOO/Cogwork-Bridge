@@ -160,8 +160,11 @@ public final class StickerBlock extends BlockContainer {
     public void onBlockAdded(World world, BlockPos pos, IBlockState state) {
         super.onBlockAdded(world, pos, state);
         TileEntity tile = world.getTileEntity(pos);
-        if (!world.isRemote && tile instanceof StickerTileEntity sticker)
-            sticker.initializePower(world.isBlockPowered(pos));
+        if (!world.isRemote && tile instanceof StickerTileEntity)
+            {
+                StickerTileEntity sticker = (StickerTileEntity) tile;
+                sticker.initializePower(world.isBlockPowered(pos));
+            }
     }
 
     @Override
@@ -173,7 +176,8 @@ public final class StickerBlock extends BlockContainer {
     private static void updatePower(World world, BlockPos pos) {
         if (world.isRemote) return;
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof StickerTileEntity sticker) {
+        if (tile instanceof StickerTileEntity) {
+            StickerTileEntity sticker = (StickerTileEntity) tile;
             sticker.setPowered(world.isBlockPowered(pos));
         }
     }

@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
@@ -83,21 +85,37 @@ public final class SmartFluidPipeBlock extends FluidPipeBlock {
     }
 
     public static EnumFacing getPanelSide(IBlockState state) {
-        return switch (state.getValue(ATTACHMENT)) {
-            case FLOOR -> EnumFacing.UP;
-            case CEILING -> EnumFacing.DOWN;
-            case WALL -> state.getValue(FACING);
-        };
+        switch (state.getValue(ATTACHMENT)) {
+            case FLOOR:
+                return EnumFacing.UP;
+            case CEILING:
+                return EnumFacing.DOWN;
+            case WALL:
+                return state.getValue(FACING);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     public static float filterYaw(IBlockState state) {
-        float angle = switch (state.getValue(FACING)) {
-            case SOUTH -> 0F;
-            case WEST -> -90F;
-            case NORTH -> 180F;
-            case EAST -> 90F;
-            default -> 0F;
-        };
+        float angle;
+        switch (state.getValue(FACING)) {
+            case SOUTH:
+                angle = 0F;
+                break;
+            case WEST:
+                angle = -90F;
+                break;
+            case NORTH:
+                angle = 180F;
+                break;
+            case EAST:
+                angle = 90F;
+                break;
+            default:
+                angle = 0F;
+                break;
+        }
         return state.getValue(ATTACHMENT) == Attachment.WALL ? angle + 180F : angle;
     }
 
@@ -110,7 +128,21 @@ public final class SmartFluidPipeBlock extends FluidPipeBlock {
         double y = (face == Attachment.CEILING ? 0.55D : face == Attachment.WALL ? 11.4D : 15.45D) / 16.0D;
         double z = (face == Attachment.CEILING ? 4.6D : face == Attachment.WALL ? 0.55D : 4.625D) / 16.0D;
         EnumFacing facing = state.getValue(FACING);
-        int turns = switch (facing) { case SOUTH -> 0; case WEST -> 1; case NORTH -> 2; default -> 3; };
+        int turns;
+        switch (facing) {
+            case SOUTH:
+                turns = 0;
+                break;
+            case WEST:
+                turns = 1;
+                break;
+            case NORTH:
+                turns = 2;
+                break;
+            default:
+                turns = 3;
+                break;
+        }
         if (face == Attachment.WALL) turns = (turns + 2) % 4;
         double x = 0.5D;
         for (int i = 0; i < turns; i++) {
@@ -122,22 +154,35 @@ public final class SmartFluidPipeBlock extends FluidPipeBlock {
     }
 
     private static AxisAlignedBB pipeShape(IBlockState state) {
-        return switch (getPipeAxis(state)) {
-            case X -> new AxisAlignedBB(0, 0.25D, 0.25D, 1, 0.75D, 0.75D);
-            case Y -> new AxisAlignedBB(0.25D, 0, 0.25D, 0.75D, 1, 0.75D);
-            case Z -> new AxisAlignedBB(0.25D, 0.25D, 0, 0.75D, 0.75D, 1);
-        };
+        switch (getPipeAxis(state)) {
+            case X:
+                return new AxisAlignedBB(0, 0.25D, 0.25D, 1, 0.75D, 0.75D);
+            case Y:
+                return new AxisAlignedBB(0.25D, 0, 0.25D, 0.75D, 1, 0.75D);
+            case Z:
+                return new AxisAlignedBB(0.25D, 0.25D, 0, 0.75D, 0.75D, 1);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     private static AxisAlignedBB panelShape(IBlockState state) {
-        return switch (getPanelSide(state)) {
-            case DOWN -> new AxisAlignedBB(0.3125D, 0, 0.3125D, 0.6875D, 0.25D, 0.6875D);
-            case UP -> new AxisAlignedBB(0.3125D, 0.75D, 0.3125D, 0.6875D, 1, 0.6875D);
-            case NORTH -> new AxisAlignedBB(0.3125D, 0.3125D, 0, 0.6875D, 0.8125D, 0.25D);
-            case SOUTH -> new AxisAlignedBB(0.3125D, 0.3125D, 0.75D, 0.6875D, 0.8125D, 1);
-            case WEST -> new AxisAlignedBB(0, 0.3125D, 0.3125D, 0.25D, 0.8125D, 0.6875D);
-            case EAST -> new AxisAlignedBB(0.75D, 0.3125D, 0.3125D, 1, 0.8125D, 0.6875D);
-        };
+        switch (getPanelSide(state)) {
+            case DOWN:
+                return new AxisAlignedBB(0.3125D, 0, 0.3125D, 0.6875D, 0.25D, 0.6875D);
+            case UP:
+                return new AxisAlignedBB(0.3125D, 0.75D, 0.3125D, 0.6875D, 1, 0.6875D);
+            case NORTH:
+                return new AxisAlignedBB(0.3125D, 0.3125D, 0, 0.6875D, 0.8125D, 0.25D);
+            case SOUTH:
+                return new AxisAlignedBB(0.3125D, 0.3125D, 0.75D, 0.6875D, 0.8125D, 1);
+            case WEST:
+                return new AxisAlignedBB(0, 0.3125D, 0.3125D, 0.25D, 0.8125D, 0.6875D);
+            case EAST:
+                return new AxisAlignedBB(0.75D, 0.3125D, 0.3125D, 1, 0.8125D, 0.6875D);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
@@ -170,10 +215,12 @@ public final class SmartFluidPipeBlock extends FluidPipeBlock {
             BlockPos neighborPos = pos.offset(direction);
             if (!world.isBlockLoaded(neighborPos)) continue;
             IBlockState neighbor = world.getBlockState(neighborPos);
-            boolean canConnect = neighbor.getBlock() instanceof FluidPipeBlock pipe
-                    && pipe.allowsAxis(neighbor, direction.getAxis())
-                    || neighbor.getBlock() instanceof FluidValveBlock valve
-                    && valve.canConnectTowards(world, neighborPos, direction.getOpposite())
+            Block pipeCandidate;
+            Block valveCandidate;
+            boolean canConnect = (pipeCandidate = neighbor.getBlock()) instanceof FluidPipeBlock
+                    && ((FluidPipeBlock) pipeCandidate).allowsAxis(neighbor, direction.getAxis())
+                    || (valveCandidate = neighbor.getBlock()) instanceof FluidValveBlock
+                    && ((FluidValveBlock) valveCandidate).canConnectTowards(world, neighborPos, direction.getOpposite())
                     || neighbor.getBlock() instanceof MechanicalPumpBlock
                     && neighbor.getValue(MechanicalPumpBlock.FACING).getAxis() == direction.getAxis();
             TileEntity neighborTile = world.getTileEntity(neighborPos);
@@ -236,7 +283,9 @@ public final class SmartFluidPipeBlock extends FluidPipeBlock {
         if (dx * dx + dy * dy + dz * dz > 0.09D) return false;
         ItemStack held = player.getHeldItem(hand);
         if (!held.isEmpty() && held.getItem() == AllItems.WRENCH) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof SmartFluidPipeTileEntity pipe) {
+        TileEntity pipeCandidate2;
+        if (!world.isRemote && (pipeCandidate2 = world.getTileEntity(pos)) instanceof SmartFluidPipeTileEntity) {
+            SmartFluidPipeTileEntity pipe = (SmartFluidPipeTileEntity) pipeCandidate2;
             ItemStack previous = pipe.getFilterItem();
             ItemStack next = held.copy();
             pipe.setFilterItem(next);
@@ -264,17 +313,24 @@ public final class SmartFluidPipeBlock extends FluidPipeBlock {
 
     @Override
     public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof SmartFluidPipeTileEntity pipe) {
+        TileEntity pipeCandidate3;
+        if (!world.isRemote && (pipeCandidate3 = world.getTileEntity(pos)) instanceof SmartFluidPipeTileEntity) {
+            SmartFluidPipeTileEntity pipe = (SmartFluidPipeTileEntity) pipeCandidate3;
             ItemStack filter = pipe.getFilterItem();
             if (filter.getItem() instanceof ListFilterItem) {
-                if (world instanceof ContraptionWorld local) {
+                if (world instanceof ContraptionWorld) {
+                    ContraptionWorld local = (ContraptionWorld) world;
                     local.spawnCapturedDrop(pos, filter);
-                } else if (world instanceof FakeWorld fake
-                        && fake.getMobileChunk().getEntityMovingWorld() instanceof
-                        com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity entity) {
+                } else {
+                    EntityMovingWorld entityCandidate;
+                    if (world instanceof FakeWorld
+                        && (entityCandidate = ((FakeWorld) world).getMobileChunk().getEntityMovingWorld()) instanceof
+                        com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) {
+                            com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity entity = (com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) entityCandidate;
                     entity.spawnDrop(pos, java.util.Collections.singletonList(filter));
                 } else if (!(world instanceof FakeWorld)) {
                     InventoryHelper.spawnItemStack(world, pos.getX(), pos.getY(), pos.getZ(), filter);
+                }
                 }
             }
         }

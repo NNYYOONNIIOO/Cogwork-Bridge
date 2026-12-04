@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.funnel;
 
+import net.minecraft.tileentity.TileEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.math.BlockPos;
@@ -25,8 +26,10 @@ public final class BrassFunnelConfigPacket implements IMessage {
         @Override public IMessage onMessage(BrassFunnelConfigPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
+                TileEntity funnelCandidate;
                 if (player.getDistanceSq(message.pos) > 64 || !player.world.isBlockLoaded(message.pos)
-                        || !(player.world.getTileEntity(message.pos) instanceof BrassFunnelTileEntity funnel)) return;
+                        || !((funnelCandidate = player.world.getTileEntity(message.pos)) instanceof BrassFunnelTileEntity)) return;
+                BrassFunnelTileEntity funnel = (BrassFunnelTileEntity) funnelCandidate;
                 funnel.setAmount(message.amount, message.exact);
             });
             return null;

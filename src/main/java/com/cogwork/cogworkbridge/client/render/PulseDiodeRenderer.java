@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.Vec3i;
 import net.minecraftforge.client.event.ModelBakeEvent;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.client.model.IModel;
@@ -38,7 +39,7 @@ public final class PulseDiodeRenderer extends TileEntitySpecialRenderer<PulseDio
     }
 
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         indicator = model().bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK,
                 sprite -> atlas.getAtlasSprite(sprite.toString()));
     }
@@ -70,7 +71,7 @@ public final class PulseDiodeRenderer extends TileEntitySpecialRenderer<PulseDio
         for (BakedQuad quad : quads) {
             buffer.addVertexData(quad.getVertexData());
             buffer.putColorRGB_F4(red, green, 0F);
-            var normal = quad.getFace() == null ? EnumFacing.UP.getDirectionVec() : quad.getFace().getDirectionVec();
+            Vec3i normal = quad.getFace() == null ? EnumFacing.UP.getDirectionVec() : quad.getFace().getDirectionVec();
             buffer.putNormal(normal.getX(), normal.getY(), normal.getZ());
         }
     }

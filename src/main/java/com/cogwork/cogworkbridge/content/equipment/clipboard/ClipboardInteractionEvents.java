@@ -45,9 +45,11 @@ public final class ClipboardInteractionEvents {
                 && !(tile instanceof PulseDiodeTileEntity) && config == null) return;
         if (!event.getWorld().isRemote) {
             NBTTagCompound data = ClipboardData.fromItem(held);
-            if (tile instanceof ClipboardTileEntity clipboard) {
+            if (tile instanceof ClipboardTileEntity) {
+                ClipboardTileEntity clipboard = (ClipboardTileEntity) tile;
                 ClipboardData.merge(data, clipboard.content());
-            } else if (tile instanceof PulseDiodeTileEntity diode) {
+            } else if (tile instanceof PulseDiodeTileEntity) {
+                PulseDiodeTileEntity diode = (PulseDiodeTileEntity) tile;
                 NBTTagCompound copied = new NBTTagCompound();
                 copied.setString("Type", "PULSE_DIODE");
                 copied.setInteger("Value", diode.getDelay());

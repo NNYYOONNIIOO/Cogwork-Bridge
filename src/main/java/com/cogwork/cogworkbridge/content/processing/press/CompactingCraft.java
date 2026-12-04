@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.processing.press;
 
+import com.google.common.collect.ImmutableList;
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 
 import com.cogwork.cogworkbridge.content.processing.basin.BasinTileEntity;
@@ -18,7 +20,54 @@ import java.util.List;
 
 /** Finds ordinary uniform-grid crafting recipes without adding recipe data. */
 final class CompactingCraft {
-    record Plan(int slot, ItemStack input, int count, ResourceLocation recipe, List<ItemStack> results) { }
+    static final class Plan {
+        private final int slot;
+        private final ItemStack input;
+        private final int count;
+        private final ResourceLocation recipe;
+        private final List<ItemStack> results;
+
+        Plan(int slot, ItemStack input, int count, ResourceLocation recipe, List<ItemStack> results) {
+            this.slot = slot;
+            this.input = input;
+            this.count = count;
+            this.recipe = recipe;
+            this.results = results;
+        }
+
+        public int slot() { return slot; }
+        public ItemStack input() { return input; }
+        public int count() { return count; }
+        public ResourceLocation recipe() { return recipe; }
+        public List<ItemStack> results() { return results; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Plan)) return false;
+            Plan other = (Plan) obj;
+            return slot == other.slot
+                    && Objects.equals(input, other.input)
+                    && count == other.count
+                    && Objects.equals(recipe, other.recipe)
+                    && Objects.equals(results, other.results);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = slot;
+            result = 31 * result + Objects.hashCode(input);
+            result = 31 * result + count;
+            result = 31 * result + Objects.hashCode(recipe);
+            return 31 * result + Objects.hashCode(results);
+        }
+
+        @Override
+        public String toString() {
+            return "Plan[slot=" + slot + ", input=" + input + ", count=" + count + ", recipe=" + recipe
+                    + ", results=" + results + "]";
+        }
+    }
 
     private CompactingCraft() { }
 
@@ -56,7 +105,7 @@ final class CompactingCraft {
         if (recipe == null || recipe.getRegistryName() == null) return null;
         ItemStack result = recipe.getCraftingResult(grid);
         if (result.isEmpty() || !RecipeControl.allowed(new RecipeControl.View("compacting", recipe.getRegistryName().toString(),
-                java.util.List.of(java.util.List.of(input)), java.util.List.of(), java.util.List.of(result), java.util.List.of(), null))) return null;
+                ImmutableList.of(ImmutableList.of(input)), ImmutableList.of(), ImmutableList.of(result), ImmutableList.of(), null))) return null;
         List<ItemStack> results = new ArrayList<>();
         results.add(result.copy());
         for (ItemStack remainder : recipe.getRemainingItems(grid)) {

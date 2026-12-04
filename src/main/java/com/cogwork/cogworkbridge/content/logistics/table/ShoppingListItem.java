@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.table;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.content.logistics.packager.StockLinkNetwork;
 import com.cogwork.cogworkbridge.content.logistics.packager.StockOrder;
 import com.cogwork.cogworkbridge.content.logistics.packager.StockTickerTileEntity;
@@ -49,11 +50,13 @@ public final class ShoppingListItem extends Item {
         for (int i = 0; i < purchases.tagCount(); i++) {
             NBTTagCompound purchase = purchases.getCompoundTagAt(i); int count = purchase.getInteger("Count");
             BlockPos previous = BlockPos.fromLong(purchase.getLong("Pos"));
+            TileEntity otherCandidate;
             if (count < 1 || count > 64 || !player.world.isBlockLoaded(previous)
-                    || !(player.world.getTileEntity(previous) instanceof TableClothTileEntity other) || !other.validShop()
-                    || !tag.getUniqueId("Owner").equals(other.owner()) || !tag.getUniqueId("Network").equals(other.shopData().getUniqueId("Network"))) {
+                    || !((otherCandidate = player.world.getTileEntity(previous)) instanceof TableClothTileEntity) || !((TableClothTileEntity) otherCandidate).validShop()
+                    || !tag.getUniqueId("Owner").equals(((TableClothTileEntity) otherCandidate).owner()) || !tag.getUniqueId("Network").equals(((TableClothTileEntity) otherCandidate).shopData().getUniqueId("Network"))) {
                 message(player, "cogworkbridge.shop.invalid"); return;
             }
+            TableClothTileEntity other = (TableClothTileEntity) otherCandidate;
             for (StockOrder.Line line : other.order())
                 if (!append(desired, line.item(), (long) line.count() * count)) { message(player, "cogworkbridge.shop.checkout_failed"); return; }
         }
@@ -90,11 +93,13 @@ public final class ShoppingListItem extends Item {
         for (int i = 0; i < purchases.tagCount(); i++) {
             NBTTagCompound entry = purchases.getCompoundTagAt(i); int count = entry.getInteger("Count");
             BlockPos pos = BlockPos.fromLong(entry.getLong("Pos"));
+            TileEntity clothCandidate;
             if (count < 1 || count > 64 || !player.world.isBlockLoaded(pos)
-                    || !(player.world.getTileEntity(pos) instanceof TableClothTileEntity cloth) || !cloth.validShop()
-                    || !tag.getUniqueId("Owner").equals(cloth.owner()) || !ticker.getNetwork().equals(cloth.shopData().getUniqueId("Network"))) {
+                    || !((clothCandidate = player.world.getTileEntity(pos)) instanceof TableClothTileEntity) || !((TableClothTileEntity) clothCandidate).validShop()
+                    || !tag.getUniqueId("Owner").equals(((TableClothTileEntity) clothCandidate).owner()) || !ticker.getNetwork().equals(((TableClothTileEntity) clothCandidate).shopData().getUniqueId("Network"))) {
                 message(player, "cogworkbridge.shop.invalid"); return;
             }
+            TableClothTileEntity cloth = (TableClothTileEntity) clothCandidate;
             ItemStack price = cloth.price();
             if (price.isEmpty() || !append(costs, price, (long) price.getCount() * count)) { message(player, "cogworkbridge.shop.unpriced"); return; }
             for (StockOrder.Line line : cloth.order())
@@ -147,8 +152,12 @@ public final class ShoppingListItem extends Item {
         NBTTagList entries = tag.getTagList("Purchases", 10);
         for (int i = 0; i < Math.min(45, entries.tagCount()); i++) {
             NBTTagCompound entry = entries.getCompoundTagAt(i); BlockPos pos = BlockPos.fromLong(entry.getLong("Pos"));
-            if (world != null && world.isBlockLoaded(pos) && world.getTileEntity(pos) instanceof TableClothTileEntity cloth)
-                for (StockOrder.Line line : cloth.order()) tooltip.add(line.item().getDisplayName() + " x" + (line.count() * entry.getInteger("Count")));
+            TileEntity clothCandidate2;
+            if (world != null && world.isBlockLoaded(pos) && (clothCandidate2 = world.getTileEntity(pos)) instanceof TableClothTileEntity)
+                {
+                    TableClothTileEntity cloth = (TableClothTileEntity) clothCandidate2;
+                    for (StockOrder.Line line : cloth.order()) tooltip.add(line.item().getDisplayName() + " x" + (line.count() * entry.getInteger("Count")));
+                }
         }
     }
 }

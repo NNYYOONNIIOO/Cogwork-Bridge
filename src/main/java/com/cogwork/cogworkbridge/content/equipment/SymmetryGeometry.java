@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import java.util.Objects;
 import net.minecraft.block.properties.IProperty;
 import net.minecraft.block.properties.PropertyDirection;
 import net.minecraft.block.state.IBlockState;
@@ -25,7 +26,7 @@ public final class SymmetryGeometry {
         java.util.List<Map<BlockPos, IBlockState>> result = new java.util.ArrayList<>();
         for (int[] sequence : transforms) {
             Map<BlockPos, IBlockState> copy = new LinkedHashMap<>();
-            for (var entry : source.entrySet()) {
+            for (Map.Entry<BlockPos, IBlockState> entry : source.entrySet()) {
                 Point point = new Point(entry.getKey(), entry.getValue());
                 for (int kind : sequence) point = transform(point, origin, kind);
                 copy.put(point.pos.toImmutable(), point.state);
@@ -72,22 +73,27 @@ public final class SymmetryGeometry {
     private static Point transform(Point point, BlockPos origin, int kind) {
         int dx = point.pos.getX() - origin.getX();
         int dz = point.pos.getZ() - origin.getZ();
-        return switch (kind) {
-            case 0 -> new Point(new BlockPos(origin.getX() - dx, point.pos.getY(), point.pos.getZ()),
-                    mirror(point.state, Mirror.FRONT_BACK, EnumFacing.Axis.X));
-            case 1 -> new Point(new BlockPos(point.pos.getX(), point.pos.getY(), origin.getZ() - dz),
-                    mirror(point.state, Mirror.LEFT_RIGHT, EnumFacing.Axis.Z));
-            case 2 -> new Point(new BlockPos(origin.getX() - dz, point.pos.getY(), origin.getZ() - dx),
-                    mirror(rotateCounterClockwise(point.state), Mirror.FRONT_BACK, EnumFacing.Axis.X));
-            default -> new Point(new BlockPos(origin.getX() + dz, point.pos.getY(), origin.getZ() + dx),
-                    mirror(rotateCounterClockwise(point.state), Mirror.LEFT_RIGHT, EnumFacing.Axis.Z));
-        };
+        switch (kind) {
+            case 0:
+                return new Point(new BlockPos(origin.getX() - dx, point.pos.getY(), point.pos.getZ()),
+                        mirror(point.state, Mirror.FRONT_BACK, EnumFacing.Axis.X));
+            case 1:
+                return new Point(new BlockPos(point.pos.getX(), point.pos.getY(), origin.getZ() - dz),
+                        mirror(point.state, Mirror.LEFT_RIGHT, EnumFacing.Axis.Z));
+            case 2:
+                return new Point(new BlockPos(origin.getX() - dz, point.pos.getY(), origin.getZ() - dx),
+                        mirror(rotateCounterClockwise(point.state), Mirror.FRONT_BACK, EnumFacing.Axis.X));
+            default:
+                return new Point(new BlockPos(origin.getX() + dz, point.pos.getY(), origin.getZ() + dx),
+                        mirror(rotateCounterClockwise(point.state), Mirror.LEFT_RIGHT, EnumFacing.Axis.Z));
+        }
     }
 
     private static IBlockState rotateCounterClockwise(IBlockState original) {
         IBlockState rotated = original.withRotation(Rotation.COUNTERCLOCKWISE_90);
         for (IProperty<?> property : original.getPropertyKeys()) {
-            if (!(property instanceof PropertyDirection direction)) continue;
+            if (!(property instanceof PropertyDirection)) continue;
+            PropertyDirection direction = (PropertyDirection) property;
             EnumFacing old = original.getValue(direction);
             EnumFacing next = Rotation.COUNTERCLOCKWISE_90.rotate(old);
             if (next != old && rotated.getValue(direction) == old && direction.getAllowedValues().contains(next))
@@ -99,7 +105,8 @@ public final class SymmetryGeometry {
     private static IBlockState mirror(IBlockState original, Mirror mirror, EnumFacing.Axis axis) {
         IBlockState mirrored = original.withMirror(mirror);
         for (IProperty<?> property : original.getPropertyKeys()) {
-            if (!(property instanceof PropertyDirection direction)) continue;
+            if (!(property instanceof PropertyDirection)) continue;
+            PropertyDirection direction = (PropertyDirection) property;
             EnumFacing old = original.getValue(direction);
             if (old.getAxis() == axis && mirrored.getValue(direction) == old
                     && direction.getAllowedValues().contains(old.getOpposite()))
@@ -108,5 +115,36 @@ public final class SymmetryGeometry {
         return mirrored;
     }
 
-    private record Point(BlockPos pos, IBlockState state) { }
+    private static final class Point {
+        private final BlockPos pos;
+        private final IBlockState state;
+
+        private Point(BlockPos pos, IBlockState state) {
+            this.pos = pos;
+            this.state = state;
+        }
+
+        public BlockPos pos() { return pos; }
+        public IBlockState state() { return state; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Point)) return false;
+            Point other = (Point) obj;
+            return Objects.equals(pos, other.pos)
+                    && Objects.equals(state, other.state);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            return 31 * result + Objects.hashCode(state);
+        }
+
+        @Override
+        public String toString() {
+            return "Point[pos=" + pos + ", state=" + state + "]";
+        }
+    }
 }

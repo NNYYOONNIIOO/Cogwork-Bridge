@@ -3,6 +3,7 @@ package com.cogwork.cogworkbridge.client;
 import com.cogwork.cogworkbridge.content.logistics.packager.RedstoneRequesterConfigPacket;
 import com.cogwork.cogworkbridge.content.logistics.packager.RedstoneRequesterContainer;
 import com.cogwork.cogworkbridge.network.ModNetwork;
+import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.GlStateManager;
@@ -70,7 +71,7 @@ public final class RedstoneRequesterScreen extends GuiContainer {
     }
     @Override public void onGuiClosed() {
         Keyboard.enableRepeatEvents(false);
-        for (var button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         super.onGuiClosed();
     }
 }

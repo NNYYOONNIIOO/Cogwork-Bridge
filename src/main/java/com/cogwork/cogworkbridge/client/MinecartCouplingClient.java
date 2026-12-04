@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityMinecart;
@@ -32,7 +33,40 @@ import java.util.*;
 
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID, value = Side.CLIENT)
 public final class MinecartCouplingClient {
-    private record Pair(UUID first, UUID second) {
+    private static final class Pair {
+        private final UUID first;
+        private final UUID second;
+
+        private Pair(UUID first, UUID second) {
+            this.first = first;
+            this.second = second;
+        }
+
+        public UUID first() { return first; }
+        public UUID second() { return second; }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Pair)) return false;
+            Pair that = (Pair) other;
+            return java.util.Objects.equals(first, that.first)
+                    && java.util.Objects.equals(second, that.second);
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = java.util.Objects.hashCode(first);
+            hash = 31 * hash + java.util.Objects.hashCode(second);
+            return hash;
+        }
+
+        @Override
+        public String toString() {
+            return "Pair[first=" + first
+                    + ", second=" + second + ']';
+        }
+
         static Pair of(UUID a, UUID b) { return a.compareTo(b) <= 0 ? new Pair(a, b) : new Pair(b, a); }
     }
     private static final Set<Pair> LINKS = new HashSet<>();
@@ -54,7 +88,7 @@ public final class MinecartCouplingClient {
             for (ResourceLocation sprite : model(part).getTextures()) event.getMap().registerSprite(sprite);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         attachment = model("attachment").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, s -> atlas.getAtlasSprite(s.toString()));
         ring = model("ring").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, s -> atlas.getAtlasSprite(s.toString()));
         connector = model("connector").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, s -> atlas.getAtlasSprite(s.toString()));
@@ -64,8 +98,9 @@ public final class MinecartCouplingClient {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void interactAt(PlayerInteractEvent.EntityInteractSpecific event) { select(event, event.getTarget()); }
     private static void select(PlayerInteractEvent event, Entity target) {
-        if (!event.getWorld().isRemote || !(target instanceof EntityMinecart cart)
+        if (!event.getWorld().isRemote || !(target instanceof EntityMinecart)
                 || event.getItemStack().getItem() != AllItems.MINECART_COUPLING) return;
+        EntityMinecart cart = (EntityMinecart) target;
         if (event.getEntityPlayer().isSneaking()) selection = null;
         else if (selection == null || selectionWorld != event.getWorld() || selection.equals(cart.getUniqueID())) {
             selection = cart.getUniqueID(); selectionWorld = event.getWorld();
@@ -80,7 +115,10 @@ public final class MinecartCouplingClient {
         if (mc.world == null || mc.player == null) return;
         Map<UUID, EntityMinecart> carts = new HashMap<>();
         for (Entity entity : mc.world.loadedEntityList)
-            if (entity instanceof EntityMinecart cart && !cart.isDead) carts.put(cart.getUniqueID(), cart);
+            if (entity instanceof EntityMinecart && !((EntityMinecart) entity).isDead) {
+                EntityMinecart cart = (EntityMinecart) entity;
+                carts.put(cart.getUniqueID(), cart);
+            }
         double x = mc.getRenderManager().viewerPosX, y = mc.getRenderManager().viewerPosY, z = mc.getRenderManager().viewerPosZ;
         float partial = event.getPartialTicks();
         for (Pair pair : LINKS) {

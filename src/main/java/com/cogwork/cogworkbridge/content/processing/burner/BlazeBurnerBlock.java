@@ -111,30 +111,41 @@ public final class BlazeBurnerBlock extends BlockContainer {
     @Override
     public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        FlameType flame = tile instanceof BlazeBurnerTileEntity burner ? burner.getEmptyFlame() : FlameType.NONE;
+        FlameType flame = tile instanceof BlazeBurnerTileEntity ? ((BlazeBurnerTileEntity) tile).getEmptyFlame() : FlameType.NONE;
         return ((IExtendedBlockState) state).withProperty(FLAME_TYPE, flame);
     }
 
     @Override
     public int getLightValue(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof BlazeBurnerTileEntity burner)) return occupied ? 8 : 0;
-        if (!occupied) return switch (burner.getEmptyFlame()) {
-            case NONE -> 0;
-            case REGULAR -> 12;
-            case SOUL -> 9;
-        };
-        return switch (burner.getHeatLevel()) {
-            case NONE -> 0;
-            case SMOULDERING -> 8;
-            default -> 15;
-        };
+        if (!(tile instanceof BlazeBurnerTileEntity)) return occupied ? 8 : 0;
+        BlazeBurnerTileEntity burner = (BlazeBurnerTileEntity) tile;
+        if (!occupied) switch (burner.getEmptyFlame()) {
+            case NONE:
+                return 0;
+            case REGULAR:
+                return 12;
+            case SOUL:
+                return 9;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
+        switch (burner.getHeatLevel()) {
+            case NONE:
+                return 0;
+            case SMOULDERING:
+                return 8;
+            default:
+                return 15;
+        }
     }
 
     @Override
     public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                     EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
-        if (!(world.getTileEntity(pos) instanceof BlazeBurnerTileEntity burner)) return false;
+        TileEntity burnerCandidate = world.getTileEntity(pos);
+        if (!(burnerCandidate instanceof BlazeBurnerTileEntity)) return false;
+        BlazeBurnerTileEntity burner = (BlazeBurnerTileEntity) burnerCandidate;
         ItemStack held = player.getHeldItem(hand);
         if (occupied && held.getItem() == com.cogwork.cogworkbridge.registry.AllItems.GOGGLES && !burner.hasGoggles()) {
             if (!world.isRemote) burner.setGoggles(true);
@@ -199,7 +210,10 @@ public final class BlazeBurnerBlock extends BlockContainer {
     @Override
     public void breakBlock(World world, BlockPos pos, IBlockState state) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!world.isRemote && tile instanceof BlazeBurnerTileEntity burner) burner.dropContents(world, pos);
+        if (!world.isRemote && tile instanceof BlazeBurnerTileEntity) {
+            BlazeBurnerTileEntity burner = (BlazeBurnerTileEntity) tile;
+            burner.dropContents(world, pos);
+        }
         super.breakBlock(world, pos, state);
     }
 }

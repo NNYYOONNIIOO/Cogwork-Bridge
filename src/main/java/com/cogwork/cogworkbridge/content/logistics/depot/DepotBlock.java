@@ -36,8 +36,11 @@ public final class DepotBlock extends BlockContainer {
 
     @Override
     public void onEntityCollision(World world, BlockPos pos, IBlockState state, Entity entity) {
-        if (!world.isRemote && entity instanceof EntityItem item && item.posY >= pos.getY() + 0.7D
-                && world.getTileEntity(pos) instanceof DepotTileEntity depot) {
+        TileEntity depotCandidate;
+        if (!world.isRemote && entity instanceof EntityItem && ((EntityItem) entity).posY >= pos.getY() + 0.7D
+                && (depotCandidate = world.getTileEntity(pos)) instanceof DepotTileEntity) {
+                    EntityItem item = (EntityItem) entity;
+                    DepotTileEntity depot = (DepotTileEntity) depotCandidate;
             depot.acceptItemEntity(item);
         }
     }
@@ -45,19 +48,26 @@ public final class DepotBlock extends BlockContainer {
     @Override
     public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                     EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
-        if (side != EnumFacing.UP || !(world.getTileEntity(pos) instanceof DepotTileEntity depot)) return false;
+        TileEntity depotCandidate2;
+        if (side != EnumFacing.UP || !((depotCandidate2 = world.getTileEntity(pos)) instanceof DepotTileEntity)) return false;
+        DepotTileEntity depot = (DepotTileEntity) depotCandidate2;
         if (!world.isRemote) depot.interact(player, hand);
         return true;
     }
 
     @Override
     public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof DepotTileEntity depot) depot.dropContents();
+        TileEntity depotCandidate3;
+        if (!world.isRemote && (depotCandidate3 = world.getTileEntity(pos)) instanceof DepotTileEntity) {
+            DepotTileEntity depot = (DepotTileEntity) depotCandidate3;
+            depot.dropContents();
+        }
         super.breakBlock(world, pos, state);
     }
 
     @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
     @Override public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
-        return world.getTileEntity(pos) instanceof DepotTileEntity depot ? depot.comparatorLevel() : 0;
+        TileEntity depotCandidate4 = world.getTileEntity(pos);
+        return depotCandidate4 instanceof DepotTileEntity ? ((DepotTileEntity) depotCandidate4).comparatorLevel() : 0;
     }
 }

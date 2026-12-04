@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.chainconveyor;
 
+import net.minecraft.item.Item;
 import com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import com.cogwork.cogworkbridge.registry.AllItems;
@@ -30,16 +31,17 @@ public final class ChainConveyorInteractionPacket implements IMessage {
                 ItemStack held = player.getHeldItem(hand);
                 double reach = player.getEntityAttribute(EntityPlayer.REACH_DISTANCE).getAttributeValue();
                 if (held.isEmpty()) {
-                    var parcel = ChainConveyorInteraction.traceParcel(player, Math.max(0, Math.min(32, reach)));
+                    ChainConveyorInteraction.ParcelHit parcel = ChainConveyorInteraction.traceParcel(player, Math.max(0, Math.min(32, reach)));
                     if (parcel != null) parcel.wheel().takeParcel(player, parcel.parcel());
                     return;
                 }
-                var hit = ChainConveyorInteraction.trace(player, Math.max(0, Math.min(32, reach)));
+                ChainConveyorInteraction.Hit hit = ChainConveyorInteraction.trace(player, Math.max(0, Math.min(32, reach)));
                 if (hit == null || !player.world.isBlockModifiable(player, hit.wheel().getPos())) return;
                 if (held.getItem() == AllItems.WRENCH && player.isSneaking()) {
                     hit.wheel().disconnect(hit.end(), player); return;
                 }
-                if (held.getItem() instanceof ItemBlock item && item.getBlock() == AllBlocks.PACKAGE_FROGPORT) {
+                Item itemCandidate = held.getItem();
+                if (itemCandidate instanceof ItemBlock && ((ItemBlock) itemCandidate).getBlock() == AllBlocks.PACKAGE_FROGPORT) {
                     NBTTagCompound selection = new NBTTagCompound(); selection.setLong("Pos", hit.wheel().getPos().toLong());
                     selection.setLong("End", hit.end().toLong()); selection.setFloat("Angle", hit.progress());
                     selection.setInteger("Dimension", player.world.provider.getDimension());

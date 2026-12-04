@@ -17,9 +17,11 @@ public final class ChainDriveRenderer extends TileEntitySpecialRenderer<ChainDri
                        float partialTicks, int destroyStage, float alpha) {
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof ChainDriveBlock block)) {
+        Object candidateBlock = state.getBlock();
+        if (!(candidateBlock instanceof ChainDriveBlock)) {
             return;
         }
+        ChainDriveBlock block = (ChainDriveBlock) candidateBlock;
         EnumFacing.Axis axis = block.getAxis(state);
         IBlockState shaft = AllBlocks.SHAFT.getDefaultState().withProperty(KineticBlock.AXIS, axis);
         BlockPos renderPos = tile.getContraptionRenderPos() != null

@@ -45,7 +45,7 @@ public final class DetectorBlock extends BlockContainer {
     public boolean isThreshold() { return threshold; }
     @Override protected BlockStateContainer createBlockState() { return new ExtendedBlockState(this, new IProperty<?>[]{FACING, TARGET}, new IUnlistedProperty<?>[]{LEVEL}); }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        TileEntity tile = world.getTileEntity(pos); int level = tile instanceof DetectorTileEntity detector ? threshold ? detector.displayLevel() : detector.isPowered() ? 1 : 0 : 0;
+        TileEntity tile = world.getTileEntity(pos); int level = tile instanceof DetectorTileEntity ? threshold ? ((DetectorTileEntity) tile).displayLevel() : ((DetectorTileEntity) tile).isPowered() ? 1 : 0 : 0;
         return ((IExtendedBlockState) state).withProperty(LEVEL, level);
     }
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(FACING).getHorizontalIndex() | state.getValue(TARGET).ordinal() << 2; }
@@ -90,11 +90,14 @@ public final class DetectorBlock extends BlockContainer {
     @Override public boolean shouldCheckWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return false; }
     @Override public boolean canConnectRedstone(IBlockState state, IBlockAccess world, BlockPos pos, @Nullable EnumFacing side) { return side != null && side.getOpposite() != target(state); }
     @Override public int getWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
-        return side != target(state).getOpposite() && world.getTileEntity(pos) instanceof DetectorTileEntity detector && detector.isPowered() ? 15 : 0;
+        TileEntity detectorCandidate;
+        return side != target(state).getOpposite() && (detectorCandidate = world.getTileEntity(pos)) instanceof DetectorTileEntity && ((DetectorTileEntity) detectorCandidate).isPowered() ? 15 : 0;
     }
     @Override public int getStrongPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return getWeakPower(state, world, pos, side); }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
-        if (player.isSneaking() || player.getHeldItem(hand).getItem() == AllItems.WRENCH || !(world.getTileEntity(pos) instanceof DetectorTileEntity tile)) return false;
+        TileEntity tileCandidate;
+        if (player.isSneaking() || player.getHeldItem(hand).getItem() == AllItems.WRENCH || !((tileCandidate = world.getTileEntity(pos)) instanceof DetectorTileEntity)) return false;
+        DetectorTileEntity tile = (DetectorTileEntity) tileCandidate;
         ItemStack held = player.getHeldItem(hand);
         if (!held.isEmpty() && side != target(state)) { if (!world.isRemote) tile.setFilter(player, held); return true; }
         if (threshold && world.isRemote) CogworkBridge.proxy.openThresholdSwitchScreen(pos);

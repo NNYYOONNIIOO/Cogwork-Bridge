@@ -1,5 +1,14 @@
 package com.cogwork.cogworkbridge.content.logistics.port;
 
+import com.cogwork.cogworkbridge.util.StringChecks;
+import net.minecraft.tileentity.TileEntity;
+import java.util.Iterator;
+import java.util.Map;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.world.storage.MapStorage;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemStackHandler;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.content.trains.track.*;
 import com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem;
@@ -24,7 +33,7 @@ public final class MailboxNetwork extends WorldSavedData {
     public MailboxNetwork() { this(NAME); }
     public MailboxNetwork(String name) { super(name); }
     public static MailboxNetwork get(World world) {
-        var storage=world.getPerWorldStorage();var data=(MailboxNetwork)storage.getOrLoadData(MailboxNetwork.class,NAME);
+        MapStorage storage=world.getPerWorldStorage();MailboxNetwork data=(MailboxNetwork)storage.getOrLoadData(MailboxNetwork.class,NAME);
         if(data==null){data=new MailboxNetwork();storage.setData(NAME,data);}return data;
     }
     public void publish(PackagePortTileEntity port) {
@@ -42,17 +51,17 @@ public final class MailboxNetwork extends WorldSavedData {
     }
     public void remove(BlockPos pos) { if(ports.remove(pos)!=null)markDirty(); }
     public List<BlockPos> atStation(BlockPos station) {
-        List<BlockPos> result=new ArrayList<>();for(var entry:ports.entrySet())if(entry.getValue().getLong("Station")==station.toLong())result.add(entry.getKey());return result;
+        List<BlockPos> result=new ArrayList<>();for(Map.Entry<BlockPos, NBTTagCompound> entry:ports.entrySet())if(entry.getValue().getLong("Station")==station.toLong())result.add(entry.getKey());return result;
     }
     public boolean offers(BlockPos station,String address) {
-        for(BlockPos pos:atStation(station)) { var data=ports.get(pos);var inv=new ItemStackHandler(18);inv.deserializeNBT(data.getCompoundTag("Inventory"));
-            for(int i=0;i<inv.getSlots();i++) {var stack=inv.getStackInSlot(i);if(outgoing(data,stack)&&TrainSchedule.matches(address.isBlank()?"*":address,PackageItem.address(stack)))return true;}
+        for(BlockPos pos:atStation(station)) { NBTTagCompound data=ports.get(pos);ItemStackHandler inv=new ItemStackHandler(18);inv.deserializeNBT(data.getCompoundTag("Inventory"));
+            for(int i=0;i<inv.getSlots();i++) {ItemStack stack=inv.getStackInSlot(i);if(outgoing(data,stack)&&TrainSchedule.matches(StringChecks.isBlank(address)?"*":address,PackageItem.address(stack)))return true;}
         }return false;
     }
     public boolean accepts(BlockPos station,RailwayCarriageEntity train) {
-        for(BlockPos pos:atStation(station)) { var data=ports.get(pos);if(!data.getBoolean("Accepts"))continue;
-            for(var inv:TrainCargo.items(train))for(int i=0;i<inv.getSlots();i++) {
-                var s=inv.getStackInSlot(i);if(PackageItem.isPackage(s)&&PackageItem.matchAddress(PackageItem.address(s),data.getString("Address")))return true;
+        for(BlockPos pos:atStation(station)) { NBTTagCompound data=ports.get(pos);if(!data.getBoolean("Accepts"))continue;
+            for(IItemHandler inv:TrainCargo.items(train))for(int i=0;i<inv.getSlots();i++) {
+                ItemStack s=inv.getStackInSlot(i);if(PackageItem.isPackage(s)&&PackageItem.matchAddress(PackageItem.address(s),data.getString("Address")))return true;
             }
         }return false;
     }
@@ -64,8 +73,13 @@ public final class MailboxNetwork extends WorldSavedData {
         List<IItemHandler> cargo=TrainCargo.items(train);
         for(BlockPos pos:atStation(station)) {
             NBTTagCompound data=ports.get(pos);if(data==null)continue;
-            PackagePortTileEntity live=world.isBlockLoaded(pos)&&world.getTileEntity(pos) instanceof PackagePortTileEntity p?p:null;
-            if(live!=null&&world.isBlockLoaded(station)&&world.getTileEntity(station) instanceof RailwayTargetTile.Station stop)live.refreshStationName(stop.name());
+            TileEntity pCandidate;
+            PackagePortTileEntity live=world.isBlockLoaded(pos)&&(pCandidate = world.getTileEntity(pos)) instanceof PackagePortTileEntity?((PackagePortTileEntity) pCandidate):null;
+            TileEntity stopCandidate;
+            if(live!=null&&world.isBlockLoaded(station)&&(stopCandidate = world.getTileEntity(station)) instanceof RailwayTargetTile.Station){
+                RailwayTargetTile.Station stop = (RailwayTargetTile.Station) stopCandidate;
+                live.refreshStationName(stop.name());
+            }
             ItemStackHandler inventory=live==null?new ItemStackHandler(18):live.inventory();
             if(live==null)inventory.deserializeNBT(data.getCompoundTag("Inventory"));
             boolean changed=false,sent=false;
@@ -102,7 +116,7 @@ public final class MailboxNetwork extends WorldSavedData {
     @SubscribeEvent public static void recover(net.minecraftforge.fml.common.gameevent.TickEvent.WorldTickEvent e) {
         if(e.phase!=net.minecraftforge.fml.common.gameevent.TickEvent.Phase.END||e.world.isRemote)return;
         MailboxNetwork network=get(e.world);
-        for(var it=network.recovery.iterator();it.hasNext();) {
+        for(Iterator<NBTTagCompound> it=network.recovery.iterator();it.hasNext();) {
             NBTTagCompound saved=it.next();BlockPos pos=BlockPos.fromLong(saved.getLong("Pos"));if(!e.world.isBlockLoaded(pos))continue;
             ItemStack stack=new ItemStack(saved.getCompoundTag("Item"));
             if(stack.isEmpty()||e.world.spawnEntity(new net.minecraft.entity.item.EntityItem(e.world,pos.getX()+.5,pos.getY()+1,pos.getZ()+.5,stack))) {
@@ -112,8 +126,11 @@ public final class MailboxNetwork extends WorldSavedData {
     }
     @SubscribeEvent public static void select(PlayerInteractEvent.RightClickBlock e) {
         ItemStack held=e.getEntityPlayer().getHeldItem(e.getHand());
-        if(!(Block.getBlockFromItem(held.getItem()) instanceof PackagePortBlock block)||block.isFrog()
-                ||!(e.getWorld().getTileEntity(e.getPos()) instanceof RailwayTargetTile.Station station))return;
+        Block blockCandidate = Block.getBlockFromItem(held.getItem());
+        TileEntity stationCandidate;
+        if(!(blockCandidate instanceof PackagePortBlock)||((PackagePortBlock) blockCandidate).isFrog()
+                ||!((stationCandidate = e.getWorld().getTileEntity(e.getPos())) instanceof RailwayTargetTile.Station))return;
+        RailwayTargetTile.Station station = (RailwayTargetTile.Station) stationCandidate;
         if(!e.getWorld().isRemote) {
             NBTTagCompound tag=held.hasTagCompound()?held.getTagCompound():new NBTTagCompound(),selection=new NBTTagCompound();
             selection.setLong("Pos",e.getPos().toLong());selection.setInteger("Dimension",e.getWorld().provider.getDimension());selection.setString("Name",station.name());
@@ -123,21 +140,23 @@ public final class MailboxNetwork extends WorldSavedData {
         e.setCanceled(true);e.setCancellationResult(net.minecraft.util.EnumActionResult.SUCCESS);
     }
     public static void bindPlaced(World world,BlockPos pos,ItemStack stack) {
+        TileEntity portCandidate;
         if(world.isRemote||!stack.hasTagCompound()||!stack.getTagCompound().hasKey(SELECTION,10)
-                ||!(world.getTileEntity(pos) instanceof PackagePortTileEntity port))return;
-        var selection=stack.getTagCompound().getCompoundTag(SELECTION);BlockPos station=BlockPos.fromLong(selection.getLong("Pos"));
+                ||!((portCandidate = world.getTileEntity(pos)) instanceof PackagePortTileEntity))return;
+        PackagePortTileEntity port = (PackagePortTileEntity) portCandidate;
+        NBTTagCompound selection=stack.getTagCompound().getCompoundTag(SELECTION);BlockPos station=BlockPos.fromLong(selection.getLong("Pos"));
         if(selection.getInteger("Dimension")==world.provider.getDimension()&&pos.distanceSq(station)<=32D*32D
                 &&world.isBlockLoaded(station)&&world.getTileEntity(station) instanceof RailwayTargetTile.Station)
             port.bindStation(station,selection.getString("Name"));
     }
     @Override public void readFromNBT(NBTTagCompound tag) {
-        recovery.clear();var pending=tag.getTagList("Recovery",10);for(int i=0;i<pending.tagCount();i++)recovery.add(pending.getCompoundTagAt(i).copy());
+        recovery.clear();NBTTagList pending=tag.getTagList("Recovery",10);for(int i=0;i<pending.tagCount();i++)recovery.add(pending.getCompoundTagAt(i).copy());
         ports.clear();NBTTagList list=tag.getTagList("Ports",10);for(int i=0;i<Math.min(100000,list.tagCount());i++) {
             NBTTagCompound t=list.getCompoundTagAt(i);ports.put(BlockPos.fromLong(t.getLong("Pos")),t.copy());
         }
     }
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {
-        NBTTagList pending=new NBTTagList();for(var saved:recovery)pending.appendTag(saved.copy());tag.setTag("Recovery",pending);
-        NBTTagList list=new NBTTagList();for(var entry:ports.entrySet()) {var t=entry.getValue().copy();t.setLong("Pos",entry.getKey().toLong());list.appendTag(t);}tag.setTag("Ports",list);return tag;
+        NBTTagList pending=new NBTTagList();for(NBTTagCompound saved:recovery)pending.appendTag(saved.copy());tag.setTag("Recovery",pending);
+        NBTTagList list=new NBTTagList();for(Map.Entry<BlockPos, NBTTagCompound> entry:ports.entrySet()) {NBTTagCompound t=entry.getValue().copy();t.setLong("Pos",entry.getKey().toLong());list.appendTag(t);}tag.setTag("Ports",list);return tag;
     }
 }

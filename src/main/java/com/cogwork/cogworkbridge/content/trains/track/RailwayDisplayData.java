@@ -1,5 +1,15 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import com.cogwork.cogworkbridge.util.StringChecks;
+import com.google.common.base.Strings;
+import com.google.common.collect.ImmutableList;
+import java.util.Objects;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.storage.MapStorage;
 import net.minecraft.nbt.*;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
@@ -15,16 +25,16 @@ public final class RailwayDisplayData extends WorldSavedData {
     public RailwayDisplayData(){this(ID);}
     public RailwayDisplayData(String name){super(name);}
     private static World root(World world) {
-        var server=world.getMinecraftServer();return server==null?world:server.getWorld(0);
+        MinecraftServer server=world.getMinecraftServer();return server==null?world:server.getWorld(0);
     }
     private static RailwayDisplayData get(World world) {
-        var storage=root(world).getPerWorldStorage();var data=(RailwayDisplayData)storage.getOrLoadData(RailwayDisplayData.class,ID);
+        MapStorage storage=root(world).getPerWorldStorage();RailwayDisplayData data=(RailwayDisplayData)storage.getOrLoadData(RailwayDisplayData.class,ID);
         if(data==null){data=new RailwayDisplayData();storage.setData(ID,data);}return data;
     }
     private void refresh(World world,long now) {
         if(lastRefresh!=Long.MIN_VALUE&&now>=lastRefresh&&now-lastRefresh<20)return;
         lastRefresh=now;
-        var server=world.getMinecraftServer();if(server==null)return;
+        MinecraftServer server=world.getMinecraftServer();if(server==null)return;
         for(WorldServer level:server.worlds)for(RailwayCarriageEntity train:TrainDimensionTransfer.loaded(level)) {
             if(train.isPortalProxy()||train.awaitingPortalTransfer()||!train.trainId().equals(train.getUniqueID())||train.isCrashed())continue;
             NBTTagList predictions=train.displayPredictions();
@@ -39,24 +49,69 @@ public final class RailwayDisplayData extends WorldSavedData {
         if(previous.tagCount()!=current.tagCount())return false;
         for(int i=0;i<current.tagCount();i++) {
             NBTTagCompound before=previous.getCompoundTagAt(i),after=current.getCompoundTagAt(i);
-            for(String key:List.of("Destination","Name","Title"))if(!before.getString(key).equals(after.getString(key)))return false;
+            for(String key:ImmutableList.of("Destination","Name","Title"))if(!before.getString(key).equals(after.getString(key)))return false;
         }
         return true;
     }
-    static void remove(RailwayCarriageEntity train){var data=get(train.world);if(data.trains.remove(train.trainId())!=null)data.markDirty();}
+    static void remove(RailwayCarriageEntity train){RailwayDisplayData data=get(train.world);if(data.trains.remove(train.trainId())!=null)data.markDirty();}
     public static List<String> read(TileEntity source,int mode,String filter,int columns,int namePercent,int platformChars) {
-        if(source instanceof RailwayTargetTile.Observer observer)return List.of(observer.observedTrainName());
-        if(!(source instanceof RailwayTargetTile.Station station)||source.getWorld().isRemote)return List.of("");
-        if(mode==21) {var train=station.stoppedTrain();return List.of(train==null?"":train.waitingStatus());}
-        if(mode!=22)return List.of("");
-        record Prediction(int ticks,String name,String title,String platform) { }
-        List<Prediction> predictions=new ArrayList<>();var world=source.getWorld();
-        String pattern=filter.isBlank()?station.name():filter;
-        long now=root(world).getTotalWorldTime();var data=get(world);data.refresh(world,now);
-        for(var record:data.trains.values()) {
-            boolean live=now-record.getLong("Updated")<40;var list=record.getTagList("Predictions",10);
+        if(source instanceof RailwayTargetTile.Observer){
+            RailwayTargetTile.Observer observer = (RailwayTargetTile.Observer) source;
+            return ImmutableList.of(observer.observedTrainName());
+        }
+        if(!(source instanceof RailwayTargetTile.Station)||source.getWorld().isRemote)return ImmutableList.of("");
+        RailwayTargetTile.Station station = (RailwayTargetTile.Station) source;
+        if(mode==21) {RailwayCarriageEntity train=station.stoppedTrain();return ImmutableList.of(train==null?"":train.waitingStatus());}
+        if(mode!=22)return ImmutableList.of("");
+        final class Prediction {
+            private final int ticks;
+            private final String name;
+            private final String title;
+            private final String platform;
+
+            Prediction(int ticks, String name, String title, String platform) {
+                this.ticks = ticks;
+                this.name = name;
+                this.title = title;
+                this.platform = platform;
+            }
+
+            public int ticks() { return ticks; }
+            public String name() { return name; }
+            public String title() { return title; }
+            public String platform() { return platform; }
+
+            @Override
+            public boolean equals(Object obj) {
+                if (this == obj) return true;
+                if (!(obj instanceof Prediction)) return false;
+                Prediction other = (Prediction) obj;
+                return ticks == other.ticks
+                        && Objects.equals(name, other.name)
+                        && Objects.equals(title, other.title)
+                        && Objects.equals(platform, other.platform);
+            }
+
+            @Override
+            public int hashCode() {
+                int result = ticks;
+                result = 31 * result + Objects.hashCode(name);
+                result = 31 * result + Objects.hashCode(title);
+                return 31 * result + Objects.hashCode(platform);
+            }
+
+            @Override
+            public String toString() {
+                return "Prediction[ticks=" + ticks + ", name=" + name + ", title=" + title + ", platform=" + platform + "]";
+            }
+        }
+        List<Prediction> predictions=new ArrayList<>();World world=source.getWorld();
+        String pattern=StringChecks.isBlank(filter)?station.name():filter;
+        long now=root(world).getTotalWorldTime();RailwayDisplayData data=get(world);data.refresh(world,now);
+        for(NBTTagCompound record:data.trains.values()) {
+            boolean live=now-record.getLong("Updated")<40;NBTTagList list=record.getTagList("Predictions",10);
             for(int i=0;i<list.tagCount();i++) {
-                var p=list.getCompoundTagAt(i);String destination=p.getString("Destination");
+                NBTTagCompound p=list.getCompoundTagAt(i);String destination=p.getString("Destination");
                 if(!TrainSchedule.matches(pattern,destination)&&!(TrainSchedule.matches(pattern,station.name())&&TrainSchedule.matches(destination,station.name())))continue;
                 predictions.add(new Prediction(live?p.getInteger("Ticks"):-1,p.getString("Name"),p.getString("Title"),destination));
             }
@@ -66,7 +121,7 @@ public final class RailwayDisplayData extends WorldSavedData {
         int platformWidth=hasPlatform?Math.min(platformChars,Math.max(0,columns-9)):0;
         int available=Math.max(0,columns-7-platformWidth-(platformWidth>0?1:0));
         int nameWidth=available*namePercent/100,titleWidth=available-nameWidth;
-        for(var p:predictions) {
+        for(Prediction p:predictions) {
             int roundedSeconds=p.ticks<0?0:((p.ticks/20+14)/15)*15;
             String time=p.ticks<0||p.ticks>=11700?" ~ ":p.ticks<200?tr("arrival_now")
                     :roundedSeconds>=60?tr("arrival_minutes",roundedSeconds/60):tr("arrival_seconds",roundedSeconds);
@@ -80,8 +135,8 @@ public final class RailwayDisplayData extends WorldSavedData {
     private static String fit(String value,int width,boolean right) {
         if(width<=0)return "";int length=value.codePointCount(0,value.length());
         if(length>width)value=value.substring(0,value.offsetByCodePoints(0,width));
-        String spaces=" ".repeat(Math.max(0,width-Math.min(width,length)));return right?spaces+value:value+spaces;
+        String spaces=Strings.repeat(" ", Math.max(0,width-Math.min(width,length)));return right?spaces+value:value+spaces;
     }
-    @Override public void readFromNBT(NBTTagCompound tag){trains.clear();lastRefresh=Long.MIN_VALUE;var list=tag.getTagList("Trains",10);for(int i=0;i<list.tagCount();i++){var t=list.getCompoundTagAt(i);if(t.hasUniqueId("Id"))trains.put(t.getUniqueId("Id"),t.copy());}}
-    @Override public NBTTagCompound writeToNBT(NBTTagCompound tag){NBTTagList list=new NBTTagList();for(var e:trains.entrySet()){var t=e.getValue().copy();t.setUniqueId("Id",e.getKey());list.appendTag(t);}tag.setTag("Trains",list);return tag;}
+    @Override public void readFromNBT(NBTTagCompound tag){trains.clear();lastRefresh=Long.MIN_VALUE;NBTTagList list=tag.getTagList("Trains",10);for(int i=0;i<list.tagCount();i++){NBTTagCompound t=list.getCompoundTagAt(i);if(t.hasUniqueId("Id"))trains.put(t.getUniqueId("Id"),t.copy());}}
+    @Override public NBTTagCompound writeToNBT(NBTTagCompound tag){NBTTagList list=new NBTTagList();for(Map.Entry<UUID, NBTTagCompound> e:trains.entrySet()){NBTTagCompound t=e.getValue().copy();t.setUniqueId("Id",e.getKey());list.appendTag(t);}tag.setTag("Trains",list);return tag;}
 }

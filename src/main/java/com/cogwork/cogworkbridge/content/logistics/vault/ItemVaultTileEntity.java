@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.vault;
 
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -42,7 +43,7 @@ public final class ItemVaultTileEntity extends CogworkTileEntity implements ITic
         if (isController()) return this;
         if (world == null || !world.isBlockLoaded(controller)) return null;
         TileEntity tile = world.getTileEntity(controller);
-        return tile instanceof ItemVaultTileEntity vault && vault.isController() ? vault : null;
+        return tile instanceof ItemVaultTileEntity && ((ItemVaultTileEntity) tile).isController() ? ((ItemVaultTileEntity) tile) : null;
     }
     public void requestRebuild() { dirtyStructure = true; }
     void setStructure(BlockPos origin, int width, int length) {
@@ -64,7 +65,11 @@ public final class ItemVaultTileEntity extends CogworkTileEntity implements ITic
     private void changed() {
         markDirty();
         if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().markTileDirty(pos);
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
+            fake.getMobileChunk().markTileDirty(pos);
+        }
         else {
             world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 2);
             world.updateComparatorOutputLevel(pos, getBlockType());
@@ -128,7 +133,7 @@ public final class ItemVaultTileEntity extends CogworkTileEntity implements ITic
             BlockPos memberPos = positionForSlot(slot);
             if (root == null || memberPos == null || !world.isBlockLoaded(memberPos)) return null;
             TileEntity tile = world.getTileEntity(memberPos);
-            return tile instanceof ItemVaultTileEntity vault && vault.controllerPos().equals(root.pos) ? vault : null;
+            return tile instanceof ItemVaultTileEntity && ((ItemVaultTileEntity) tile).controllerPos().equals(root.pos) ? ((ItemVaultTileEntity) tile) : null;
         }
         @Override public int getSlots() {
             ItemVaultTileEntity root = controllerTile();

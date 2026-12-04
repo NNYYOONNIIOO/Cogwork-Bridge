@@ -37,8 +37,9 @@ public final class ClipboardScreen extends GuiScreen {
         this.target = target;
         this.slot = slot;
         Minecraft mc = Minecraft.getMinecraft();
-        if (target != null && mc.world.getTileEntity(target) instanceof com.cogwork.cogworkbridge.content.equipment.clipboard.ClipboardTileEntity clipboard)
-            data = clipboard.content();
+        Object candidateClipboard;
+        if (target != null && (candidateClipboard = mc.world.getTileEntity(target)) instanceof com.cogwork.cogworkbridge.content.equipment.clipboard.ClipboardTileEntity)
+            data = ((com.cogwork.cogworkbridge.content.equipment.clipboard.ClipboardTileEntity) candidateClipboard).content();
         else if (slot >= 0 && slot < 9) data = ClipboardData.fromItem(mc.player.inventory.getStackInSlot(slot));
         else data = new NBTTagCompound();
         readOnly = ClipboardData.isReadOnly(data);

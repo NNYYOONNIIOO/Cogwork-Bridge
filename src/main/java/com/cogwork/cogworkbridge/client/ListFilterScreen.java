@@ -21,6 +21,7 @@ import org.lwjgl.opengl.GL13;
 import java.io.IOException;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 import javax.imageio.ImageIO;
@@ -76,7 +77,7 @@ public final class ListFilterScreen extends GuiContainer {
     }
 
     private void loadIconTextures() {
-        try (var input = mc.getResourceManager().getResource(ICONS).getInputStream()) {
+        try (InputStream input = mc.getResourceManager().getResource(ICONS).getInputStream()) {
             BufferedImage atlas = ImageIO.read(input);
             if (atlas == null || atlas.getWidth() < 256 || atlas.getHeight() < 32) return;
             for (GuiButton button : buttonList) {
@@ -165,13 +166,14 @@ public final class ListFilterScreen extends GuiContainer {
         public void drawButton(Minecraft minecraft, int mouseX, int mouseY, float partialTicks) {
             if (!visible) return;
             hovered = mouseX >= x && mouseY >= y && mouseX < x + width && mouseY < y + height;
-            boolean selected = switch (id) {
-                case 0 -> filter.isBlacklist();
-                case 1 -> !filter.isBlacklist();
-                case 2 -> filter.respectsData();
-                case 3 -> !filter.respectsData();
-                default -> false;
-            };
+            boolean selected;
+            switch (id) {
+                case 0: selected = filter.isBlacklist(); break;
+                case 1: selected = !filter.isBlacklist(); break;
+                case 2: selected = filter.respectsData(); break;
+                case 3: selected = !filter.respectsData(); break;
+                default: selected = false; break;
+            }
             minecraft.entityRenderer.disableLightmap();
             GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
             // Other GUI renderers can change the active unit/binding without updating

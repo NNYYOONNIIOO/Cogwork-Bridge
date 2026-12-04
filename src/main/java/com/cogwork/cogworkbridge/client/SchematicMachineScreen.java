@@ -24,7 +24,7 @@ public final class SchematicMachineScreen extends GuiContainer {
         super(container); this.container = container; xSize = 214; ySize = container.cannon ? 243 : 197;
     }
     @Override public void initGui() {
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         super.initGui(); buttonList.clear();
         if (container.cannon) {
             buttonList.add(new CreateIconButton(0, guiLeft + 75, guiTop + 85, 0, 5));
@@ -44,7 +44,7 @@ public final class SchematicMachineScreen extends GuiContainer {
         updateButtons();
     }
     @Override public void onGuiClosed() {
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         super.onGuiClosed();
     }
     private void refresh() {
@@ -59,10 +59,13 @@ public final class SchematicMachineScreen extends GuiContainer {
         selected = Math.max(0, Math.min(selected, files.size() - 1));
     }
     private void updateButtons() {
-        if (!container.cannon || !(container.tile instanceof SchematicannonTile tile)) return;
+        Object candidateTile;
+        if (!container.cannon || !((candidateTile = container.tile) instanceof SchematicannonTile)) return;
+        SchematicannonTile tile = (SchematicannonTile) candidateTile;
         for (GuiButton button : buttonList) {
             if (button.id >= 3 && button.id <= 8) button.visible = settingsShown;
-            if (button instanceof CreateIconButton icon) {
+            if (button instanceof CreateIconButton) {
+                CreateIconButton icon = (CreateIconButton) button;
                 icon.setSelected(button.id == 0 && tile.isRunning() || button.id == 1 && !tile.isRunning()
                         || button.id >= 3 && button.id <= 6 && tile.replaceMode() == button.id - 3
                         || button.id == 7 && tile.skipMissing() || button.id == 8 && tile.replaceBlockEntities()
@@ -74,15 +77,18 @@ public final class SchematicMachineScreen extends GuiContainer {
     @Override protected void actionPerformed(GuiButton button) {
         if (container.cannon) {
             switch (button.id) {
-                case 0 -> send(20);
-                case 1 -> send(21);
-                case 2 -> send(11);
-                case 3, 4, 5, 6 -> send(22 + button.id - 3);
-                case 7 -> send(13);
-                case 8 -> send(14);
-                case 9 -> { settingsShown = !settingsShown; updateButtons(); }
-                case 10 -> mc.player.closeScreen();
-                default -> { }
+                case 0: send(20); break;
+                case 1: send(21); break;
+                case 2: send(11); break;
+                case 3:
+                case 4:
+                case 5:
+                case 6: send(22 + button.id - 3); break;
+                case 7: send(13); break;
+                case 8: send(14); break;
+                case 9: { settingsShown = !settingsShown; updateButtons(); break;  }
+                case 10: mc.player.closeScreen(); break;
+                default: break;
             }
             return;
         }
@@ -125,11 +131,15 @@ public final class SchematicMachineScreen extends GuiContainer {
         if (container.cannon) {
             drawTexturedModalRect(guiLeft, guiTop, 0, 77, 213, 42);
             drawTexturedModalRect(guiLeft, guiTop + 42, 0, 119, 213, 99);
-            if (container.tile instanceof SchematicannonTile tile && tile.total() > 0) {
+            Object candidateTile = container.tile;
+            if (candidateTile instanceof SchematicannonTile && ((SchematicannonTile) candidateTile).total() > 0) {
+                SchematicannonTile tile = (SchematicannonTile) candidateTile;
                 int progress = Math.min(114, (int) (114L * tile.progress() / tile.total()));
                 drawTexturedModalRect(guiLeft + 44, guiTop + 64, 76, 239, progress, 16);
             }
-            if (container.tile instanceof SchematicannonTile tile) {
+            Object candidateTile2 = container.tile;
+            if (candidateTile2 instanceof SchematicannonTile) {
+                SchematicannonTile tile = (SchematicannonTile) candidateTile2;
                 int fuel = Math.min(47, (int) (47L * tile.fuel() / 400));
                 drawTexturedModalRect(guiLeft + 36, guiTop + 19, 28, 222, fuel, 16);
             }
@@ -145,26 +155,33 @@ public final class SchematicMachineScreen extends GuiContainer {
         if (!container.cannon) {
             String file = files.isEmpty() ? I18n.format("cogworkbridge.schematic.no_files") : files.get(selected).getFileName().toString();
             fontRenderer.drawString(fontRenderer.trimStringToWidth(file, 132), 50, 28, 0xFFFFFF);
-        } else if (container.tile instanceof SchematicannonTile tile) {
+        } else {
+            Object candidateTile = container.tile;
+            if (candidateTile instanceof SchematicannonTile) {
+            SchematicannonTile tile = (SchematicannonTile) candidateTile;
             String status = I18n.format("cogworkbridge.schematic.status." + tile.status());
             fontRenderer.drawString(fontRenderer.trimStringToWidth(status, 170), 22, 45, 0x505050);
         }
+        }
     }
     private String tooltip(GuiButton button) {
-        return switch (button.id) {
-            case 0 -> "cogworkbridge.schematic.start";
-            case 1 -> "cogworkbridge.schematic.pause";
-            case 2 -> "cogworkbridge.schematic.stop";
-            case 3, 4, 5, 6 -> "cogworkbridge.schematic.replace." + (button.id - 3);
-            case 7 -> "cogworkbridge.schematic.skip_off";
-            case 8 -> "cogworkbridge.schematic.replace_tiles_off";
-            case 9 -> "cogworkbridge.schematic.settings";
-            case 10 -> "gui.done";
-            case 11 -> "cogworkbridge.schematic.write";
-            case 12 -> "cogworkbridge.schematic.open_folder";
-            case 13 -> "cogworkbridge.schematic.refresh";
-            default -> "";
-        };
+        switch (button.id) {
+            case 0: return "cogworkbridge.schematic.start";
+            case 1: return "cogworkbridge.schematic.pause";
+            case 2: return "cogworkbridge.schematic.stop";
+            case 3:
+            case 4:
+            case 5:
+            case 6: return "cogworkbridge.schematic.replace." + (button.id - 3);
+            case 7: return "cogworkbridge.schematic.skip_off";
+            case 8: return "cogworkbridge.schematic.replace_tiles_off";
+            case 9: return "cogworkbridge.schematic.settings";
+            case 10: return "gui.done";
+            case 11: return "cogworkbridge.schematic.write";
+            case 12: return "cogworkbridge.schematic.open_folder";
+            case 13: return "cogworkbridge.schematic.refresh";
+            default: return "";
+        }
     }
     @Override public void drawScreen(int x, int y, float partial) {
         drawDefaultBackground(); super.drawScreen(x, y, partial); renderHoveredToolTip(x, y);

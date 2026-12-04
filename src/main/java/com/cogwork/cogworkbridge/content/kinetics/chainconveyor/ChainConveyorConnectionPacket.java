@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.chainconveyor;
 
+import net.minecraft.tileentity.TileEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -35,11 +36,15 @@ public final class ChainConveyorConnectionPacket implements IMessage {
                     return;
                 }
                 double reach = Math.max(0, Math.min(32, player.getEntityAttribute(EntityPlayer.REACH_DISTANCE).getAttributeValue()));
-                if (!(player.world.getTileEntity(packet.first) instanceof ChainConveyorTileEntity source)
-                        || !(player.world.getTileEntity(packet.second) instanceof ChainConveyorTileEntity target)) {
+                TileEntity sourceCandidate = player.world.getTileEntity(packet.first);
+                TileEntity targetCandidate;
+                if (!(sourceCandidate instanceof ChainConveyorTileEntity)
+                        || !((targetCandidate = player.world.getTileEntity(packet.second)) instanceof ChainConveyorTileEntity)) {
                     player.sendStatusMessage(new TextComponentTranslation("cogworkbridge.chain.failure.invalid"), true);
                     return;
                 }
+                ChainConveyorTileEntity source = (ChainConveyorTileEntity) sourceCandidate;
+                ChainConveyorTileEntity target = (ChainConveyorTileEntity) targetCandidate;
                 AxisAlignedBB bounds = ChainConveyorBlock.OUTLINE.offset(packet.second);
                 Vec3d eye = player.getPositionEyes(1F);
                 double x = Math.max(bounds.minX, Math.min(bounds.maxX, eye.x));

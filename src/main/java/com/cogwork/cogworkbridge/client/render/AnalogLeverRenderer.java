@@ -33,7 +33,7 @@ public final class AnalogLeverRenderer extends TileEntitySpecialRenderer<AnalogL
         for (String name : new String[]{"handle", "indicator"}) for (ResourceLocation texture : model(name).getTextures()) event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         handle = model("handle").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
         indicator = model("indicator").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
     }

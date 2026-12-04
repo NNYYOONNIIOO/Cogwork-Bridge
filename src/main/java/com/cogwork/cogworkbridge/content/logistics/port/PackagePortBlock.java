@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.port;
 
+import com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.content.fluids.ListFilterGuiHandler;
 import com.cogwork.cogworkbridge.content.logistics.transport.ItemTransfer;
@@ -43,7 +44,8 @@ public final class PackagePortBlock extends BlockContainer {
     public boolean isFrog() { return frog; }
     @Override protected BlockStateContainer createBlockState() { return new ExtendedBlockState(this, new IProperty<?>[]{FACING}, new IUnlistedProperty<?>[]{OPEN}); }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return ((IExtendedBlockState) state).withProperty(OPEN, !frog && world.getTileEntity(pos) instanceof PackagePortTileEntity port && port.open());
+        TileEntity portCandidate;
+        return ((IExtendedBlockState) state).withProperty(OPEN, !frog && (portCandidate = world.getTileEntity(pos)) instanceof PackagePortTileEntity && ((PackagePortTileEntity) portCandidate).open());
     }
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(FACING).getHorizontalIndex(); }
     @Override public IBlockState getStateFromMeta(int meta) { return getDefaultState().withProperty(FACING, EnumFacing.byHorizontalIndex(meta)); }
@@ -54,19 +56,24 @@ public final class PackagePortBlock extends BlockContainer {
     @Override public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack stack) {
         super.onBlockPlacedBy(world, pos, state, placer, stack);
         if(!frog)MailboxNetwork.bindPlaced(world,pos,stack);
-        if (world.isRemote || !frog || !(placer instanceof EntityPlayer player)
-                || !(world.getTileEntity(pos) instanceof PackagePortTileEntity port)) return;
+        TileEntity portCandidate2;
+        if (world.isRemote || !frog || !(placer instanceof EntityPlayer)
+                || !((portCandidate2 = world.getTileEntity(pos)) instanceof PackagePortTileEntity)) return;
+        EntityPlayer player = (EntityPlayer) placer;
+        PackagePortTileEntity port = (PackagePortTileEntity) portCandidate2;
         String key = com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorBlock.PORT_SELECTION;
         if (!player.getEntityData().hasKey(key, 10)) return;
         net.minecraft.nbt.NBTTagCompound selection = player.getEntityData().getCompoundTag(key);
         player.getEntityData().removeTag(key);
         BlockPos wheel = BlockPos.fromLong(selection.getLong("Pos"));
         BlockPos end = selection.hasKey("End") ? BlockPos.fromLong(selection.getLong("End")) : null;
-        if (!world.isBlockLoaded(wheel) || !(world.getTileEntity(wheel) instanceof com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity conveyor)) return;
+        TileEntity conveyorCandidate;
+        if (!world.isBlockLoaded(wheel) || !((conveyorCandidate = world.getTileEntity(wheel)) instanceof com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity)) return;
+        com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity conveyor = (com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity) conveyorCandidate;
         float point = selection.getFloat("Angle");
         net.minecraft.util.math.Vec3d target;
         if (end != null && conveyor.connections().contains(end)) {
-            var g = conveyor.geometry(end);
+            ChainConveyorTileEntity.Geometry g = conveyor.geometry(end);
             double fraction = Math.max(0, Math.min(1, point / Math.max(.001F, g.length())));
             target = g.start().add(g.end().subtract(g.start()).scale(fraction));
         } else {
@@ -88,13 +95,17 @@ public final class PackagePortBlock extends BlockContainer {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.isSneaking() || player.getHeldItem(hand).getItem() == AllItems.WRENCH) return false;
+        TileEntity portCandidate3;
         if (frog && player.getHeldItem(hand).getItem() == AllItems.GOGGLES
-                && world.getTileEntity(pos) instanceof PackagePortTileEntity port && !port.hasGoggles()) {
+                && (portCandidate3 = world.getTileEntity(pos)) instanceof PackagePortTileEntity && !((PackagePortTileEntity) portCandidate3).hasGoggles()) {
+                    PackagePortTileEntity port = (PackagePortTileEntity) portCandidate3;
             if (!world.isRemote) port.equipGoggles();
             return true;
         }
         if (player.getHeldItem(hand).getItem() instanceof com.cogwork.cogworkbridge.content.equipment.clipboard.ClipboardItem) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof PackagePortTileEntity port) {
+            TileEntity portCandidate4;
+            if (!world.isRemote && (portCandidate4 = world.getTileEntity(pos)) instanceof PackagePortTileEntity) {
+                PackagePortTileEntity port = (PackagePortTileEntity) portCandidate4;
                 port.copyAddressToClipboard(player.getHeldItem(hand)); player.inventory.markDirty();
             }
             return true;
@@ -103,7 +114,9 @@ public final class PackagePortBlock extends BlockContainer {
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof PackagePortTileEntity port) {
+        TileEntity portCandidate5;
+        if (!world.isRemote && (portCandidate5 = world.getTileEntity(pos)) instanceof PackagePortTileEntity) {
+            PackagePortTileEntity port = (PackagePortTileEntity) portCandidate5;
             port.onRemoved();
             for (int i = 0; i < port.inventory().getSlots(); i++) ItemTransfer.drop(world, pos, port.inventory().extractItem(i, 1, false));
         }
@@ -111,6 +124,7 @@ public final class PackagePortBlock extends BlockContainer {
     }
     @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
     @Override public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
-        return world.getTileEntity(pos) instanceof PackagePortTileEntity port ? port.comparator() : 0;
+        TileEntity portCandidate6 = world.getTileEntity(pos);
+        return portCandidate6 instanceof PackagePortTileEntity ? ((PackagePortTileEntity) portCandidate6).comparator() : 0;
     }
 }

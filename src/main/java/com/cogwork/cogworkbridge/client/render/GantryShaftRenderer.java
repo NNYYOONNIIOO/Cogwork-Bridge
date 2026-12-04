@@ -11,10 +11,12 @@ public final class GantryShaftRenderer extends TileEntitySpecialRenderer<GantryS
         if (tile.getWorld() == null) return;
         IBlockState state = tile.getContraptionRenderState() == null
                 ? tile.getWorld().getBlockState(tile.getPos()) : tile.getContraptionRenderState();
-        if (!(state.getBlock() instanceof GantryShaftBlock shaft)) return;
+        Object candidateShaft = state.getBlock();
+        if (!(candidateShaft instanceof GantryShaftBlock)) return;
+        GantryShaftBlock shaft = (GantryShaftBlock) candidateShaft;
         state = shaft.getExtendedState(state, tile.getWorld(), tile.getPos());
-        Integer visual = state instanceof net.minecraftforge.common.property.IExtendedBlockState extended
-                ? extended.getValue(GantryShaftBlock.VISUAL) : null;
+        Integer visual = state instanceof net.minecraftforge.common.property.IExtendedBlockState
+                ? ((net.minecraftforge.common.property.IExtendedBlockState) state).getValue(GantryShaftBlock.VISUAL) : null;
         net.minecraft.client.renderer.block.model.IBakedModel model =
                 com.cogwork.cogworkbridge.client.GantryShaftModels.variant(state.getValue(GantryShaftBlock.FACING), visual == null ? 0 : visual);
         if (model == null) return;
@@ -23,9 +25,9 @@ public final class GantryShaftRenderer extends TileEntitySpecialRenderer<GantryS
         GlStateManager.translate(.5D, .5D, .5D);
         float angle = RotatingModelRenderer.kineticAngle(tile, partial);
         switch (shaft.getAxis(state)) {
-            case X -> GlStateManager.rotate(angle, 1, 0, 0);
-            case Y -> GlStateManager.rotate(angle, 0, 1, 0);
-            case Z -> GlStateManager.rotate(angle, 0, 0, 1);
+            case X: GlStateManager.rotate(angle, 1, 0, 0); break;
+            case Y: GlStateManager.rotate(angle, 0, 1, 0); break;
+            case Z: GlStateManager.rotate(angle, 0, 0, 1); break;
         }
         GlStateManager.translate(-.5D, -.5D, -.5D);
         FastStateRendering.getInstance().renderFast(model, state);

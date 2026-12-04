@@ -18,15 +18,15 @@ import org.apache.logging.log4j.Logger;
  *
  * <p>Design notes (see docs/ and todo.md):
  * <ul>
- *   <li>Target runtime: Minecraft 1.12.2 + Cleanroom.</li>
+ *   <li>Target runtime: Minecraft 1.12.2 + Forge 14.23.5.2864 on Java 8.</li>
  *   <li>Behavioural specification: Create 6.0.11 for MC 1.21.1.</li>
  *   <li>Code is MIT. Create's assets are All Rights Reserved and are never bundled;
- *       the client reads them at runtime from the required user-installed jar.</li>
+ *       both sides read data at runtime from the required user-supplied archive.</li>
  * </ul>
  */
 @Mod(modid = Reference.MOD_ID, name = Reference.MOD_NAME, version = Reference.VERSION,
      acceptedMinecraftVersions = "[1.12.2]",
-     dependencies = "required-after:farmers_future_delight@[1.6.0,);required-after:create_1_21_1@[1.21.1];after:ponder-legacy@[1.7.1,);after:jecharacters",
+     dependencies = "required-after:farmers_future_delight@[1.6.0,);after:ponder_legacy;after:ponder-legacy@[1.7.1,);after:jecharacters",
      useMetadata = true)
 public class CogworkBridge {
 
@@ -42,7 +42,7 @@ public class CogworkBridge {
 
     @Mod.EventHandler
     public void construct(FMLConstructionEvent event) {
-        CogworkBridgeCore.requireIsolatedUpstream();
+        CogworkBridgeCore.requireUpstreamArchive();
         proxy.construct(event);
     }
 

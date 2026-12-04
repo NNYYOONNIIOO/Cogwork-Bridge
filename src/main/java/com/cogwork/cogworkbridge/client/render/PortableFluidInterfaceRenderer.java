@@ -55,14 +55,15 @@ public final class PortableFluidInterfaceRenderer extends TileEntitySpecialRende
     }
 
     private static ModelRotation rotation(EnumFacing facing) {
-        return switch (facing) {
-            case DOWN -> ModelRotation.X180_Y0;
-            case UP -> ModelRotation.X0_Y0;
-            case NORTH -> ModelRotation.X90_Y0;
-            case SOUTH -> ModelRotation.X90_Y180;
-            case WEST -> ModelRotation.X90_Y270;
-            case EAST -> ModelRotation.X90_Y90;
-        };
+        switch (facing) {
+            case DOWN: return ModelRotation.X180_Y0;
+            case UP: return ModelRotation.X0_Y0;
+            case NORTH: return ModelRotation.X90_Y0;
+            case SOUTH: return ModelRotation.X90_Y180;
+            case WEST: return ModelRotation.X90_Y270;
+            case EAST: return ModelRotation.X90_Y90;
+            default: throw new IncompatibleClassChangeError();
+        }
     }
 
     @Override

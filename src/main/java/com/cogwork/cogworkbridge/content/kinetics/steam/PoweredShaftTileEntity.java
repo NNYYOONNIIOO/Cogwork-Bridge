@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.steam;
 
+import net.minecraft.block.state.IBlockState;
 import com.cogwork.cogworkbridge.content.kinetics.shaft.ShaftTileEntity;
 import com.cogwork.cogworkbridge.kinetic.KineticNetworkManager;
 import com.cogwork.cogworkbridge.kinetic.Rotation;
@@ -29,7 +30,7 @@ public final class PoweredShaftTileEntity extends ShaftTileEntity {
     }
     public void release(BlockPos engine) {
         if (world == null || world.isRemote || !canClaim(engine)) return;
-        var state = world.getBlockState(pos);
+        IBlockState state = world.getBlockState(pos);
         if (state.getBlock() == AllBlocks.POWERED_SHAFT) {
             world.setBlockState(pos, AllBlocks.SHAFT.getDefaultState().withProperty(KineticBlock.AXIS, state.getValue(KineticBlock.AXIS)), 3);
             KineticNetworkManager.discard(world);

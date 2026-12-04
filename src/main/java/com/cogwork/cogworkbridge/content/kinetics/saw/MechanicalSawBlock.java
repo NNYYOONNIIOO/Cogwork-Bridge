@@ -58,7 +58,7 @@ public final class MechanicalSawBlock extends KineticBlock {
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
         return ((IExtendedBlockState) state).withProperty(FLIPPED,
-                tile instanceof MechanicalSawTileEntity saw && saw.isFlipped());
+                tile instanceof MechanicalSawTileEntity && ((MechanicalSawTileEntity) tile).isFlipped());
     }
     @Override public IBlockState getStateFromMeta(int meta) {
         return getDefaultState().withProperty(FACING, EnumFacing.byIndex(Math.floorMod(meta, 6)))
@@ -82,8 +82,9 @@ public final class MechanicalSawBlock extends KineticBlock {
             for (EnumFacing horizontal : EnumFacing.HORIZONTALS) {
                 BlockPos neighbourPos = pos.offset(horizontal);
                 IBlockState neighbour = world.getBlockState(neighbourPos);
-                if (!(neighbour.getBlock() instanceof KineticBlock kinetic)
-                        || !kinetic.canConnectShaftTowards(world, neighbourPos, neighbour, horizontal.getOpposite())) {
+                Block kineticCandidate = neighbour.getBlock();
+                if (!(kineticCandidate instanceof KineticBlock)
+                        || !((KineticBlock) kineticCandidate).canConnectShaftTowards(world, neighbourPos, neighbour, horizontal.getOpposite())) {
                     continue;
                 }
                 if (preferred != null && preferred != horizontal.getAxis()) {
@@ -103,8 +104,10 @@ public final class MechanicalSawBlock extends KineticBlock {
     public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state,
                                 EntityLivingBase placer, ItemStack stack) {
         super.onBlockPlacedBy(world, pos, state, placer, stack);
+        TileEntity sawCandidate;
         if (!world.isRemote && state.getValue(FACING).getAxis() == EnumFacing.Axis.Y
-                && world.getTileEntity(pos) instanceof MechanicalSawTileEntity saw) {
+                && (sawCandidate = world.getTileEntity(pos)) instanceof MechanicalSawTileEntity) {
+                    MechanicalSawTileEntity saw = (MechanicalSawTileEntity) sawCandidate;
             saw.setFlipped(placer.getHorizontalFacing().getAxisDirection() == EnumFacing.AxisDirection.POSITIVE);
         }
     }
@@ -133,14 +136,22 @@ public final class MechanicalSawBlock extends KineticBlock {
 
     @Override
     public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING)) {
-            case DOWN -> new AxisAlignedBB(0, 0.25D, 0, 1, 1, 1);
-            case UP -> new AxisAlignedBB(0, 0, 0, 1, 0.75D, 1);
-            case NORTH -> new AxisAlignedBB(0, 0, 0.25D, 1, 1, 1);
-            case SOUTH -> new AxisAlignedBB(0, 0, 0, 1, 1, 0.75D);
-            case WEST -> new AxisAlignedBB(0.25D, 0, 0, 1, 1, 1);
-            case EAST -> new AxisAlignedBB(0, 0, 0, 0.75D, 1, 1);
-        };
+        switch (state.getValue(FACING)) {
+            case DOWN:
+                return new AxisAlignedBB(0, 0.25D, 0, 1, 1, 1);
+            case UP:
+                return new AxisAlignedBB(0, 0, 0, 1, 0.75D, 1);
+            case NORTH:
+                return new AxisAlignedBB(0, 0, 0.25D, 1, 1, 1);
+            case SOUTH:
+                return new AxisAlignedBB(0, 0, 0, 1, 1, 0.75D);
+            case WEST:
+                return new AxisAlignedBB(0.25D, 0, 0, 1, 1, 1);
+            case EAST:
+                return new AxisAlignedBB(0, 0, 0, 0.75D, 1, 1);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     public static Vec3d filterCenter(IBlockState state, boolean flipped) {
@@ -152,7 +163,8 @@ public final class MechanicalSawBlock extends KineticBlock {
     public static boolean isFilterPanelHit(IBlockAccess world, BlockPos pos, IBlockState state,
                                             EnumFacing side, float hitX, float hitY, float hitZ) {
         if (side != EnumFacing.UP || state.getValue(FACING) != EnumFacing.UP) return false;
-        boolean flipped = world.getTileEntity(pos) instanceof MechanicalSawTileEntity saw && saw.isFlipped();
+        TileEntity sawCandidate2;
+        boolean flipped = (sawCandidate2 = world.getTileEntity(pos)) instanceof MechanicalSawTileEntity && ((MechanicalSawTileEntity) sawCandidate2).isFlipped();
         Vec3d center = filterCenter(state, flipped);
         return Math.abs(hitX - center.x) <= .18D && Math.abs(hitZ - center.z) <= .18D;
     }
@@ -160,11 +172,13 @@ public final class MechanicalSawBlock extends KineticBlock {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state,
             EntityPlayer player, EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
         ItemStack held = player.getHeldItem(hand);
+        TileEntity sawCandidate3;
         if (hand != EnumHand.MAIN_HAND || player.isSneaking()
                 || held.getItem() == com.cogwork.cogworkbridge.registry.AllItems.WRENCH
                 || !player.canPlayerEdit(pos, side, held)
                 || !isFilterPanelHit(world, pos, state, side, hitX, hitY, hitZ)
-                || !(world.getTileEntity(pos) instanceof MechanicalSawTileEntity saw)) return false;
+                || !((sawCandidate3 = world.getTileEntity(pos)) instanceof MechanicalSawTileEntity)) return false;
+        MechanicalSawTileEntity saw = (MechanicalSawTileEntity) sawCandidate3;
         if (!world.isRemote) {
             ItemStack previous = saw.getFilter();
             saw.setFilter(held);
@@ -187,10 +201,15 @@ public final class MechanicalSawBlock extends KineticBlock {
     @Override
     public void onLanded(World world, Entity entity) {
         super.onLanded(world, entity);
-        if (world.isRemote || !(entity instanceof EntityItem item)) return;
+        if (world.isRemote || !(entity instanceof EntityItem)) return;
+        EntityItem item = (EntityItem) entity;
         BlockPos landed = entity.getPosition();
         if (world.getBlockState(landed).getBlock() != this) landed = landed.down();
-        if (world.getTileEntity(landed) instanceof MechanicalSawTileEntity saw) saw.acceptItem(item);
+        TileEntity sawCandidate4 = world.getTileEntity(landed);
+        if (sawCandidate4 instanceof MechanicalSawTileEntity) {
+            MechanicalSawTileEntity saw = (MechanicalSawTileEntity) sawCandidate4;
+            saw.acceptItem(item);
+        }
     }
 
     @Override
@@ -201,7 +220,8 @@ public final class MechanicalSawBlock extends KineticBlock {
             return;
         }
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof MechanicalSawTileEntity saw && saw.getSpeed() != 0.0F) {
+        if (tile instanceof MechanicalSawTileEntity && ((MechanicalSawTileEntity) tile).getSpeed() != 0.0F) {
+            MechanicalSawTileEntity saw = (MechanicalSawTileEntity) tile;
             float speed = Math.abs(saw.getSpeed());
             float damage = MathHelper.clamp(Math.min(speed / 16.0F, 2.0F)
                     + Math.min(speed / 32.0F, 4.0F) + Math.min(speed / 64.0F, 4.0F), 1.0F, 10.0F);
@@ -210,12 +230,20 @@ public final class MechanicalSawBlock extends KineticBlock {
     }
 
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (world.getTileEntity(pos) instanceof MechanicalSawTileEntity saw) saw.dropCuttingInventory();
+        TileEntity sawCandidate5 = world.getTileEntity(pos);
+        if (sawCandidate5 instanceof MechanicalSawTileEntity) {
+            MechanicalSawTileEntity saw = (MechanicalSawTileEntity) sawCandidate5;
+            saw.dropCuttingInventory();
+        }
         super.breakBlock(world, pos, state);
     }
 
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block, BlockPos from) {
-        if (world.getTileEntity(pos) instanceof MechanicalSawTileEntity saw) saw.wakeBreaker();
+        TileEntity sawCandidate6 = world.getTileEntity(pos);
+        if (sawCandidate6 instanceof MechanicalSawTileEntity) {
+            MechanicalSawTileEntity saw = (MechanicalSawTileEntity) sawCandidate6;
+            saw.wakeBreaker();
+        }
     }
     @Override public BlockRenderLayer getRenderLayer() { return BlockRenderLayer.CUTOUT_MIPPED; }
     @Override public boolean isOpaqueCube(IBlockState state) { return false; }

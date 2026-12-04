@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.transmission;
 
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.kinetic.KineticNetworkManager;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
@@ -64,7 +65,9 @@ public final class SplitShaftTileEntity extends KineticTileEntity {
         if (oldPowered == powered || world == null || !world.isRemote) {
             return;
         }
-        if (world instanceof FakeWorld fakeWorld) {
+        World fakeWorldCandidate = world;
+        if (fakeWorldCandidate instanceof FakeWorld) {
+            FakeWorld fakeWorld = (FakeWorld) fakeWorldCandidate;
             fakeWorld.getMobileChunk().setChunkModified();
         } else {
             world.markBlockRangeForRenderUpdate(pos, pos);

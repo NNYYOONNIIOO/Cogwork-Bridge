@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.logistics.transport;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import java.util.Objects;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
@@ -26,7 +28,38 @@ import java.util.List;
 public final class ItemTransfer {
     private ItemTransfer() { }
 
-    private record Extracted(int slot, ItemStack stack) { }
+    private static final class Extracted {
+        private final int slot;
+        private final ItemStack stack;
+
+        private Extracted(int slot, ItemStack stack) {
+            this.slot = slot;
+            this.stack = stack;
+        }
+
+        public int slot() { return slot; }
+        public ItemStack stack() { return stack; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Extracted)) return false;
+            Extracted other = (Extracted) obj;
+            return slot == other.slot
+                    && Objects.equals(stack, other.stack);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = slot;
+            return 31 * result + Objects.hashCode(stack);
+        }
+
+        @Override
+        public String toString() {
+            return "Extracted[slot=" + slot + ", stack=" + stack + "]";
+        }
+    }
 
     @Nullable
     public static IItemHandler at(World world, BlockPos pos, @Nullable EnumFacing side) {
@@ -39,19 +72,35 @@ public final class ItemTransfer {
         if (stack.isEmpty() || world == null || world.isRemote) return;
         stack = stack.copy();
         if (stack.hasTagCompound() && stack.getTagCompound().isEmpty()) stack.setTagCompound(null);
-        if (world instanceof ContraptionWorld local) local.spawnCapturedDrop(pos, stack);
-        else if (world instanceof FakeWorld fake
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity entity)
-            entity.spawnDrop(pos, Collections.singletonList(stack));
+        if (world instanceof ContraptionWorld) {
+            ContraptionWorld local = (ContraptionWorld) world;
+            local.spawnCapturedDrop(pos, stack);
+        }
+        else {
+            EntityMovingWorld entityCandidate;
+            if (world instanceof FakeWorld
+                && (entityCandidate = ((FakeWorld) world).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity)
+            {
+                BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate;
+                entity.spawnDrop(pos, Collections.singletonList(stack));
+            }
         else if (!(world instanceof FakeWorld)) InventoryHelper.spawnItemStack(world, pos.getX(), pos.getY(), pos.getZ(), stack);
+        }
     }
 
     /** Launch an item from a moving structure using the structure's current orientation. */
     public static boolean launchFromStructure(World world, BlockPos local, ItemStack stack, EnumFacing direction, double horizontal, double vertical) {
         BearingContraptionEntity structure = null;
-        if (world instanceof FakeWorld fake && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity entity)
-            structure = entity;
-        else if (world instanceof ContraptionWorld localWorld) structure = localWorld.getBearingContraption();
+        EntityMovingWorld entityCandidate2;
+        if (world instanceof FakeWorld && (entityCandidate2 = ((FakeWorld) world).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity)
+            {
+                BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate2;
+                structure = entity;
+            }
+        else if (world instanceof ContraptionWorld) {
+            ContraptionWorld localWorld = (ContraptionWorld) world;
+            structure = localWorld.getBearingContraption();
+        }
         if (structure == null || structure.world == null || structure.world.isRemote) return false;
         Vec3d up = structure.localFacingVectorToWorld(EnumFacing.UP);
         Vec3d forward = structure.localFacingVectorToWorld(direction);

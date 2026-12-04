@@ -180,8 +180,8 @@ public class FluidTankTileEntity extends CogworkTileEntity implements ITickable 
         if (isController()) return this;
         if (world == null || !world.isBlockLoaded(controller)) return null;
         TileEntity tile = world.getTileEntity(controller);
-        return tile instanceof FluidTankTileEntity other && other.getClass() == getClass()
-                && other.isController() ? other : null;
+        return tile instanceof FluidTankTileEntity && ((FluidTankTileEntity) tile).getClass() == getClass()
+                && ((FluidTankTileEntity) tile).isController() ? ((FluidTankTileEntity) tile) : null;
     }
 
     void requestConnectivityUpdate() { updateConnectivity = true; }
@@ -223,8 +223,9 @@ public class FluidTankTileEntity extends CogworkTileEntity implements ITickable 
             for (int x = 0; x < root.width; x++) {
                 for (int z = 0; z < root.width; z++) {
                     TileEntity part = world.getTileEntity(origin.add(x, y, z));
-                    if (part instanceof FluidTankTileEntity tankPart
-                            && tankPart.getControllerPos().equals(origin)) {
+                    if (part instanceof FluidTankTileEntity
+                            && ((FluidTankTileEntity) part).getControllerPos().equals(origin)) {
+                                FluidTankTileEntity tankPart = (FluidTankTileEntity) part;
                         tankPart.windows = next;
                         tankPart.syncStructure();
                         tankPart.recheckLight();
@@ -280,8 +281,9 @@ public class FluidTankTileEntity extends CogworkTileEntity implements ITickable 
                     BlockPos at = pos.add(x, y, z);
                     if (!world.isBlockLoaded(at)) continue;
                     TileEntity tile = world.getTileEntity(at);
-                    if (!(tile instanceof FluidTankTileEntity part)
-                            || !part.getControllerPos().equals(pos) || part.luminosity == next) continue;
+                    if (!(tile instanceof FluidTankTileEntity)
+                            || !((FluidTankTileEntity) tile).getControllerPos().equals(pos) || ((FluidTankTileEntity) tile).luminosity == next) continue;
+                    FluidTankTileEntity part = (FluidTankTileEntity) tile;
                     part.luminosity = next;
                     part.syncStructure();
                     part.recheckLight();

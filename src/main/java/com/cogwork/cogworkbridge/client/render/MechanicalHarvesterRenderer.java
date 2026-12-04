@@ -28,8 +28,11 @@ public final class MechanicalHarvesterRenderer extends TileEntitySpecialRenderer
         EnumFacing facing = state.getValue(MechanicalHarvesterBlock.FACING);
         float speed = 0.0F;
         World timeWorld = world;
-        if (world instanceof FakeWorld fakeWorld
-                && fakeWorld.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity contraption) {
+        Object candidateContraption;
+        if (world instanceof FakeWorld
+                && (candidateContraption = ((FakeWorld) world).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    FakeWorld fakeWorld = (FakeWorld) world;
+                    BearingContraptionEntity contraption = (BearingContraptionEntity) candidateContraption;
             speed = tile.movingAnimationSpeed(contraption, facing);
             timeWorld = fakeWorld.getParentWorld();
         }

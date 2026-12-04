@@ -35,7 +35,8 @@ public final class DeskBellBlock extends BlockContainer {
     public DeskBellBlock() { super(Material.IRON); setHardness(1F); setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.UP)); }
     @Override protected BlockStateContainer createBlockState() { return new ExtendedBlockState(this, new IProperty<?>[]{FACING}, new IUnlistedProperty<?>[]{PRESSED}); }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return ((IExtendedBlockState) state).withProperty(PRESSED, world.getTileEntity(pos) instanceof DeskBellTileEntity bell && bell.isPressed());
+        TileEntity bellCandidate;
+        return ((IExtendedBlockState) state).withProperty(PRESSED, (bellCandidate = world.getTileEntity(pos)) instanceof DeskBellTileEntity && ((DeskBellTileEntity) bellCandidate).isPressed());
     }
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(FACING).getIndex(); }
     @Override public IBlockState getStateFromMeta(int meta) { return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta)); }
@@ -46,32 +47,44 @@ public final class DeskBellBlock extends BlockContainer {
     @Override public boolean isOpaqueCube(IBlockState state) { return false; }
     @Override public boolean isFullCube(IBlockState state) { return false; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING)) {
-            case UP -> new AxisAlignedBB(.1875, 0, .1875, .8125, .625, .8125);
-            case DOWN -> new AxisAlignedBB(.1875, .375, .1875, .8125, 1, .8125);
-            case NORTH -> new AxisAlignedBB(.1875, .1875, .375, .8125, .8125, 1);
-            case SOUTH -> new AxisAlignedBB(.1875, .1875, 0, .8125, .8125, .625);
-            case WEST -> new AxisAlignedBB(.375, .1875, .1875, 1, .8125, .8125);
-            case EAST -> new AxisAlignedBB(0, .1875, .1875, .625, .8125, .8125);
-        };
+        switch (state.getValue(FACING)) {
+            case UP:
+                return new AxisAlignedBB(.1875, 0, .1875, .8125, .625, .8125);
+            case DOWN:
+                return new AxisAlignedBB(.1875, .375, .1875, .8125, 1, .8125);
+            case NORTH:
+                return new AxisAlignedBB(.1875, .1875, .375, .8125, .8125, 1);
+            case SOUTH:
+                return new AxisAlignedBB(.1875, .1875, 0, .8125, .8125, .625);
+            case WEST:
+                return new AxisAlignedBB(.375, .1875, .1875, 1, .8125, .8125);
+            case EAST:
+                return new AxisAlignedBB(0, .1875, .1875, .625, .8125, .8125);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public boolean canProvidePower(IBlockState state) { return true; }
     @Override public int getWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
-        return world.getTileEntity(pos) instanceof DeskBellTileEntity bell && bell.isPressed() ? 15 : 0;
+        TileEntity bellCandidate2 = world.getTileEntity(pos);
+        return bellCandidate2 instanceof DeskBellTileEntity && ((DeskBellTileEntity) bellCandidate2).isPressed() ? 15 : 0;
     }
     @Override public int getStrongPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
         return side == state.getValue(FACING) ? getWeakPower(state, world, pos, side) : 0;
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.getHeldItem(hand).getItem() == AllItems.WRENCH) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof DeskBellTileEntity bell) {
+        TileEntity bellCandidate3;
+        if (!world.isRemote && (bellCandidate3 = world.getTileEntity(pos)) instanceof DeskBellTileEntity) {
+            DeskBellTileEntity bell = (DeskBellTileEntity) bellCandidate3;
             bell.press();
             world.playSound(null, pos, AllSounds.DESK_BELL, SoundCategory.BLOCKS, 1F, 1F);
         }
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (world.getTileEntity(pos) instanceof DeskBellTileEntity bell && bell.isPressed()) notifyOutputs(world, pos, state);
+        TileEntity bellCandidate4 = world.getTileEntity(pos);
+        if (bellCandidate4 instanceof DeskBellTileEntity && ((DeskBellTileEntity) bellCandidate4).isPressed()) notifyOutputs(world, pos, state);
         super.breakBlock(world, pos, state);
     }
     static void notifyOutputs(World world, BlockPos pos, IBlockState state) {

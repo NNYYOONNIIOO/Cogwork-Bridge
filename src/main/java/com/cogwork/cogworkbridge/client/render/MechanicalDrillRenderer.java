@@ -25,8 +25,11 @@ public final class MechanicalDrillRenderer extends TileEntitySpecialRenderer<Mec
         EnumFacing facing = state.getValue(MechanicalDrillBlock.FACING);
         World renderWorld = tile.getWorld();
         float angle = RotatingModelRenderer.kineticAngle(tile, partialTicks);
-        if (renderWorld instanceof FakeWorld fakeWorld
-                && fakeWorld.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity contraption) {
+        Object candidateContraption;
+        if (renderWorld instanceof FakeWorld
+                && (candidateContraption = ((FakeWorld) renderWorld).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    FakeWorld fakeWorld = (FakeWorld) renderWorld;
+                    BearingContraptionEntity contraption = (BearingContraptionEntity) candidateContraption;
             float animationSpeed = contraption.isStalled() && contraption.getSpeed() != 0.0F
                     ? 700.0F : tile.movingAnimationSpeed(contraption, facing,
                     contraption.getAngle(), contraption.getSpeed());

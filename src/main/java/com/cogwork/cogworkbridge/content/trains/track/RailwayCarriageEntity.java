@@ -1,5 +1,15 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import com.cogwork.cogworkbridge.util.StringChecks;
+import com.google.common.collect.ImmutableList;
+import net.minecraft.block.Block;
+import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
+import com.cogwork.cogworkbridge.content.logistics.port.MailboxNetwork;
+import com.cogwork.cogworkbridge.content.logistics.transport.ContraptionItemStorage;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumFacing;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityMinecartEmpty;
@@ -58,14 +68,14 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     public boolean isPortalProxy(){return portalProxy;}
     @Nullable public RailwayCarriageEntity portalOwner() {
         if(!portalProxy)return this;
-        Entity owner=findTrainEntity(getUniqueID());return owner instanceof RailwayCarriageEntity c?c:null;
+        Entity owner=findTrainEntity(getUniqueID());return owner instanceof RailwayCarriageEntity?((RailwayCarriageEntity) owner):null;
     }
     @Nullable RailwayCarriageEntity portalCopy() {
         if(portalProxy)return portalOwner();
         if(portalPassage==null||world.getMinecraftServer()==null)return null;
         WorldServer other=world.getMinecraftServer().getWorld(portalPassage.targetDimension());
         Entity entity=other==null?null:other.getEntityFromUuid(getUniqueID());
-        return entity instanceof RailwayCarriageEntity c&&c.portalProxy&&!c.isDead?c:null;
+        return entity instanceof RailwayCarriageEntity&&((RailwayCarriageEntity) entity).portalProxy&&!((RailwayCarriageEntity) entity).isDead?((RailwayCarriageEntity) entity):null;
     }
     void initializePortalCopy(RailwayCarriageEntity owner,BearingContraptionEntity copy) {
         portalProxy=true;portalPassage=owner.portalPassage;bodyId=copy.getUniqueID();portalBodyId=null;
@@ -82,29 +92,29 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     void rememberPortalBody(BearingContraptionEntity copy){portalBodyId=copy.getUniqueID();}
     @Nullable BearingContraptionEntity savedPortalBody(WorldServer level) {
         Entity entity=portalBodyId==null?null:level.getEntityFromUuid(portalBodyId);
-        return entity instanceof BearingContraptionEntity body&&!body.isDead?body:null;
+        return entity instanceof BearingContraptionEntity&&!((BearingContraptionEntity) entity).isDead?((BearingContraptionEntity) entity):null;
     }
     void clearPortal(){portalPassage=null;portalBodyId=null;portalProxy=false;portalPending=false;TrainDimensionTransfer.updateRegistration(this);}
     void markPortalReplacement(){portalPending=true;}
     boolean bogeysInDimension(int dimension) {
-        var graph=RailwayNetworkData.get(world);
+        RailwayNetworkData graph=RailwayNetworkData.get(world);
         return cursor!=null&&cursor.dimension(graph)==dimension
                 &&(secondBogeyCursor==null||secondBogeyCursor.dimension(graph)==dimension);
     }
     @Nullable private Vec3d physicalPosition(TrackCursor position,Vec3d at) {
-        var graph=RailwayNetworkData.get(world);int dimension=position.dimension(graph);
+        RailwayNetworkData graph=RailwayNetworkData.get(world);int dimension=position.dimension(graph);
         if(portalPassage==null) {
-            var structure=body();Vec3d direction=previousCursor==null?position.heading(graph):previousCursor.heading(graph);
+            BearingContraptionEntity structure=body();Vec3d direction=previousCursor==null?position.heading(graph):previousCursor.heading(graph);
             double reach=3;
             if(structure!=null&&structure.getContraption()!=null)
-                for(var part:structure.railwayPortalParts())for(var snapshot:part.getContraption().blocks().values()) {
+                for(BearingContraptionEntity part:structure.railwayPortalParts())for(BearingContraption.Snapshot snapshot:part.getContraption().blocks().values()) {
                     Vec3d point=part.localBlockCenterToWorld(part.localPos(snapshot)).subtract(getPositionVector());
                     reach=Math.max(reach,Math.hypot(point.x,point.z)+3);
                 }
-            var candidate=RailwayPortals.nearby(world,getPositionVector(),direction,reach);
+            RailwayPortals.Passage candidate=RailwayPortals.nearby(world,getPositionVector(),direction,reach);
             if(candidate!=null&&structure!=null&&structure.getContraption()!=null) {
                 double max=-Double.MAX_VALUE;
-                for(var part:structure.railwayPortalParts())for(var snapshot:part.getContraption().blocks().values())
+                for(BearingContraptionEntity part:structure.railwayPortalParts())for(BearingContraption.Snapshot snapshot:part.getContraption().blocks().values())
                     max=Math.max(max,candidate.sourceDistance(part.localBlockCenterToWorld(part.localPos(snapshot))));
                 if(dimension!=world.provider.getDimension()||max>=-1.5) {
                     portalPassage=candidate;
@@ -125,7 +135,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     { java.util.Arrays.fill(transitTimes,-1); }
     public net.minecraft.util.math.BlockPos stationPosition() { return destinationStation; }
     @Nullable public World stationWorld() {
-        var server=world.getMinecraftServer();
+        MinecraftServer server=world.getMinecraftServer();
         if(server==null)return world;
         for(WorldServer level:server.worlds)if(level.provider.getDimension()==destinationDimension)return level;
         return null;
@@ -144,27 +154,28 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         return conductorDirection(seat,1)||conductorDirection(seat,-1);
     }
     private boolean conductorDirection(com.cogwork.cogworkbridge.content.decoration.SeatEntity seat,int sign) {
-        var structure=body();if(structure==null||!seat.belongsTo(structure)||structure.getContraptionLocalWorld()==null)return false;
-        var heading=heading();if(heading==null)return false;
-        for(var side:net.minecraft.util.EnumFacing.HORIZONTALS) {
-            var state=structure.getContraptionLocalWorld().getBlockState(seat.localPosition().offset(side));
+        BearingContraptionEntity structure=body();if(structure==null||!seat.belongsTo(structure)||structure.getContraptionLocalWorld()==null)return false;
+        Vec3d heading=heading();if(heading==null)return false;
+        for(EnumFacing side:net.minecraft.util.EnumFacing.HORIZONTALS) {
+            IBlockState state=structure.getContraptionLocalWorld().getBlockState(seat.localPosition().offset(side));
             if(state.getBlock() instanceof TrainControlsBlock&&state.getValue(TrainControlsBlock.FACING)==side.getOpposite()
                     &&structure.localFacingVectorToWorld(side).dotProduct(heading)*sign>.5)return true;
         }return false;
     }
     public boolean hasConductor(int sign) {
-        var cars=trainCarriages();if(cars==null)return false;
-        for(var original:cars)for(var car:original.dimensionalCopies()) {
-            var body=car.body();if(body==null||body.getContraptionLocalWorld()==null)continue;
+        List<RailwayCarriageEntity> cars=trainCarriages();if(cars==null)return false;
+        for(RailwayCarriageEntity original:cars)for(RailwayCarriageEntity car:original.dimensionalCopies()) {
+            BearingContraptionEntity body=car.body();if(body==null||body.getContraptionLocalWorld()==null)continue;
             for(Entity entity:car.world.loadedEntityList)
-                if(entity instanceof com.cogwork.cogworkbridge.content.decoration.SeatEntity seat
-                        &&seat.getPassengers().stream().anyMatch(p->p instanceof net.minecraft.entity.EntityLivingBase)
-                        &&car.conductorDirection(seat,sign))return true;
-            if(body.getContraption()!=null)for(var snapshot:body.getContraption().blocks().values()) {
-                var local=body.localPos(snapshot);var state=body.getContraptionLocalWorld().getBlockState(local);
-                if(!(state.getBlock() instanceof com.cogwork.cogworkbridge.content.processing.burner.BlazeBurnerBlock burner)||!burner.isOccupied())continue;
-                for(var side:net.minecraft.util.EnumFacing.HORIZONTALS) {
-                    var controls=body.getContraptionLocalWorld().getBlockState(local.offset(side));
+                if(entity instanceof com.cogwork.cogworkbridge.content.decoration.SeatEntity
+                        &&((com.cogwork.cogworkbridge.content.decoration.SeatEntity) entity).getPassengers().stream().anyMatch(p->p instanceof net.minecraft.entity.EntityLivingBase)
+                        &&car.conductorDirection(((com.cogwork.cogworkbridge.content.decoration.SeatEntity) entity),sign))return true;
+            if(body.getContraption()!=null)for(BearingContraption.Snapshot snapshot:body.getContraption().blocks().values()) {
+                BlockPos local=body.localPos(snapshot);IBlockState state=body.getContraptionLocalWorld().getBlockState(local);
+                Block burnerCandidate = state.getBlock();
+                if(!(burnerCandidate instanceof com.cogwork.cogworkbridge.content.processing.burner.BlazeBurnerBlock)||!((com.cogwork.cogworkbridge.content.processing.burner.BlazeBurnerBlock) burnerCandidate).isOccupied())continue;
+                for(EnumFacing side:net.minecraft.util.EnumFacing.HORIZONTALS) {
+                    IBlockState controls=body.getContraptionLocalWorld().getBlockState(local.offset(side));
                     if(controls.getBlock() instanceof TrainControlsBlock&&controls.getValue(TrainControlsBlock.FACING)==side.getOpposite()
                             &&car.heading()!=null&&body.localFacingVectorToWorld(side).dotProduct(car.heading())*sign>.5)return true;
                 }
@@ -192,27 +203,28 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     }
     public UUID trainId(){return trainLeader == null ? getUniqueID() : trainLeader;}
     @Nullable public RailwayCarriageEntity trainController() {
-        if(portalProxy){var owner=portalOwner();return owner==null?null:owner.trainController();}
+        if(portalProxy){RailwayCarriageEntity owner=portalOwner();return owner==null?null:owner.trainController();}
         if (trainLeader == null || trainLeader.equals(getUniqueID())) return this;
         Entity entity = findTrainEntity(trainLeader);
-        return entity instanceof RailwayCarriageEntity carriage && !carriage.isDead ? carriage : null;
+        return entity instanceof RailwayCarriageEntity && !((RailwayCarriageEntity) entity).isDead ? ((RailwayCarriageEntity) entity) : null;
     }
     @Nullable public List<RailwayCarriageEntity> trainCarriages() {
         RailwayCarriageEntity leader = trainController();
         if (leader == null) return null;
-        if (leader.trainLeader == null) return List.of(leader);
-        if (!(world instanceof WorldServer server) || leader.trainMembers.isEmpty()) return null;
+        if (leader.trainLeader == null) return ImmutableList.of(leader);
+        if (!(world instanceof WorldServer) || leader.trainMembers.isEmpty()) return null;
         List<RailwayCarriageEntity> result = new ArrayList<>();
         for (UUID id : leader.trainMembers) {
             Entity entity = findTrainEntity(id);
-            if (!(entity instanceof RailwayCarriageEntity carriage) || carriage.isDead
-                    || !leader.getUniqueID().equals(carriage.trainLeader) || carriage.body() == null) return null;
+            if (!(entity instanceof RailwayCarriageEntity) || ((RailwayCarriageEntity) entity).isDead
+                    || !leader.getUniqueID().equals(((RailwayCarriageEntity) entity).trainLeader) || ((RailwayCarriageEntity) entity).body() == null) return null;
+            RailwayCarriageEntity carriage = (RailwayCarriageEntity) entity;
             result.add(carriage);
         }
         return result;
     }
     public List<RailwayCarriageEntity> dimensionalCopies() {
-        RailwayCarriageEntity copy=portalCopy();return copy==null?List.of(this):List.of(this,copy);
+        RailwayCarriageEntity copy=portalCopy();return copy==null?ImmutableList.of(this):ImmutableList.of(this,copy);
     }
     static void configureTrain(List<RailwayCarriageEntity> carriages, TrainPath path,
                                List<Double> offsets, List<Double> secondOffsets) {
@@ -230,7 +242,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     }
     private Entity findTrainEntity(UUID id) {
         if(world.getMinecraftServer()==null)return null;
-        for(WorldServer level:world.getMinecraftServer().worlds){Entity entity=level.getEntityFromUuid(id);if(entity!=null&&!entity.isDead&&! (entity instanceof RailwayCarriageEntity c&&(c.portalPending||c.portalProxy)))return entity;}return null;
+        for(WorldServer level:world.getMinecraftServer().worlds){Entity entity=level.getEntityFromUuid(id);if(entity!=null&&!entity.isDead&&! (entity instanceof RailwayCarriageEntity&&(((RailwayCarriageEntity) entity).portalPending||((RailwayCarriageEntity) entity).portalProxy)))return entity;}return null;
     }
     void transferredFrom(RailwayCarriageEntity old) {
         speed=old.speed;portalPending=false;route=old.route;destination=old.destination;automaticDirection=old.automaticDirection;nextRouteAttempt=0;
@@ -245,8 +257,8 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         expectedPosition=getPositionVector();previousCursor=old.previousCursor;previousSecondBogeyCursor=old.previousSecondBogeyCursor;
     }
     void resumeDriverAfterTransfer() {
-        var leader=trainController();if(leader==null||leader.driver==null||!getUniqueID().equals(leader.driverCarriage))return;
-        var player=world.getMinecraftServer().getPlayerList().getPlayerByUUID(leader.driver);
+        RailwayCarriageEntity leader=trainController();if(leader==null||leader.driver==null||!getUniqueID().equals(leader.driverCarriage))return;
+        EntityPlayerMP player=world.getMinecraftServer().getPlayerList().getPlayerByUUID(leader.driver);
         if(player!=null) {
             RailwayCarriageEntity controlled=player.world==world?this:portalCopy();
             if(controlled!=null&&player.world==controlled.world)com.cogwork.cogworkbridge.network.ModNetwork.CHANNEL.sendTo(new TrainControlClientPacket(controlled.getEntityId(),leader.driverControls),player);
@@ -306,16 +318,17 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
             }
     }
     private void updateTrainOccupation(RailwayNetworkData graph,List<RailwayCarriageEntity> carriages) {
-        var server=world.getMinecraftServer();if(server==null)return;
-        for(WorldServer level:server.worlds)for(var car:carriages)RailwayNetworkData.get(level).updateOccupation(car);
+        MinecraftServer server=world.getMinecraftServer();if(server==null)return;
+        for(WorldServer level:server.worlds)for(RailwayCarriageEntity car:carriages)RailwayNetworkData.get(level).updateOccupation(car);
     }
     @Nullable public BearingContraptionEntity body(){
         if(bodyId==null)return null;
-        Entity e=world instanceof WorldServer server?server.getEntityFromUuid(bodyId):null;
-        return e instanceof BearingContraptionEntity bearing&&!bearing.isDead?bearing:null;
+        World serverCandidate;
+        Entity e=(serverCandidate = world) instanceof WorldServer?((WorldServer) serverCandidate).getEntityFromUuid(bodyId):null;
+        return e instanceof BearingContraptionEntity&&!((BearingContraptionEntity) e).isDead?((BearingContraptionEntity) e):null;
     }
     @Nullable public Vec3d heading(){
-        if(portalProxy) {var owner=portalOwner();Vec3d heading=owner==null?null:owner.heading();return heading==null||portalPassage==null?null:portalPassage.mapVector(heading);}
+        if(portalProxy) {RailwayCarriageEntity owner=portalOwner();Vec3d heading=owner==null?null:owner.heading();return heading==null||portalPassage==null?null:portalPassage.mapVector(heading);}
         if (cursor == null || world.isRemote) return null;
         RailwayNetworkData graph = RailwayNetworkData.get(world);
         if (secondBogeyCursor != null) {
@@ -343,10 +356,10 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         BearingContraptionEntity structure = body();
         if (structure == null || !structure.isMountedTo(getUniqueID())) return false;
         for (BearingContraptionEntity part : structure.railwayPortalParts()) {
-            var contraption = part.getContraption();
+            BearingContraption contraption = part.getContraption();
             if (part.isDead || contraption == null || contraption.isEmpty()) continue;
             if (!part.isRailwayInPortal()) return true;
-            for (var snapshot : contraption.blocks().values())
+            for (BearingContraption.Snapshot snapshot : contraption.blocks().values())
                 if (part.isRailwayBlockVisible(part.localPos(snapshot))) return true;
         }
         return false;
@@ -409,9 +422,12 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
             BearingContraptionEntity structure = copy.body();
             if (structure == null) continue;
             for (Entity entity : copy.world.loadedEntityList)
-                if (entity instanceof EntityPlayer player && structure.carriesSeatedPassenger(player)
-                        && !player.getUniqueID().equals(driver))
-                    com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, "train_crash");
+                if (entity instanceof EntityPlayer && structure.carriesSeatedPassenger(((EntityPlayer) entity))
+                        && !((EntityPlayer) entity).getUniqueID().equals(driver))
+                    {
+                        EntityPlayer player = (EntityPlayer) entity;
+                        com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, "train_crash");
+                    }
         }
         EntityPlayerMP operator = manualDriver(world, trainId());
         int input = ((controls & 1) != 0 ? 1 : 0) - ((controls & 2) != 0 ? 1 : 0);
@@ -488,7 +504,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         return false;
     }
     List<RailwayNetworkData.Travel> occupiedTrainPath(RailwayNetworkData graph) {
-        return trainPath == null ? List.of() : trainPath.occupiedEdges(graph);
+        return trainPath == null ? ImmutableList.of() : trainPath.occupiedEdges(graph);
     }
     @Nullable public RailwayNetworkData.Travel currentEdge(RailwayNetworkData graph){return cursor==null?null:cursor.edge(graph);}
     public boolean hasCargo(net.minecraft.item.ItemStack filter) {
@@ -500,7 +516,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     }
     private boolean hasLocalCargo(net.minecraft.item.ItemStack filter) {
         BearingContraptionEntity structure=body();if(structure==null)return false;
-        var inventory=new com.cogwork.cogworkbridge.content.logistics.transport.ContraptionItemStorage(structure);
+        ContraptionItemStorage inventory=new com.cogwork.cogworkbridge.content.logistics.transport.ContraptionItemStorage(structure);
         for(int i=0;i<inventory.getSlots();i++) {
             net.minecraft.item.ItemStack item=inventory.getStackInSlot(i);
             if(!item.isEmpty()&&com.cogwork.cogworkbridge.content.fluids.ListFilterItem.matchesItem(filter,item))return true;
@@ -511,9 +527,12 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         if (train == null || world.getMinecraftServer() == null) return null;
         for (WorldServer level : world.getMinecraftServer().worlds) {
             Entity entity = level.getEntityFromUuid(train);
-            if (entity instanceof RailwayCarriageEntity carriage && carriage.driver != null
-                    && world.getTotalWorldTime() - carriage.lastInput <= 20)
-                return world.getMinecraftServer().getPlayerList().getPlayerByUUID(carriage.driver);
+            if (entity instanceof RailwayCarriageEntity && ((RailwayCarriageEntity) entity).driver != null
+                    && world.getTotalWorldTime() - ((RailwayCarriageEntity) entity).lastInput <= 20)
+                {
+                    RailwayCarriageEntity carriage = (RailwayCarriageEntity) entity;
+                    return world.getMinecraftServer().getPlayerList().getPlayerByUUID(carriage.driver);
+                }
         }
         return null;
     }
@@ -524,7 +543,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
                 || !structure.getEntityBoundingBox().grow(4D).contains(player.getPositionVector()))return false;
         Vec3d heading=heading();
         if(structure.getContraptionLocalWorld()==null||heading==null)return false;
-        var state=structure.getContraptionLocalWorld().getBlockState(controlsPos);
+        IBlockState state=structure.getContraptionLocalWorld().getBlockState(controlsPos);
         if(!(state.getBlock() instanceof TrainControlsBlock))return false;
         // FACING points towards the operator; forward is away from that face.
         Vec3d forward=structure.localFacingVectorToWorld(state.getValue(TrainControlsBlock.FACING).getOpposite());
@@ -537,7 +556,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         }
         leader.route=null;leader.destination=null;leader.destinationStation=null;
         if(leader.dockedStation==null&&Math.abs(leader.speed)<.005D) {
-            var station=TrainStationNavigation.parkedAt(leader.world,leader);
+            RailwayTargetTile.Station station=TrainStationNavigation.parkedAt(leader.world,leader);
             if(station!=null)leader.dockAt(station);
         }
         leader.lastInput=world.getTotalWorldTime();return true;
@@ -564,7 +583,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         for (RailwayCarriageEntity car : cars) {
             BearingContraptionEntity structure = car.body();
             if (structure == null || structure.getContraption() == null) continue;
-            for (var snapshot : structure.getContraption().blocks().values()) {
+            for (BearingContraption.Snapshot snapshot : structure.getContraption().blocks().values()) {
                 if (!(snapshot.state().getBlock() instanceof com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleBlock)) continue;
                 net.minecraft.nbt.NBTTagCompound data = snapshot.tileData();
                 int size = data == null ? 1 : data.getInteger("Size");
@@ -604,25 +623,30 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         if(driver==null)return desired;
         long now=world.getTotalWorldTime();boolean hold=(controls&16)!=0;
         if(dockedStation!=null) {
-            var tile=dockedDimension==world.provider.getDimension()&&world.isBlockLoaded(dockedStation)
+            TileEntity tile=dockedDimension==world.provider.getDimension()&&world.isBlockLoaded(dockedStation)
                     ?world.getTileEntity(dockedStation):null;
-            if(!(tile instanceof RailwayTargetTile.Station station)||station.stoppedTrain()!=this)dockedStation=null;
-            else if(!hold&&((controls&1)!=0||(controls&2)!=0)) {
+            if(!(tile instanceof RailwayTargetTile.Station)||((RailwayTargetTile.Station) tile).stoppedTrain()!=this)dockedStation=null;
+            else {
+                RailwayTargetTile.Station station = (RailwayTargetTile.Station) tile;
+                if(!hold&&((controls&1)!=0||(controls&2)!=0)) {
                 stationPrompt("departing_from",station.name());dockedStation=null;
             } else {
                 if(now%5==0)stationPrompt("arrived_at",station.name());
                 speed=0D;return 0D;
             }
+            }
         }
         if(manualDocking) {
-            var level=stationWorld();
+            World level=stationWorld();
+            TileEntity stationCandidate;
             if(!hold||level==null||destinationStation==null||!level.isBlockLoaded(destinationStation)
-                    ||!(level.getTileEntity(destinationStation) instanceof RailwayTargetTile.Station station)
-                    ||station.assembling()||!station.hasValidTarget()
-                    ||nearbyStation==null||!nearbyStation.station().track().equals(station.target())
-                    ||nearbyStation.station().front()!=station.front()) {
+                    ||!((stationCandidate = level.getTileEntity(destinationStation)) instanceof RailwayTargetTile.Station)
+                    ||((RailwayTargetTile.Station) stationCandidate).assembling()||!((RailwayTargetTile.Station) stationCandidate).hasValidTarget()
+                    ||nearbyStation==null||!nearbyStation.station().track().equals(((RailwayTargetTile.Station) stationCandidate).target())
+                    ||nearbyStation.station().front()!=((RailwayTargetTile.Station) stationCandidate).front()) {
                 cancelManualDocking();nearbyStation=null;nextManualStationSearch=0;
             } else {
+                RailwayTargetTile.Station station = (RailwayTargetTile.Station) stationCandidate;
                 RailwayCarriageEntity present=station.stoppedTrain();
                 if(present!=null&&present!=this){cancelManualDocking();nearbyStation=null;}
             }
@@ -686,14 +710,15 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     }
     private boolean plan(RailwayNetworkData graph) {
         if(schedule==null||cursor==null||scheduleIndex>=schedule.entries.size())return false;
-        var entry=schedule.entries.get(scheduleIndex);String filter=entry.destination();
+        TrainSchedule.Entry entry=schedule.entries.get(scheduleIndex);String filter=entry.destination();
         double best=Double.POSITIVE_INFINITY;List<RailwayNetworkData.Travel> chosen=null;
         RailwayNetworkData.Node goal=null;net.minecraft.util.math.BlockPos chosenStation=null;int direction=0,chosenDimension=world.provider.getDimension();
         for(WorldServer level:world.getMinecraftServer().worlds)for(RailwayNetworkData.Target station:RailwayNetworkData.get(level).targets()) {
             if(!"station".equals(station.kind()))continue;
-            if(level.isBlockLoaded(station.owner())&&level.getTileEntity(station.owner()) instanceof RailwayTargetTile.Station tile
-                    &&(tile.assembling()||tile.trainPresent()&&tile.stoppedTrain()!=this))continue;
-            var mail=com.cogwork.cogworkbridge.content.logistics.port.MailboxNetwork.get(level);
+            TileEntity tileCandidate;
+            if(level.isBlockLoaded(station.owner())&&(tileCandidate = level.getTileEntity(station.owner())) instanceof RailwayTargetTile.Station
+                    &&(((RailwayTargetTile.Station) tileCandidate).assembling()||((RailwayTargetTile.Station) tileCandidate).trainPresent()&&((RailwayTargetTile.Station) tileCandidate).stoppedTrain()!=this))continue;
+            MailboxNetwork mail=com.cogwork.cogworkbridge.content.logistics.port.MailboxNetwork.get(level);
             if(entry.instruction==TrainSchedule.Instruction.FETCH_PACKAGES&&!mail.offers(station.owner(),filter))continue;
             if(entry.instruction==TrainSchedule.Instruction.DELIVER_PACKAGES&&!mail.accepts(station.owner(),this))continue;
             if(entry.instruction==TrainSchedule.Instruction.DESTINATION&&!TrainSchedule.matches(filter,station.name()))continue;
@@ -725,7 +750,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         }
         if(chosen==null) {
             if(entry.instruction==TrainSchedule.Instruction.FETCH_PACKAGES) {
-                boolean available=false;for(WorldServer level:world.getMinecraftServer().worlds)for(var station:RailwayNetworkData.get(level).targets())
+                boolean available=false;for(WorldServer level:world.getMinecraftServer().worlds)for(RailwayNetworkData.Target station:RailwayNetworkData.get(level).targets())
                     if(station.kind().equals("station")&&com.cogwork.cogworkbridge.content.logistics.port.MailboxNetwork.get(level).offers(station.owner(),filter))available=true;
                 if(!available)advanceSchedule();
             }
@@ -761,7 +786,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     private void immediateInstructions() {
         if(schedule==null)return;
         for(int guard=0;guard<TrainSchedule.MAX_ENTRIES&&!schedulePaused;guard++) {
-            var e=schedule.entries.get(scheduleIndex);
+            TrainSchedule.Entry e=schedule.entries.get(scheduleIndex);
             if(e.instruction==TrainSchedule.Instruction.RENAME) {runTitle=e.text;advanceSchedule();}
             else if(e.instruction==TrainSchedule.Instruction.THROTTLE) {throttle=e.value/100D;advanceSchedule();}
             else if(e.instruction==TrainSchedule.Instruction.DELIVER_PACKAGES&&!TrainCargo.hasPackages(this))advanceSchedule();
@@ -776,16 +801,19 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         if (carriages == null) return false;
         if(condition==TrainSchedule.Condition.PLAYER) {
             for (RailwayCarriageEntity carriage : carriages) for(Entity entity:carriage.world.loadedEntityList)
-                if(entity instanceof com.cogwork.cogworkbridge.content.decoration.SeatEntity seat)
-                        if (carriage.body() != null && seat.belongsTo(carriage.body()))
+                if(entity instanceof com.cogwork.cogworkbridge.content.decoration.SeatEntity)
+                        {
+                            com.cogwork.cogworkbridge.content.decoration.SeatEntity seat = (com.cogwork.cogworkbridge.content.decoration.SeatEntity) entity;
+                            if (carriage.body() != null && seat.belongsTo(carriage.body()))
                             for(Entity passenger:seat.getPassengers())if(passenger instanceof EntityPlayer)return true;
+                        }
             return false;
         }
         int slots = 0;
         for (RailwayCarriageEntity carriage : carriages) {
             BearingContraptionEntity structure = carriage.body();
             if (structure == null) return false;
-            var inventory=new com.cogwork.cogworkbridge.content.logistics.transport.ContraptionItemStorage(structure);
+            ContraptionItemStorage inventory=new com.cogwork.cogworkbridge.content.logistics.transport.ContraptionItemStorage(structure);
             slots += inventory.getSlots();
             for(int slot=0;slot<inventory.getSlots();slot++) {
                 net.minecraft.item.ItemStack item=inventory.getStackInSlot(slot);
@@ -996,13 +1024,13 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         int time=0;String title=runTitle;
         for(int offset=0;offset<schedule.entries.size();offset++) {
             int index=(scheduleIndex+offset)%schedule.entries.size();if(offset>0&&index==0&&!schedule.cyclic)break;
-            var entry=schedule.entries.get(index);
+            TrainSchedule.Entry entry=schedule.entries.get(index);
             if(entry.instruction==TrainSchedule.Instruction.RENAME){title=entry.text;continue;}
             if(entry.instruction==TrainSchedule.Instruction.THROTTLE)continue;
             String name=entry.text;
             if(offset==0&&destinationStation!=null) {
                 World targetWorld=stationWorld();
-                if(targetWorld!=null)for(var station:RailwayNetworkData.get(targetWorld).targets())
+                if(targetWorld!=null)for(RailwayNetworkData.Target station:RailwayNetworkData.get(targetWorld).targets())
                     if(station.kind().equals("station")&&station.owner().equals(destinationStation)){name=station.name();break;}
                 double distance=routeDistance(RailwayNetworkData.get(world));
                 time=scheduleWaiting?0:Double.isFinite(distance)?(int)Math.min(Integer.MAX_VALUE/4,distance/Math.max(.05,Math.min(1.05*throttle,.7875))*2):-1;
@@ -1014,13 +1042,13 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
             }
             NBTTagCompound p=new NBTTagCompound();p.setString("Destination",name);p.setInteger("Ticks",time);p.setString("Name",trainName());
             String displayTitle=title;
-            if(displayTitle.isBlank())for(int j=1;j<schedule.entries.size();j++) {
-                var upcoming=schedule.entries.get((index+j)%schedule.entries.size());
+            if(StringChecks.isBlank(displayTitle))for(int j=1;j<schedule.entries.size();j++) {
+                TrainSchedule.Entry upcoming=schedule.entries.get((index+j)%schedule.entries.size());
                 if(upcoming.instruction==TrainSchedule.Instruction.DESTINATION){displayTitle=upcoming.text.replace("*","").trim();break;}
             }
             p.setString("Title",displayTitle);result.appendTag(p);
             int stay=-1;
-            for(var group:entry.groups) {int sum=0;boolean known=true;for(var wait:group){if(wait.type!=TrainSchedule.Condition.DELAY){known=false;break;}sum+=wait.value;}if(known){stay=sum;break;}}
+            for(List<TrainSchedule.Wait> group:entry.groups) {int sum=0;boolean known=true;for(TrainSchedule.Wait wait:group){if(wait.type!=TrainSchedule.Condition.DELAY){known=false;break;}sum+=wait.value;}if(known){stay=sum;break;}}
             if(stay<0)break;
             if(time>=0)time+=stay;
         }

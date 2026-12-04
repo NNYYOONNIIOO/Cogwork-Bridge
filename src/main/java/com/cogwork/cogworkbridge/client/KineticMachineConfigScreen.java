@@ -14,8 +14,6 @@ import org.lwjgl.input.Mouse;
 import java.io.IOException;
 
 public final class KineticMachineConfigScreen extends GuiScreen {
-    private static final ResourceLocation VALUE_SETTINGS =
-            new ResourceLocation("create", "textures/gui/value_settings.png");
     private static final ResourceLocation ICONS =
             new ResourceLocation("create", "textures/gui/icons.png");
     private static final int ROW_HEIGHT = 11;
@@ -64,13 +62,7 @@ public final class KineticMachineConfigScreen extends GuiScreen {
     public void initGui() {
         int cursorX = coordinateForValue(isMode() ? value : Math.abs(value));
         int cursorY = gridTop() + (isMode() || selectedReverse ? 5 : 16);
-        int realX = Math.max(0, Math.min(mc.displayWidth - 1,
-                cursorX * mc.displayWidth / Math.max(1, width)));
-        int realY = Math.max(0, Math.min(mc.displayHeight - 1,
-                cursorY * mc.displayHeight / Math.max(1, height)));
-        // Cleanroom's LWJGL compatibility layer positions the cursor from the top.
-        Mouse.setCursorPosition(realX, realY);
-        Mouse.poll();
+        ValueSettingsRender.warpCursor(mc, width, height, cursorX, cursorY);
         initialMouseX = Mouse.getX() * width / Math.max(1, mc.displayWidth);
         initialMouseY = height - 1 - Mouse.getY() * height / Math.max(1, mc.displayHeight);
         pointerMoved = false;
@@ -215,18 +207,21 @@ public final class KineticMachineConfigScreen extends GuiScreen {
         updateSelection(mouseX, mouseY);
         int top = gridTop();
         int rowCount = isMode() ? 1 : 2;
-        String title = I18n.format(switch (config) {
-            case CREATIVE_MOTOR -> "gui.cogworkbridge.kinetic.creative_motor";
-            case SPEED_CONTROLLER -> "gui.cogworkbridge.kinetic.speed_controller";
-            case MECHANICAL_BEARING -> "gui.cogworkbridge.kinetic.mechanical_bearing";
-            case MECHANICAL_ROLLER -> "gui.cogworkbridge.kinetic.mechanical_roller";
-            case MECHANICAL_ARM -> "gui.cogworkbridge.kinetic.mechanical_arm";
-            case VALVE_HANDLE -> "gui.cogworkbridge.kinetic.valve_handle";
-            case WINDMILL_BEARING -> "gui.cogworkbridge.kinetic.windmill";
-            case STEAM_ENGINE -> "gui.cogworkbridge.kinetic.steam_engine";
-            case MECHANICAL_PISTON -> "gui.cogworkbridge.kinetic.mechanical_piston";
-            case CART_ASSEMBLER -> "gui.cogworkbridge.kinetic.cart_assembler";
-        });
+        String titleKey;
+        switch (config) {
+            case CREATIVE_MOTOR: titleKey = "gui.cogworkbridge.kinetic.creative_motor"; break;
+            case SPEED_CONTROLLER: titleKey = "gui.cogworkbridge.kinetic.speed_controller"; break;
+            case MECHANICAL_BEARING: titleKey = "gui.cogworkbridge.kinetic.mechanical_bearing"; break;
+            case MECHANICAL_ROLLER: titleKey = "gui.cogworkbridge.kinetic.mechanical_roller"; break;
+            case MECHANICAL_ARM: titleKey = "gui.cogworkbridge.kinetic.mechanical_arm"; break;
+            case VALVE_HANDLE: titleKey = "gui.cogworkbridge.kinetic.valve_handle"; break;
+            case WINDMILL_BEARING: titleKey = "gui.cogworkbridge.kinetic.windmill"; break;
+            case STEAM_ENGINE: titleKey = "gui.cogworkbridge.kinetic.steam_engine"; break;
+            case MECHANICAL_PISTON: titleKey = "gui.cogworkbridge.kinetic.mechanical_piston"; break;
+            case CART_ASSEMBLER: titleKey = "gui.cogworkbridge.kinetic.cart_assembler"; break;
+            default: throw new IncompatibleClassChangeError();
+        }
+        String title = I18n.format(titleKey);
         String hint = I18n.format("gui.cogworkbridge.kinetic.release_to_confirm",
                 mc.gameSettings.keyBindUseItem.getDisplayName());
         String modeLabel = isMode() ? I18n.format(modeLabels()[value]) : "";
@@ -237,14 +232,12 @@ public final class KineticMachineConfigScreen extends GuiScreen {
         int backgroundTop = top - 18;
         int backgroundHeight = rowCount * ROW_HEIGHT + (isMode() ? 48 : 34);
 
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        GlStateManager.enableBlend();
-        mc.getTextureManager().bindTexture(VALUE_SETTINGS);
+        ValueSettingsRender.begin(mc);
         stretch(backgroundLeft, backgroundTop, backgroundWidth, backgroundHeight, 80, 9, 1, 1);
         centeredText(title, width / 2, top - 14, 0xDDDDDD);
         centeredText(hint, width / 2, backgroundTop + backgroundHeight - 12, 0xDDDDDD);
 
-        mc.getTextureManager().bindTexture(VALUE_SETTINGS);
+        ValueSettingsRender.bind(mc);
         drawFrame(barLeft() - 4, top - 3, barWidth() + 8, rowCount * ROW_HEIGHT + 5);
         stretch(barLeft() - 1, top, barWidth() + 2, rowCount * ROW_HEIGHT - 1, 75, 9, 1, 1);
         if (isMode()) {
@@ -262,7 +255,7 @@ public final class KineticMachineConfigScreen extends GuiScreen {
         drawFrame(contentLeft(), top - 3, labelWidth() + 14, 2 * ROW_HEIGHT + 5);
         for (int row = 0; row < 2; row++) {
             int y = top + row * ROW_HEIGHT;
-            mc.getTextureManager().bindTexture(VALUE_SETTINGS);
+            ValueSettingsRender.bind(mc);
             stretch(labelsLeft, y, labelWidth() + 8, ROW_HEIGHT, 0, 31, 161, 11);
             stretch(barLeft(), y + 1, barWidth(), 8, 7, 0, 249, 8);
             int markerCount = config == KineticMachineConfig.VALVE_HANDLE ? 4 : 8;
@@ -278,7 +271,7 @@ public final class KineticMachineConfigScreen extends GuiScreen {
         int cursorY = top + (selectedReverse ? 0 : ROW_HEIGHT) - 2;
         String text = Integer.toString(Math.abs(value)) + DIRECTION_LABELS[selectedReverse ? 0 : 1];
         int cursorWidth = fontRenderer.getStringWidth(text) + 4;
-        mc.getTextureManager().bindTexture(VALUE_SETTINGS);
+        ValueSettingsRender.bind(mc);
         int x = cursorX - cursorWidth / 2;
         drawTexturedModalRect(x - 3, cursorY, 0, 9, 3, 14);
         stretch(x, cursorY, cursorWidth, 14, 4, 9, 56, 14);
@@ -287,18 +280,34 @@ public final class KineticMachineConfigScreen extends GuiScreen {
     }
 
     private void drawModeRow(int top) {
-        mc.getTextureManager().bindTexture(VALUE_SETTINGS);
         for (int option = 0; option < modeLabels().length; option++) {
             drawTexturedModalRect(coordinateForValue(option) - 6, top + 1, 75, 14, 13, 8);
         }
         int x = coordinateForValue(value);
         drawTexturedModalRect(x - 11, top - 5, 0, 44, 22, 20);
         mc.getTextureManager().bindTexture(ICONS);
-        int iconX = config == KineticMachineConfig.CART_ASSEMBLER ? 192 + value * 16
-                : config == KineticMachineConfig.MECHANICAL_ARM ? new int[]{96, 64, 80}[value]
-                : (config == KineticMachineConfig.MECHANICAL_ROLLER ? 144 : 96) + value * 16;
-        int iconY = config == KineticMachineConfig.MECHANICAL_ROLLER
-                || config == KineticMachineConfig.MECHANICAL_ARM ? 64 : 16;
+        int iconX;
+        int iconY = 16;
+        switch (config) {
+            case CART_ASSEMBLER: iconX = 192 + value * 16; break;
+            case MECHANICAL_PISTON: iconX = 144 + value * 16; break;
+            case MECHANICAL_ARM:
+                // Prefer first, round robin, forced round robin (Cogwork's mode order).
+                iconX = value == 0 ? 96 : (value == 1 ? 64 : 80);
+                iconY = 64;
+                break;
+            case MECHANICAL_ROLLER:
+                iconX = 144 + value * 16;
+                iconY = 64;
+                break;
+            case WINDMILL_BEARING:
+            case STEAM_ENGINE:
+                iconX = value == 0 ? 48 : 64;
+                iconY = value == 0 ? 16 : 80;
+                break;
+            default: iconX = 96 + value * 16; break;
+        }
+        GlStateManager.color(68 / 255F, 32 / 255F, 0, 1);
         drawTexturedModalRect(x - 8, top - 3, iconX, iconY, 16, 16);
     }
 

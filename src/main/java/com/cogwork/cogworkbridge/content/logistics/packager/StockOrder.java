@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import java.util.Objects;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -11,8 +12,70 @@ import java.util.UUID;
 /** An addressed order retains counts separately from the item sample. */
 public final class StockOrder {
     private StockOrder() { }
-    public record Line(ItemStack item, int count) { }
-    public record Craft(List<ItemStack> pattern, int count) { }
+    public static final class Line {
+        private final ItemStack item;
+        private final int count;
+
+        public Line(ItemStack item, int count) {
+            this.item = item;
+            this.count = count;
+        }
+
+        public ItemStack item() { return item; }
+        public int count() { return count; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Line)) return false;
+            Line other = (Line) obj;
+            return Objects.equals(item, other.item)
+                    && count == other.count;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(item);
+            return 31 * result + count;
+        }
+
+        @Override
+        public String toString() {
+            return "Line[item=" + item + ", count=" + count + "]";
+        }
+    }
+    public static final class Craft {
+        private final List<ItemStack> pattern;
+        private final int count;
+
+        public Craft(List<ItemStack> pattern, int count) {
+            this.pattern = pattern;
+            this.count = count;
+        }
+
+        public List<ItemStack> pattern() { return pattern; }
+        public int count() { return count; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Craft)) return false;
+            Craft other = (Craft) obj;
+            return Objects.equals(pattern, other.pattern)
+                    && count == other.count;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pattern);
+            return 31 * result + count;
+        }
+
+        @Override
+        public String toString() {
+            return "Craft[pattern=" + pattern + ", count=" + count + "]";
+        }
+    }
     public static NBTTagList writeCrafts(List<Craft> crafts) {
         NBTTagList tags = new NBTTagList(); int total = 0;
         for (Craft craft : crafts) {

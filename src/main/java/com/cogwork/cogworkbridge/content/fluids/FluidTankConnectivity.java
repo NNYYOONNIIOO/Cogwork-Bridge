@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import java.util.Objects;
 import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
@@ -33,8 +34,10 @@ final class FluidTankConnectivity {
 
     private static void mark(World world, BlockPos pos) {
         if (!world.isBlockLoaded(pos)) return;
-        if (world.getTileEntity(pos) instanceof FluidTankTileEntity tank
+        TileEntity tankCandidate = world.getTileEntity(pos);
+        if (tankCandidate instanceof FluidTankTileEntity
                 && world.getBlockState(pos).getBlock() instanceof FluidTankBlock) {
+                    FluidTankTileEntity tank = (FluidTankTileEntity) tankCandidate;
             tank.requestConnectivityUpdate();
         }
     }
@@ -53,7 +56,8 @@ final class FluidTankConnectivity {
             if (component.containsKey(pos) || !world.isBlockLoaded(pos)
                     || world.getBlockState(pos).getBlock() != block) continue;
             TileEntity tile = world.getTileEntity(pos);
-            if (!(tile instanceof FluidTankTileEntity part) || part.getClass() != seed.getClass()) continue;
+            if (!(tile instanceof FluidTankTileEntity) || ((FluidTankTileEntity) tile).getClass() != seed.getClass()) continue;
+            FluidTankTileEntity part = (FluidTankTileEntity) tile;
             component.put(pos.toImmutable(), part);
             for (EnumFacing side : EnumFacing.values()) queue.addLast(pos.offset(side));
         }
@@ -157,7 +161,9 @@ final class FluidTankConnectivity {
     }
 
     static void beforeRemoved(World world, BlockPos removed) {
-        if (world == null || world.isRemote || !(world.getTileEntity(removed) instanceof FluidTankTileEntity part)) return;
+        TileEntity partCandidate;
+        if (world == null || world.isRemote || !((partCandidate = world.getTileEntity(removed)) instanceof FluidTankTileEntity)) return;
+        FluidTankTileEntity part = (FluidTankTileEntity) partCandidate;
         BlockPos controller = part.getControllerPos();
         if (!world.isBlockLoaded(controller)) world.getChunk(controller);
         FluidTankTileEntity root = part.getControllerTile();
@@ -176,8 +182,12 @@ final class FluidTankConnectivity {
                 for (int z = 0; z < root.getWidth(); z++) {
                     BlockPos at = origin.add(x, y, z);
                     if (!world.isBlockLoaded(at)) continue;
-                    if (world.getTileEntity(at) instanceof FluidTankTileEntity member
-                            && member.getControllerPos().equals(origin)) members.add(member);
+                    TileEntity memberCandidate = world.getTileEntity(at);
+                    if (memberCandidate instanceof FluidTankTileEntity
+                            && ((FluidTankTileEntity) memberCandidate).getControllerPos().equals(origin)) {
+                                FluidTankTileEntity member = (FluidTankTileEntity) memberCandidate;
+                                members.add(member);
+                            }
                 }
             }
         }
@@ -272,9 +282,13 @@ final class FluidTankConnectivity {
                     ? FluidTankTileEntity.capacityPerBlock() * shape.size()
                     : FluidTankTileEntity.capacityPerBlock());
             member.setStructure(shape.origin(), shape.width(), shape.height(), windows);
-            if (member instanceof CreativeFluidTankTileEntity creative) creative.setRawSelected(null);
+            if (member instanceof CreativeFluidTankTileEntity) {
+                CreativeFluidTankTileEntity creative = (CreativeFluidTankTileEntity) member;
+                creative.setRawSelected(null);
+            }
         }
-        if (root instanceof CreativeFluidTankTileEntity creative) {
+        if (root instanceof CreativeFluidTankTileEntity) {
+            CreativeFluidTankTileEntity creative = (CreativeFluidTankTileEntity) root;
             creative.setRawSelected(selected);
         } else if (selected != null) {
             selected.amount = Math.min(amount, root.tank.getCapacity());
@@ -284,10 +298,46 @@ final class FluidTankConnectivity {
 
     @Nullable
     private static FluidStack rawFluid(FluidTankTileEntity tank) {
-        return tank instanceof CreativeFluidTankTileEntity creative ? creative.getRawSelected() : tank.tank.getFluid();
+        return tank instanceof CreativeFluidTankTileEntity ? ((CreativeFluidTankTileEntity) tank).getRawSelected() : tank.tank.getFluid();
     }
 
-    private record Shape(BlockPos origin, int width, int height) {
+    private static final class Shape {
+        private final BlockPos origin;
+        private final int width;
+        private final int height;
+
+        private Shape(BlockPos origin, int width, int height) {
+            this.origin = origin;
+            this.width = width;
+            this.height = height;
+        }
+
+        public BlockPos origin() { return origin; }
+        public int width() { return width; }
+        public int height() { return height; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Shape)) return false;
+            Shape other = (Shape) obj;
+            return Objects.equals(origin, other.origin)
+                    && width == other.width
+                    && height == other.height;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(origin);
+            result = 31 * result + width;
+            return 31 * result + height;
+        }
+
+        @Override
+        public String toString() {
+            return "Shape[origin=" + origin + ", width=" + width + ", height=" + height + "]";
+        }
+
         int size() { return width * width * height; }
     }
 }

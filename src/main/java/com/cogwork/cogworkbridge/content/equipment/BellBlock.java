@@ -56,16 +56,28 @@ public final class BellBlock extends BlockContainer {
         if (side.getAxis().isVertical() || y > .8124F) return false;
         boolean wall = state.getValue(MOUNT) == Mount.SINGLE_WALL || state.getValue(MOUNT) == Mount.DOUBLE_WALL;
         if ((side.getAxis() == state.getValue(FACING).getAxis()) == wall) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof BellTileEntity bell) { bell.ring(side); if (haunted) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, "haunted_bell"); }
+        TileEntity bellCandidate;
+        if (!world.isRemote && (bellCandidate = world.getTileEntity(pos)) instanceof BellTileEntity) {
+            BellTileEntity bell = (BellTileEntity) bellCandidate;
+            bell.ring(side); if (haunted) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, "haunted_bell");
+        }
         return true;
     }
     @Override public void onBlockClicked(World world, BlockPos pos, EntityPlayer player) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof BellTileEntity bell) { bell.ring(player.getHorizontalFacing()); if (haunted) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, "haunted_bell"); }
+        TileEntity bellCandidate2;
+        if (!world.isRemote && (bellCandidate2 = world.getTileEntity(pos)) instanceof BellTileEntity) {
+            BellTileEntity bell = (BellTileEntity) bellCandidate2;
+            bell.ring(player.getHorizontalFacing()); if (haunted) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, "haunted_bell");
+        }
     }
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block, BlockPos from) {
         if (world.isRemote) return;
         if (tryConvert(world, pos, state)) return;
-        if (world.getTileEntity(pos) instanceof BellTileEntity bell) bell.updatePower(world.isBlockPowered(pos));
+        TileEntity bellCandidate3 = world.getTileEntity(pos);
+        if (bellCandidate3 instanceof BellTileEntity) {
+            BellTileEntity bell = (BellTileEntity) bellCandidate3;
+            bell.updatePower(world.isBlockPowered(pos));
+        }
     }
     @Override public void onBlockAdded(World world, BlockPos pos, IBlockState state) {
         super.onBlockAdded(world, pos, state);

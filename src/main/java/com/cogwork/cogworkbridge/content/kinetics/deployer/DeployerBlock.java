@@ -78,8 +78,9 @@ public final class DeployerBlock extends KineticBlock {
         for (EnumFacing neighbourSide : EnumFacing.VALUES) {
             BlockPos neighbourPos = pos.offset(neighbourSide);
             IBlockState neighbourState = world.getBlockState(neighbourPos);
-            if (!(neighbourState.getBlock() instanceof KineticBlock neighbour)
-                    || !neighbour.canConnectShaftTowards(world, neighbourPos,
+            Block neighbourCandidate = neighbourState.getBlock();
+            if (!(neighbourCandidate instanceof KineticBlock)
+                    || !((KineticBlock) neighbourCandidate).canConnectShaftTowards(world, neighbourPos,
                     neighbourState, neighbourSide.getOpposite())) {
                 continue;
             }
@@ -109,11 +110,16 @@ public final class DeployerBlock extends KineticBlock {
 
     public static EnumFacing.Axis rotationAxis(EnumFacing facing, EnumFacing.Axis alignment) {
         boolean alongFirst = alignment == EnumFacing.Axis.X;
-        return switch (facing.getAxis()) {
-            case X -> alongFirst ? EnumFacing.Axis.Y : EnumFacing.Axis.Z;
-            case Y -> alongFirst ? EnumFacing.Axis.X : EnumFacing.Axis.Z;
-            case Z -> alongFirst ? EnumFacing.Axis.X : EnumFacing.Axis.Y;
-        };
+        switch (facing.getAxis()) {
+            case X:
+                return alongFirst ? EnumFacing.Axis.Y : EnumFacing.Axis.Z;
+            case Y:
+                return alongFirst ? EnumFacing.Axis.X : EnumFacing.Axis.Z;
+            case Z:
+                return alongFirst ? EnumFacing.Axis.X : EnumFacing.Axis.Y;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     @Override
@@ -158,22 +164,39 @@ public final class DeployerBlock extends KineticBlock {
     }
 
     private static AxisAlignedBB casing(IBlockState state) {
-        return switch (state.getValue(FACING)) {
-            case UP -> new AxisAlignedBB(0, 0, 0, 1, .75, 1);
-            case DOWN -> new AxisAlignedBB(0, .25, 0, 1, 1, 1);
-            case NORTH -> new AxisAlignedBB(0, 0, .25, 1, 1, 1);
-            case SOUTH -> new AxisAlignedBB(0, 0, 0, 1, 1, .75);
-            case WEST -> new AxisAlignedBB(.25, 0, 0, 1, 1, 1);
-            case EAST -> new AxisAlignedBB(0, 0, 0, .75, 1, 1);
-        };
+        switch (state.getValue(FACING)) {
+            case UP:
+                return new AxisAlignedBB(0, 0, 0, 1, .75, 1);
+            case DOWN:
+                return new AxisAlignedBB(0, .25, 0, 1, 1, 1);
+            case NORTH:
+                return new AxisAlignedBB(0, 0, .25, 1, 1, 1);
+            case SOUTH:
+                return new AxisAlignedBB(0, 0, 0, 1, 1, .75);
+            case WEST:
+                return new AxisAlignedBB(.25, 0, 0, 1, 1, 1);
+            case EAST:
+                return new AxisAlignedBB(0, 0, 0, .75, 1, 1);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public AxisAlignedBB getCollisionBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) { return casing(state); }
     @Override @Nullable public RayTraceResult collisionRayTrace(IBlockState state, World world, BlockPos pos, Vec3d start, Vec3d end) {
-        AxisAlignedBB pole = switch (state.getValue(FACING).getAxis()) {
-            case X -> new AxisAlignedBB(0, 5D / 16D, 5D / 16D, 1, 11D / 16D, 11D / 16D);
-            case Y -> new AxisAlignedBB(5D / 16D, 0, 5D / 16D, 11D / 16D, 1, 11D / 16D);
-            case Z -> new AxisAlignedBB(5D / 16D, 5D / 16D, 0, 11D / 16D, 11D / 16D, 1);
-        };
+        AxisAlignedBB pole;
+        switch (state.getValue(FACING).getAxis()) {
+            case X:
+                pole = new AxisAlignedBB(0, 5D / 16D, 5D / 16D, 1, 11D / 16D, 11D / 16D);
+                break;
+            case Y:
+                pole = new AxisAlignedBB(5D / 16D, 0, 5D / 16D, 11D / 16D, 1, 11D / 16D);
+                break;
+            case Z:
+                pole = new AxisAlignedBB(5D / 16D, 5D / 16D, 0, 11D / 16D, 11D / 16D, 1);
+                break;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
         RayTraceResult bodyHit = rayTrace(pos, start, end, casing(state));
         RayTraceResult poleHit = rayTrace(pos, start, end, pole);
         return poleHit != null && (bodyHit == null || poleHit.hitVec.squareDistanceTo(start) < bodyHit.hitVec.squareDistanceTo(start)) ? poleHit : bodyHit;
@@ -187,7 +210,8 @@ public final class DeployerBlock extends KineticBlock {
     public void neighborChanged(IBlockState state, World world, BlockPos pos, Block block,
                                 BlockPos fromPos) {
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof DeployerTileEntity deployer) {
+        if (tile instanceof DeployerTileEntity) {
+            DeployerTileEntity deployer = (DeployerTileEntity) tile;
             deployer.updateRedstone();
         }
     }
@@ -196,7 +220,10 @@ public final class DeployerBlock extends KineticBlock {
     public void onBlockAdded(World world, BlockPos pos, IBlockState state) {
         super.onBlockAdded(world, pos, state);
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof DeployerTileEntity deployer) deployer.updateRedstone();
+        if (tile instanceof DeployerTileEntity) {
+            DeployerTileEntity deployer = (DeployerTileEntity) tile;
+            deployer.updateRedstone();
+        }
     }
 
     @Override
@@ -208,7 +235,9 @@ public final class DeployerBlock extends KineticBlock {
         if (held.getItem() == com.cogwork.cogworkbridge.registry.AllItems.WRENCH) {
             return false;
         }
-        if (!(world.getTileEntity(pos) instanceof DeployerTileEntity deployer)) return false;
+        TileEntity deployerCandidate = world.getTileEntity(pos);
+        if (!(deployerCandidate instanceof DeployerTileEntity)) return false;
+        DeployerTileEntity deployer = (DeployerTileEntity) deployerCandidate;
         if (isFilterPanelHit(state, side, hitX, hitY, hitZ)) {
             if (!world.isRemote) {
                 ItemStack previous = deployer.getFilter().copy();
@@ -240,7 +269,8 @@ public final class DeployerBlock extends KineticBlock {
     @Override
     public void breakBlock(World world, BlockPos pos, IBlockState state) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!world.isRemote && tile instanceof DeployerTileEntity deployer) {
+        if (!world.isRemote && tile instanceof DeployerTileEntity) {
+            DeployerTileEntity deployer = (DeployerTileEntity) tile;
             if (!deployer.getHeldItem().isEmpty()) {
                 spawnAsEntity(world, pos, deployer.getHeldItem().copy());
             }
@@ -283,9 +313,11 @@ public final class DeployerBlock extends KineticBlock {
 
     public boolean wrench(World world, BlockPos pos, IBlockState state,
                           float hitX, float hitY, float hitZ) {
-        if (!(world.getTileEntity(pos) instanceof DeployerTileEntity deployer)) {
+        TileEntity deployerCandidate2 = world.getTileEntity(pos);
+        if (!(deployerCandidate2 instanceof DeployerTileEntity)) {
             return false;
         }
+        DeployerTileEntity deployer = (DeployerTileEntity) deployerCandidate2;
         EnumFacing facing = state.getValue(FACING);
         double distance = (hitX - 0.5D) * facing.getXOffset()
                 + (hitY - 0.5D) * facing.getYOffset()

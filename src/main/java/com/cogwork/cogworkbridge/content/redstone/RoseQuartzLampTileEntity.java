@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.redstone;
 
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
@@ -41,7 +42,11 @@ public final class RoseQuartzLampTileEntity extends TileEntity {
         visited.add(pos.toImmutable());
         while (!pending.isEmpty()) {
             BlockPos current = pending.removeFirst();
-            if (world.getTileEntity(current) instanceof RoseQuartzLampTileEntity lamp) action.accept(lamp);
+            TileEntity lampCandidate = world.getTileEntity(current);
+            if (lampCandidate instanceof RoseQuartzLampTileEntity) {
+                RoseQuartzLampTileEntity lamp = (RoseQuartzLampTileEntity) lampCandidate;
+                action.accept(lamp);
+            }
             for (EnumFacing side : EnumFacing.VALUES) {
                 BlockPos next = current.offset(side);
                 if (Math.abs(next.getX() - pos.getX()) + Math.abs(next.getY() - pos.getY())
@@ -55,7 +60,11 @@ public final class RoseQuartzLampTileEntity extends TileEntity {
         if (lit == value) return;
         lit = value;
         markDirty();
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().markTileDirty(pos);
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
+            fake.getMobileChunk().markTileDirty(pos);
+        }
         else {
             world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 2);
             world.checkLight(pos);

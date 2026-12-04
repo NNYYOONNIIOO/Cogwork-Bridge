@@ -19,7 +19,7 @@ public final class SchematicPromptScreen extends GuiScreen {
     private int left, top;
 
     @Override public void initGui() {
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         left = (width - PANEL_WIDTH) / 2; top = (height - PANEL_HEIGHT) / 2;
         name = new GuiTextField(0, fontRenderer, left + 49, top + 28, 131, 10);
         name.setEnableBackgroundDrawing(false); name.setTextColor(0xFFFFFF);
@@ -44,7 +44,7 @@ public final class SchematicPromptScreen extends GuiScreen {
         name.mouseClicked(x, y, button); super.mouseClicked(x, y, button);
     }
     @Override public void onGuiClosed() {
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         Keyboard.enableRepeatEvents(false);
     }
     private void drawIcon(ItemStack stack, int x, int y, float scale) {

@@ -74,7 +74,8 @@ public final class LinkedControllerClientEvents {
         if (mc.player == null || mc.world == null) { active = false; binding = null; lectern=null; stoppedLectern=null; return; }
         if (mc.currentScreen != null || mc.player.isSpectator() || Keyboard.isKeyDown(Keyboard.KEY_ESCAPE)) { stop(); return; }
         if (lectern != null) {
-            if (!mc.world.isBlockLoaded(lectern) || !(mc.world.getTileEntity(lectern) instanceof com.cogwork.cogworkbridge.content.redstone.LecternControllerTileEntity tile) || !tile.usedBy(mc.player) || !tile.inRange(mc.player)) { stop(); return; }
+            Object candidateTile;
+            if (!mc.world.isBlockLoaded(lectern) || !((candidateTile = mc.world.getTileEntity(lectern)) instanceof com.cogwork.cogworkbridge.content.redstone.LecternControllerTileEntity) || !((com.cogwork.cogworkbridge.content.redstone.LecternControllerTileEntity) candidateTile).usedBy(mc.player) || !((com.cogwork.cogworkbridge.content.redstone.LecternControllerTileEntity) candidateTile).inRange(mc.player)) { stop(); return; }
         } else {
             EnumHand heldHand = mc.player.getHeldItemMainhand().getItem() == AllItems.LINKED_CONTROLLER ? EnumHand.MAIN_HAND
                     : mc.player.getHeldItemOffhand().getItem() == AllItems.LINKED_CONTROLLER ? EnumHand.OFF_HAND : null;

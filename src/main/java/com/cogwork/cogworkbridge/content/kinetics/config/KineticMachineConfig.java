@@ -33,48 +33,73 @@ public enum KineticMachineConfig {
     }
 
     public int read(TileEntity tile) {
-        return switch (this) {
-            case CREATIVE_MOTOR -> Math.round(
-                    ((CreativeMotorTileEntity) tile).getConfiguredSpeed());
-            case SPEED_CONTROLLER ->
-                    ((SpeedControllerTileEntity) tile).getTargetSpeed();
-            case MECHANICAL_BEARING ->
-                    ((MechanicalBearingTileEntity) tile).getRotationMode().ordinal();
-            case MECHANICAL_ROLLER ->
-                    ((MechanicalRollerTileEntity) tile).getMode().ordinal();
-            case MECHANICAL_ARM -> ((MechanicalArmTileEntity) tile).getSelectionMode();
-            case VALVE_HANDLE -> ((com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleTileEntity) tile).getTargetDegrees();
-            case WINDMILL_BEARING -> ((com.cogwork.cogworkbridge.content.contraptions.bearing.WindmillBearingTileEntity) tile).isReversed() ? 1 : 0;
-            case STEAM_ENGINE -> ((com.cogwork.cogworkbridge.content.kinetics.steam.SteamEngineTileEntity) tile).isReversed() ? 1 : 0;
-            case MECHANICAL_PISTON -> ((com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonTileEntity) tile).getMovementMode();
-            case CART_ASSEMBLER -> ((com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity) tile).getMovementMode();
-        };
+        switch (this) {
+            case CREATIVE_MOTOR:
+                return Math.round(
+                        ((CreativeMotorTileEntity) tile).getConfiguredSpeed());
+            case SPEED_CONTROLLER:
+                return ((SpeedControllerTileEntity) tile).getTargetSpeed();
+            case MECHANICAL_BEARING:
+                return ((MechanicalBearingTileEntity) tile).getRotationMode().ordinal();
+            case MECHANICAL_ROLLER:
+                return ((MechanicalRollerTileEntity) tile).getMode().ordinal();
+            case MECHANICAL_ARM:
+                return ((MechanicalArmTileEntity) tile).getSelectionMode();
+            case VALVE_HANDLE:
+                return ((com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleTileEntity) tile).getTargetDegrees();
+            case WINDMILL_BEARING:
+                return ((com.cogwork.cogworkbridge.content.contraptions.bearing.WindmillBearingTileEntity) tile).isReversed() ? 1 : 0;
+            case STEAM_ENGINE:
+                return ((com.cogwork.cogworkbridge.content.kinetics.steam.SteamEngineTileEntity) tile).isReversed() ? 1 : 0;
+            case MECHANICAL_PISTON:
+                return ((com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonTileEntity) tile).getMovementMode();
+            case CART_ASSEMBLER:
+                return ((com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity) tile).getMovementMode();
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     public void write(TileEntity tile, int value) {
         switch (this) {
-            case CREATIVE_MOTOR ->
-                    ((CreativeMotorTileEntity) tile).setConfiguredSpeed(value);
-            case SPEED_CONTROLLER ->
-                    ((SpeedControllerTileEntity) tile).setTargetSpeed(value);
-            case MECHANICAL_BEARING -> {
+            case CREATIVE_MOTOR:
+                ((CreativeMotorTileEntity) tile).setConfiguredSpeed(value);
+                break;
+            case SPEED_CONTROLLER:
+                ((SpeedControllerTileEntity) tile).setTargetSpeed(value);
+                break;
+            case MECHANICAL_BEARING: {
                 MechanicalBearingTileEntity.RotationMode[] modes =
                         MechanicalBearingTileEntity.RotationMode.values();
                 int index = Math.max(0, Math.min(modes.length - 1, value));
                 ((MechanicalBearingTileEntity) tile).setRotationMode(modes[index]);
+                break;
             }
-            case MECHANICAL_ROLLER -> {
+            case MECHANICAL_ROLLER: {
                 MechanicalRollerTileEntity.RollingMode[] modes =
                         MechanicalRollerTileEntity.RollingMode.values();
                 int index = Math.max(0, Math.min(modes.length - 1, value));
                 ((MechanicalRollerTileEntity) tile).setMode(modes[index]);
+                break;
             }
-            case MECHANICAL_ARM -> ((MechanicalArmTileEntity) tile).setSelectionMode(value);
-            case VALVE_HANDLE -> ((com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleTileEntity) tile).setTargetDegrees(value);
-            case WINDMILL_BEARING -> ((com.cogwork.cogworkbridge.content.contraptions.bearing.WindmillBearingTileEntity) tile).setReversed(value != 0);
-            case STEAM_ENGINE -> ((com.cogwork.cogworkbridge.content.kinetics.steam.SteamEngineTileEntity) tile).setReversed(value != 0);
-            case MECHANICAL_PISTON -> ((com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonTileEntity) tile).setMovementMode(Math.max(0, Math.min(2, value)));
-            case CART_ASSEMBLER -> ((com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity) tile).setMovementMode(Math.max(0, Math.min(2, value)));
+            case MECHANICAL_ARM:
+                ((MechanicalArmTileEntity) tile).setSelectionMode(value);
+                break;
+            case VALVE_HANDLE:
+                ((com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleTileEntity) tile).setTargetDegrees(value);
+                break;
+            case WINDMILL_BEARING:
+                ((com.cogwork.cogworkbridge.content.contraptions.bearing.WindmillBearingTileEntity) tile).setReversed(value != 0);
+                break;
+            case STEAM_ENGINE:
+                ((com.cogwork.cogworkbridge.content.kinetics.steam.SteamEngineTileEntity) tile).setReversed(value != 0);
+                break;
+            case MECHANICAL_PISTON:
+                ((com.cogwork.cogworkbridge.content.contraptions.piston.MechanicalPistonTileEntity) tile).setMovementMode(Math.max(0, Math.min(2, value)));
+                break;
+            case CART_ASSEMBLER:
+                ((com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity) tile).setMovementMode(Math.max(0, Math.min(2, value)));
+                break;
         }
     }
 

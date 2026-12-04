@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.kinetic;
 
+import net.minecraft.block.Block;
+import net.minecraft.world.World;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
@@ -200,8 +202,9 @@ public abstract class KineticTileEntity extends CogworkTileEntity implements ITi
 
     @Override
     public float propagatedSpeedTo(NetworkParticipant next, float inputSpeed) {
-        if (next instanceof KineticTileEntity other
-                && KineticPropagator.isSpeedControllerGearLink(this, other)) {
+        if (next instanceof KineticTileEntity
+                && KineticPropagator.isSpeedControllerGearLink(this, ((KineticTileEntity) next))) {
+                    KineticTileEntity other = (KineticTileEntity) next;
             com.cogwork.cogworkbridge.content.kinetics.speedController.SpeedControllerTileEntity controller =
                     this instanceof com.cogwork.cogworkbridge.content.kinetics.speedController.SpeedControllerTileEntity
                             ? (com.cogwork.cogworkbridge.content.kinetics.speedController.SpeedControllerTileEntity) this
@@ -233,8 +236,9 @@ public abstract class KineticTileEntity extends CogworkTileEntity implements ITi
 
     @Override
     public float stressForNetwork() {
-        if (world instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fakeWorld
-                && fakeWorld.getMobileChunk().getEntityMovingWorld() instanceof
+        World fakeWorldCandidate = world;
+        if (fakeWorldCandidate instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld
+                && ((com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) fakeWorldCandidate).getMobileChunk().getEntityMovingWorld() instanceof
                 com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) {
             return 0.0F;
         }
@@ -357,7 +361,9 @@ public abstract class KineticTileEntity extends CogworkTileEntity implements ITi
     protected EnumFacing.Axis getAxis() {
         if (world != null && pos != null) {
             net.minecraft.block.state.IBlockState state = world.getBlockState(pos);
-            if (state.getBlock() instanceof KineticBlock block) {
+            Block blockCandidate = state.getBlock();
+            if (blockCandidate instanceof KineticBlock) {
+                KineticBlock block = (KineticBlock) blockCandidate;
                 return block.getAxis(state);
             }
         }
@@ -369,7 +375,9 @@ public abstract class KineticTileEntity extends CogworkTileEntity implements ITi
     }
 
     protected void sync() {
-        if (world instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fakeWorld) {
+        World fakeWorldCandidate2 = world;
+        if (fakeWorldCandidate2 instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) {
+            com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fakeWorld = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) fakeWorldCandidate2;
             if (fakeWorld.getMobileChunk() != null) {
                 fakeWorld.getMobileChunk().markTileDirty(pos);
             }

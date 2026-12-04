@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import net.minecraft.block.properties.PropertyDirection;
 import net.minecraft.block.state.BlockStateContainer;
@@ -43,8 +44,9 @@ public final class HosePulleyBlock extends KineticBlock {
                 BlockPos neighborPos = pos.offset(direction);
                 if (!world.isBlockLoaded(neighborPos)) continue;
                 IBlockState neighbor = world.getBlockState(neighborPos);
-                boolean connectable = neighbor.getBlock() instanceof FluidPipeBlock pipe
-                        && pipe.allowsAxis(neighbor, direction.getAxis())
+                Block pipeCandidate;
+                boolean connectable = (pipeCandidate = neighbor.getBlock()) instanceof FluidPipeBlock
+                        && ((FluidPipeBlock) pipeCandidate).allowsAxis(neighbor, direction.getAxis())
                         || neighbor.getBlock() instanceof FluidValveBlock
                         && FluidValveBlock.getPipeAxis(neighbor) == direction.getAxis()
                         || neighbor.getBlock() instanceof MechanicalPumpBlock

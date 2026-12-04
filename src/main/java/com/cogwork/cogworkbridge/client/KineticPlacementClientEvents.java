@@ -2,6 +2,7 @@ package com.cogwork.cogworkbridge.client;
 
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.client.render.FastStateRendering;
+import com.cogwork.cogworkbridge.content.decoration.palette.GirderPlacement.Placement;
 import com.cogwork.cogworkbridge.content.kinetics.placement.KineticPlacementItemBlock;
 import com.cogwork.cogworkbridge.content.kinetics.placement.KineticPlacementPlan;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.SailBlock;
@@ -119,8 +120,11 @@ public final class KineticPlacementClientEvents {
         }
         BlockPos clicked = mc.objectMouseOver.getBlockPos();
         IBlockState clickedState = mc.world.getBlockState(clicked);
-        if (heldBlock instanceof com.cogwork.cogworkbridge.content.decoration.palette.PaletteBlocks.Ladder ladder
-                && clickedState.getBlock() instanceof com.cogwork.cogworkbridge.content.decoration.palette.PaletteBlocks.Ladder source) {
+        Object candidateSource;
+        if (heldBlock instanceof com.cogwork.cogworkbridge.content.decoration.palette.PaletteBlocks.Ladder
+                && (candidateSource = clickedState.getBlock()) instanceof com.cogwork.cogworkbridge.content.decoration.palette.PaletteBlocks.Ladder) {
+                    com.cogwork.cogworkbridge.content.decoration.palette.PaletteBlocks.Ladder ladder = (com.cogwork.cogworkbridge.content.decoration.palette.PaletteBlocks.Ladder) heldBlock;
+                    com.cogwork.cogworkbridge.content.decoration.palette.PaletteBlocks.Ladder source = (com.cogwork.cogworkbridge.content.decoration.palette.PaletteBlocks.Ladder) candidateSource;
             BlockPos target = source.placementTarget(mc.world, clicked, clickedState, mc.player, stack, mc.objectMouseOver.sideHit, ladder);
             if (target == null) return null;
             return new KineticPlacementPlan(target, net.minecraft.util.EnumFacing.Axis.Y, true, true,
@@ -129,7 +133,7 @@ public final class KineticPlacementClientEvents {
         if (heldBlock instanceof com.cogwork.cogworkbridge.content.decoration.palette.GirderBlock
                 && (clickedState.getBlock() instanceof com.cogwork.cogworkbridge.content.decoration.palette.GirderBlock
                     || clickedState.getBlock() instanceof com.cogwork.cogworkbridge.content.decoration.palette.GirderShaftBlock)) {
-            var placement = com.cogwork.cogworkbridge.content.decoration.palette.GirderPlacement.find(mc.world, clicked,
+            Placement placement = com.cogwork.cogworkbridge.content.decoration.palette.GirderPlacement.find(mc.world, clicked,
                     clickedState, mc.player, stack, mc.objectMouseOver.sideHit,
                     (float) (mc.objectMouseOver.hitVec.x - clicked.getX()),
                     (float) (mc.objectMouseOver.hitVec.y - clicked.getY()),
@@ -138,7 +142,9 @@ public final class KineticPlacementClientEvents {
             return new KineticPlacementPlan(placement.pos(), placement.direction().getAxis(), true, true,
                     placement.state().getActualState(mc.world, placement.pos()));
         }
-        if (stack.getItem() instanceof MetalScaffoldingItem scaffolding && clickedState.getBlock() == scaffolding.getBlock()) {
+        Object candidateScaffolding = stack.getItem();
+        if (candidateScaffolding instanceof MetalScaffoldingItem && clickedState.getBlock() == ((MetalScaffoldingItem) candidateScaffolding).getBlock()) {
+            MetalScaffoldingItem scaffolding = (MetalScaffoldingItem) candidateScaffolding;
             MetalScaffoldingItem.Placement placement = scaffolding.placement(mc.world, clicked, mc.player, hand,
                     mc.objectMouseOver.sideHit,
                     (float) (mc.objectMouseOver.hitVec.x - clicked.getX()),
@@ -148,7 +154,8 @@ public final class KineticPlacementClientEvents {
             IBlockState preview = placement.state().getActualState(mc.world, placement.target());
             return new KineticPlacementPlan(placement.target(), placement.direction().getAxis(), true, true, preview);
         }
-        if (heldBlock instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftBlock gantry) {
+        if (heldBlock instanceof com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftBlock) {
+            com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftBlock gantry = (com.cogwork.cogworkbridge.content.contraptions.gantry.GantryShaftBlock) heldBlock;
             if (!mc.player.isSneaking() && clickedState.getBlock() == gantry) {
                 BlockPos target = gantry.placementTarget(mc.world, clicked, clickedState, mc.player, stack, mc.objectMouseOver.sideHit);
                 if (target == null) return null;
@@ -159,7 +166,8 @@ public final class KineticPlacementClientEvents {
                     (float) (mc.objectMouseOver.hitVec.y - clicked.getY()),
                     (float) (mc.objectMouseOver.hitVec.z - clicked.getZ()), mc.player, hand, gantry);
         }
-        if (heldBlock instanceof SailBlock sail && clickedState.getBlock() instanceof SailBlock && !mc.player.isSneaking()) {
+        if (heldBlock instanceof SailBlock && clickedState.getBlock() instanceof SailBlock && !mc.player.isSneaking()) {
+            SailBlock sail = (SailBlock) heldBlock;
             BlockPos target = SailBlock.adjacentPlacement(mc.world, clicked, clickedState, mc.player, stack, sail,
                     (float) (mc.objectMouseOver.hitVec.x - clicked.getX()),
                     (float) (mc.objectMouseOver.hitVec.y - clicked.getY()),
@@ -168,9 +176,11 @@ public final class KineticPlacementClientEvents {
             return new KineticPlacementPlan(target, clickedState.getValue(SailBlock.FACING).getAxis(), true, true,
                     sail.getDefaultState().withProperty(SailBlock.FACING, clickedState.getValue(SailBlock.FACING)));
         }
-        if (!(stack.getItem() instanceof KineticPlacementItemBlock item)) {
+        Object candidateItem = stack.getItem();
+        if (!(candidateItem instanceof KineticPlacementItemBlock)) {
             return null;
         }
+        KineticPlacementItemBlock item = (KineticPlacementItemBlock) candidateItem;
         if (!mc.player.isSneaking() && item.getBlock() == AllBlocks.SHAFT
                 && clickedState.getBlock() instanceof BeltBlock) return null;
         return KineticPlacementItemBlock.preview(mc.world, clicked, mc.objectMouseOver.sideHit,

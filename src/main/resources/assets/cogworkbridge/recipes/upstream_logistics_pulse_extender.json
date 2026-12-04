@@ -15,7 +15,8 @@
       "ore": "dustRedstone"
     },
     "S": {
-      "item": "minecraft:stone"
+      "item": "minecraft:stone",
+      "data": 0
     },
     "T": {
       "item": "minecraft:redstone_torch"

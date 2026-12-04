@@ -22,14 +22,14 @@ public final class EntityTrackerSafetyTransformer implements IClassTransformer {
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
         int[] replacements = {0};
-        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+        reader.accept(new ClassVisitor(Opcodes.ASM5, writer) {
             @Override
             public MethodVisitor visitMethod(int access, String methodName,
                                              String descriptor, String signature,
                                              String[] exceptions) {
                 MethodVisitor method = super.visitMethod(
                         access, methodName, descriptor, signature, exceptions);
-                return new MethodVisitor(Opcodes.ASM9, method) {
+                return new MethodVisitor(Opcodes.ASM5, method) {
                     private boolean trackerEntries;
 
                     @Override

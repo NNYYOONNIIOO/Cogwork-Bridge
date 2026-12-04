@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import java.util.Map;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetworkManager;
@@ -43,11 +45,11 @@ public final class StockTickerTileEntity extends TileEntity {
     }
     public boolean addCategory(net.minecraft.item.ItemStack filter) {
         if (categories.size() >= 45 || !com.cogwork.cogworkbridge.content.fluids.ListFilterItem.isFilterItem(filter)) return false;
-        var copy = filter.copy(); copy.setCount(1); categories.add(copy); categoriesChanged(); return true;
+        ItemStack copy = filter.copy(); copy.setCount(1); categories.add(copy); categoriesChanged(); return true;
     }
     public net.minecraft.item.ItemStack removeCategory(int index) {
         if (index < 0 || index >= categories.size()) return net.minecraft.item.ItemStack.EMPTY;
-        var removed = categories.remove(index);
+        ItemStack removed = categories.remove(index);
         hiddenCategories.replaceAll((player, bits) -> (bits & ((1L << index) - 1)) | ((bits >>> (index + 1)) << index));
         hiddenCategories.values().removeIf(bits -> bits == 0); categoriesChanged(); return removed;
     }
@@ -63,9 +65,9 @@ public final class StockTickerTileEntity extends TileEntity {
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {
         super.writeToNBT(tag); tag.setUniqueId("Frequency", network); tag.setString("PreviousAddress", previousAddress);
         tag.setTag("Payments", receivedPayments.serializeNBT()); NBTTagList filters = new NBTTagList();
-        for (var filter : categories) filters.appendTag(filter.writeToNBT(new NBTTagCompound()));
+        for (ItemStack filter : categories) filters.appendTag(filter.writeToNBT(new NBTTagCompound()));
         tag.setTag("Categories", filters); NBTTagList hidden = new NBTTagList();
-        for (var entry : hiddenCategories.entrySet()) {
+        for (Map.Entry<UUID, Long> entry : hiddenCategories.entrySet()) {
             NBTTagCompound value = new NBTTagCompound(); value.setUniqueId("Player", entry.getKey()); value.setLong("Flags", entry.getValue()); hidden.appendTag(value);
         }
         tag.setTag("HiddenCategories", hidden); return tag;
@@ -75,7 +77,7 @@ public final class StockTickerTileEntity extends TileEntity {
         if (tag.hasKey("Payments", 10)) receivedPayments.deserializeNBT(tag.getCompoundTag("Payments")); if (tag.hasKey("Locked")) clientLocked = tag.getBoolean("Locked");
         categories.clear(); NBTTagList filters = tag.getTagList("Categories", 10);
         for (int i = 0; i < Math.min(45, filters.tagCount()); i++) {
-            var filter = new net.minecraft.item.ItemStack(filters.getCompoundTagAt(i));
+            ItemStack filter = new net.minecraft.item.ItemStack(filters.getCompoundTagAt(i));
             if (com.cogwork.cogworkbridge.content.fluids.ListFilterItem.isFilterItem(filter)) categories.add(filter);
         }
         hiddenCategories.clear(); NBTTagList hidden = tag.getTagList("HiddenCategories", 10);

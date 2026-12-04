@@ -40,7 +40,7 @@ public final class SailBlock extends Block {
         ItemStack held = player.getHeldItem(hand);
         if (!player.isSneaking() && player.canPlayerEdit(pos, side, held)) {
             Block heldBlock = Block.getBlockFromItem(held.getItem());
-            if (heldBlock instanceof SailBlock sail && placeAdjacent(world, pos, state, player, hand, held, sail, x, y, z))
+            if (heldBlock instanceof SailBlock && placeAdjacent(world, pos, state, player, hand, held, ((SailBlock) heldBlock), x, y, z))
                 return true;
         }
         SailBlock replacement = null;

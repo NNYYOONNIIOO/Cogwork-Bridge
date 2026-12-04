@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import com.google.common.collect.ImmutableList;
+import net.minecraft.world.World;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
@@ -28,7 +30,7 @@ public final class RedstoneRequesterTileEntity extends TileEntity {
     public java.util.List<StockOrder.Line> order() { return StockOrder.normalize(order); }
     public void setNetwork(UUID value) { if (value != null && !value.equals(network)) { network = value; changed(); } }
     public void configure(ItemStack stack, int count, String destination) {
-        configure(java.util.List.of(new StockOrder.Line(stack, count)), destination);
+        configure(ImmutableList.of(new StockOrder.Line(stack, count)), destination);
     }
     public void configure(java.util.List<StockOrder.Line> lines, String destination) {
         order = StockOrder.normalize(lines);
@@ -45,7 +47,7 @@ public final class RedstoneRequesterTileEntity extends TileEntity {
         if (tag.hasKey("AutoRequest", 10)) {
             NBTTagCompound request = tag.getCompoundTag("AutoRequest");
             order = request.hasKey("Items", 9) ? StockOrder.read(request.getTagList("Items", 10))
-                    : StockOrder.normalize(java.util.List.of(new StockOrder.Line(new ItemStack(request.getCompoundTag("Item")), request.getInteger("Amount"))));
+                    : StockOrder.normalize(ImmutableList.of(new StockOrder.Line(new ItemStack(request.getCompoundTag("Item")), request.getInteger("Amount"))));
             address = request.getString("Address");
             if (address.length() > 25) address = address.substring(0, 25);
             partial = request.getBoolean("Partial");
@@ -76,9 +78,15 @@ public final class RedstoneRequesterTileEntity extends TileEntity {
             if (success) world.playSound(null, pos, com.cogwork.cogworkbridge.registry.AllSounds.STOCK_LINK,
                     net.minecraft.util.SoundCategory.BLOCKS, 1F, 1F);
             if (success) world.addBlockEvent(pos, world.getBlockState(pos).getBlock(), 17, 1);
-            else if (world instanceof net.minecraft.world.WorldServer server)
-                server.spawnParticle(net.minecraft.util.EnumParticleTypes.CRIT_MAGIC,
+            else {
+                World serverCandidate = world;
+                if (serverCandidate instanceof net.minecraft.world.WorldServer)
+                {
+                    net.minecraft.world.WorldServer server = (net.minecraft.world.WorldServer) serverCandidate;
+                    server.spawnParticle(net.minecraft.util.EnumParticleTypes.CRIT_MAGIC,
                         pos.getX() + .5D, pos.getY() + 1D, pos.getZ() + .5D, 3, .1D, .1D, .1D, .01D);
+                }
+            }
         }
         changed(); world.updateComparatorOutputLevel(pos, world.getBlockState(pos).getBlock());
     }
@@ -98,7 +106,7 @@ public final class RedstoneRequesterTileEntity extends TileEntity {
     @Override public void readFromNBT(NBTTagCompound tag) {
         super.readFromNBT(tag); if (tag.hasUniqueId("Frequency")) network = tag.getUniqueId("Frequency");
         order = tag.hasKey("Items", 9) ? StockOrder.read(tag.getTagList("Items", 10))
-                : StockOrder.normalize(java.util.List.of(new StockOrder.Line(new ItemStack(tag.getCompoundTag("Item")), tag.getInteger("Amount"))));
+                : StockOrder.normalize(ImmutableList.of(new StockOrder.Line(new ItemStack(tag.getCompoundTag("Item")), tag.getInteger("Amount"))));
         address = tag.getString("Address");
         crafts = StockOrder.readCrafts(tag.getTagList("Crafts", 10));
         if (!StockOrder.matchesCrafts(order, crafts)) crafts.clear();

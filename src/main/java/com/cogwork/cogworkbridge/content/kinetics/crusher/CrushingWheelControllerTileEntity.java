@@ -67,7 +67,9 @@ public final class CrushingWheelControllerTileEntity extends TileEntity implemen
             return;
         }
 
-        if (processingEntity instanceof EntityItem item) {
+        Entity itemCandidate = processingEntity;
+        if (itemCandidate instanceof EntityItem) {
+            EntityItem item = (EntityItem) itemCandidate;
             captureItem(item);
             return;
         }
@@ -184,7 +186,8 @@ public final class CrushingWheelControllerTileEntity extends TileEntity implemen
 
     private void resolveProcessingEntity() {
         if (processingEntity != null || processingEntityId == null) return;
-        Entity entity=world instanceof net.minecraft.world.WorldServer level?level.getEntityFromUuid(processingEntityId):null;
+        World levelCandidate;
+        Entity entity=(levelCandidate = world) instanceof net.minecraft.world.WorldServer?((net.minecraft.world.WorldServer) levelCandidate).getEntityFromUuid(processingEntityId):null;
         if(entity!=null) {
             processingEntity=entity;
             return;

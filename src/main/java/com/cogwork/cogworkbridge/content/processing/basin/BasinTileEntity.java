@@ -292,7 +292,9 @@ public final class BasinTileEntity extends CogworkTileEntity implements ITickabl
         EnumFacing previous = outputSide;
         readFromNBT(tag);
         if (world != null && world.isRemote && previous != outputSide) {
-            if (world instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fake) {
+            World fakeCandidate = world;
+            if (fakeCandidate instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) {
+                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fake = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) fakeCandidate;
                 fake.getMobileChunk().setChunkModified();
             } else {
                 world.markBlockRangeForRenderUpdate(pos, pos);

@@ -23,6 +23,7 @@ import net.minecraftforge.common.model.TRSRTransformation;
 import net.minecraftforge.common.property.ExtendedBlockState;
 import net.minecraftforge.common.property.IExtendedBlockState;
 import net.minecraftforge.common.property.IUnlistedProperty;
+import net.minecraftforge.common.property.PropertyFloat;
 import net.minecraftforge.fluids.BlockFluidBase;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
@@ -49,14 +50,14 @@ public final class FluidTankRenderer extends TileEntitySpecialRenderer<FluidTank
         for (IUnlistedProperty<?> side : BlockFluidBase.SIDE_OVERLAYS) properties.add(side);
         IExtendedBlockState state = (IExtendedBlockState) new ExtendedBlockState(Blocks.AIR,
                 new IProperty<?>[0], properties.toArray(new IUnlistedProperty<?>[0])).getBaseState();
-        for (var corner : BlockFluidBase.LEVEL_CORNERS) state = state.withProperty(corner, 1.0F);
+        for (PropertyFloat corner : BlockFluidBase.LEVEL_CORNERS) state = state.withProperty(corner, 1.0F);
         return state;
     }
 
     @Override
     public void render(FluidTankTileEntity tank, double x, double y, double z, float partialTicks,
                        int destroyStage, float alpha) {
-        if (tank instanceof ItemDrainTileEntity drain) renderItem(drain, x, y, z, partialTicks);
+        if (tank instanceof ItemDrainTileEntity) renderItem(((ItemDrainTileEntity) tank), x, y, z, partialTicks);
         if (!tank.isController()) return;
         if (!tank.hasWindows()) {
             if (tank.isBoiler()) renderBoiler(tank, x, y, z);

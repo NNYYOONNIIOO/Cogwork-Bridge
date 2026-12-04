@@ -46,7 +46,7 @@ public final class ExtendoGripInteractionClient {
         AxisAlignedBB area = player.getEntityBoundingBox().expand(look.x * reach, look.y * reach, look.z * reach).grow(1D);
         for (Entity entity : mc.world.getEntitiesWithinAABBExcludingEntity(player, area)) {
             if (entity instanceof BearingContraptionEntity
-                    || entity instanceof net.minecraft.entity.player.EntityPlayer other && other.isSpectator()
+                    || entity instanceof net.minecraft.entity.player.EntityPlayer && ((net.minecraft.entity.player.EntityPlayer) entity).isSpectator()
                     || !entity.canBeCollidedWith()) continue;
             AxisAlignedBB box = entity.getEntityBoundingBox().grow(entity.getCollisionBorderSize());
             RayTraceResult hit = box.calculateIntercept(eyes, end);

@@ -55,7 +55,8 @@ public final class FluidTankItem extends ItemBlock {
         if (!player.isSneaking() && face.getAxis().isVertical()
                 && world.getBlockState(pos).getBlock() == block) {
             TileEntity tile = world.getTileEntity(pos);
-            if (tile instanceof FluidTankTileEntity tank) {
+            if (tile instanceof FluidTankTileEntity) {
+                FluidTankTileEntity tank = (FluidTankTileEntity) tile;
                 FluidTankTileEntity root = tank.getControllerTile();
                 if (root != null && root.getWidth() > 1) {
                     origin = root.getPos();

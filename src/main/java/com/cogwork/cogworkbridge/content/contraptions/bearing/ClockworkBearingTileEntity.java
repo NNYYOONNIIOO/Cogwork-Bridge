@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import com.google.common.collect.ImmutableSet;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
 import net.minecraft.nbt.NBTTagCompound;
@@ -61,7 +62,7 @@ public final class ClockworkBearingTileEntity extends KineticTileEntity implemen
         if (axialLength > 0) {
             if (!world.isBlockLoaded(minuteAnchor)) return;
             if (!world.isAirBlock(minuteAnchor)) {
-                minute = BearingContraption.capture(world, pos, minuteAnchor, Set.copyOf(hour.blocks().keySet()), positions ->
+                minute = BearingContraption.capture(world, pos, minuteAnchor, ImmutableSet.copyOf(hour.blocks().keySet()), positions ->
                         ContraptionGuiProxy.closeCapturedBlock(world.getMinecraftServer(), positions, world.provider.getDimension()));
                 if (minute == null) return;
             }

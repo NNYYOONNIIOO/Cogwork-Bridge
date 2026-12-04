@@ -13,7 +13,7 @@ import java.util.Collections;
  *
  * <p>It is handed to {@code FMLClientHandler.addModAsResource} during mod
  * construction, which is early enough for the pack list to be built. The jar is
- * never registered as a mod: FML skips it because of the external manifest.
+ * never registered as a mod: the core keeps the upstream jar out of mod discovery.
  */
 public final class TargetResourceContainer extends DummyModContainer {
 

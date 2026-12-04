@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.kinetics.saw;
 
+import com.google.common.collect.ImmutableList;
+import java.util.Objects;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockCactus;
 import net.minecraft.block.BlockCocoa;
@@ -37,7 +39,7 @@ final class SawTreeCutter {
             return column;
         }
         if (!block.isWood(world, cut) || !cutSeparatesTrunk(world, cut)) {
-            return List.of();
+            return ImmutableList.of();
         }
 
         List<BlockPos> logs = new ArrayList<>();
@@ -131,5 +133,36 @@ final class SawTreeCutter {
         return pos.getY() >= 0 && pos.getY() < world.getActualHeight() && world.isBlockLoaded(pos);
     }
 
-    private record LeafStep(BlockPos pos, int distance) { }
+    private static final class LeafStep {
+        private final BlockPos pos;
+        private final int distance;
+
+        private LeafStep(BlockPos pos, int distance) {
+            this.pos = pos;
+            this.distance = distance;
+        }
+
+        public BlockPos pos() { return pos; }
+        public int distance() { return distance; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof LeafStep)) return false;
+            LeafStep other = (LeafStep) obj;
+            return Objects.equals(pos, other.pos)
+                    && distance == other.distance;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            return 31 * result + distance;
+        }
+
+        @Override
+        public String toString() {
+            return "LeafStep[pos=" + pos + ", distance=" + distance + "]";
+        }
+    }
 }

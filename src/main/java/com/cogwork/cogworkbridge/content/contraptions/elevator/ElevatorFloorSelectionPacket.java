@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.contraptions.elevator;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.tileentity.TileEntity;
+import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import io.netty.buffer.ByteBuf;
@@ -24,9 +27,11 @@ public final class ElevatorFloorSelectionPacket implements IMessage {
         @Override public IMessage onMessage(ElevatorFloorSelectionPacket msg, MessageContext ctx) {
             EntityPlayerMP player = ctx.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (msg.delta == 0 || player.isSpectator() || !(player.world.getEntityByID(msg.entityId)
-                        instanceof BearingContraptionEntity entity) || !entity.isElevator() || entity.getContraption() == null) return;
-                var snapshot = entity.getContraption().snapshotAtLocal(msg.local).orElse(null);
+                Entity entityCandidate;
+                if (msg.delta == 0 || player.isSpectator() || !((entityCandidate = player.world.getEntityByID(msg.entityId))
+                        instanceof BearingContraptionEntity) || !((BearingContraptionEntity) entityCandidate).isElevator() || ((BearingContraptionEntity) entityCandidate).getContraption() == null) return;
+                BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate;
+                BearingContraption.Snapshot snapshot = entity.getContraption().snapshotAtLocal(msg.local).orElse(null);
                 if (snapshot == null || snapshot.state().getBlock() != AllBlocks.CONTRAPTION_CONTROLS) return;
                 double reach = player.getEntityAttribute(EntityPlayerMP.REACH_DISTANCE).getAttributeValue();
                 Vec3d start = player.getPositionEyes(1F);
@@ -36,8 +41,12 @@ public final class ElevatorFloorSelectionPacket implements IMessage {
                 net.minecraft.util.math.RayTraceResult obstacle = player.world.rayTraceBlocks(start, end, false, true, false);
                 if (obstacle != null && obstacle.hitVec != null && start.squareDistanceTo(obstacle.hitVec)
                         + .0001D < start.squareDistanceTo(hit.worldHit())) return;
-                if (player.world.getTileEntity(entity.getElevatorController()) instanceof ElevatorPulleyTileEntity pulley)
-                    pulley.selectFloor(msg.delta, player);
+                TileEntity pulleyCandidate = player.world.getTileEntity(entity.getElevatorController());
+                if (pulleyCandidate instanceof ElevatorPulleyTileEntity)
+                    {
+                        ElevatorPulleyTileEntity pulley = (ElevatorPulleyTileEntity) pulleyCandidate;
+                        pulley.selectFloor(msg.delta, player);
+                    }
             });
             return null;
         }

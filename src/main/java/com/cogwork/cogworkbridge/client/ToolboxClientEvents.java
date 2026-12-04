@@ -45,7 +45,7 @@ public final class ToolboxClientEvents {
         if (!TOOLBELT.isPressed()) return;
         List<ToolboxTileEntity> boxes = new ArrayList<>();
         for (TileEntity tile : mc.world.loadedTileEntityList)
-            if (tile instanceof ToolboxTileEntity box && !box.isInvalid() && mc.player.getDistanceSq(box.getPos()) < 100D) boxes.add(box);
+            if (tile instanceof ToolboxTileEntity && !((ToolboxTileEntity) tile).isInvalid() && mc.player.getDistanceSq(((ToolboxTileEntity) tile).getPos()) < 100D) boxes.add(((ToolboxTileEntity) tile));
         boxes.sort(Comparator.comparingDouble(box -> mc.player.getDistanceSq(box.getPos())));
         if (boxes.size() > 8) boxes = new ArrayList<>(boxes.subList(0, 8));
         boxes.sort(Comparator.comparing(ToolboxTileEntity::identity));
@@ -66,9 +66,10 @@ public final class ToolboxClientEvents {
             if (!links.hasKey(key, 10)) continue;
             NBTTagCompound link = links.getCompoundTag(key);
             net.minecraft.util.math.BlockPos pos = net.minecraft.util.math.BlockPos.fromLong(link.getLong("Pos"));
+            Object candidateBox;
             boolean available = link.getInteger("Dimension") == mc.player.dimension && mc.world.isBlockLoaded(pos)
-                    && mc.player.getDistanceSq(pos) < 100D && mc.world.getTileEntity(pos) instanceof ToolboxTileEntity box
-                    && link.hasUniqueId("Id") && link.getUniqueId("Id").equals(box.identity());
+                    && mc.player.getDistanceSq(pos) < 100D && (candidateBox = mc.world.getTileEntity(pos)) instanceof ToolboxTileEntity
+                    && link.hasUniqueId("Id") && link.getUniqueId("Id").equals(((ToolboxTileEntity) candidateBox).identity());
             boolean selected = mc.player.inventory.currentItem == slot;
             net.minecraft.client.gui.Gui.drawModalRectWithCustomSizedTexture(left + 20 * slot - (selected ? 1 : 0), top + (selected ? 1 : 0),
                     available ? selected ? 22 : 20 : 0, selected ? 155 : 130, selected ? 22 : 20, selected ? 22 : 24, 256, 256);

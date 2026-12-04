@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumFacing;
@@ -36,7 +37,7 @@ public final class MechanicalArmRenderer extends TileEntitySpecialRenderer<Mecha
         for (ResourceLocation texture : gogglesModel().getTextures()) event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         gogglesClaw = gogglesModel().bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK,
                 texture -> atlas.getAtlasSprite(texture.toString()));
     }

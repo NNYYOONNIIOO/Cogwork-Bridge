@@ -31,7 +31,8 @@ public final class ValveHandleBlock extends HandCrankBlock {
                 NBTTagCompound tag = old == null ? null : old.writeToNBT(new NBTTagCompound());
                 world.setBlockState(pos, AllBlocks.COLOR_VALVE_HANDLES[next].getDefaultState().withProperty(FACING, state.getValue(FACING)), 3);
                 TileEntity replacement = world.getTileEntity(pos);
-                if (tag != null && replacement instanceof ValveHandleTileEntity valve) {
+                if (tag != null && replacement instanceof ValveHandleTileEntity) {
+                    ValveHandleTileEntity valve = (ValveHandleTileEntity) replacement;
                     valve.readFromNBT(tag); valve.markDirty(); valve.refreshKinetics();
                 }
                 KineticNetworkManager.discard(world);

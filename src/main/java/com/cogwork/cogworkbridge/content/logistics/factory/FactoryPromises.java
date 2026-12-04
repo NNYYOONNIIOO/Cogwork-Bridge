@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.factory;
 
+import java.util.Iterator;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -61,7 +62,7 @@ public final class FactoryPromises extends WorldSavedData {
         FactoryPromises data = data(world);
         if (data == null || network == null || item.isEmpty() || amount <= 0) return;
         boolean changed = false;
-        for (var iterator = data.promises.iterator(); iterator.hasNext() && amount > 0;) {
+        for (Iterator<Promise> iterator = data.promises.iterator(); iterator.hasNext() && amount > 0;) {
             Promise promise = iterator.next();
             if (!matches(promise, network, item)) continue;
             int used = Math.min(amount, promise.amount);

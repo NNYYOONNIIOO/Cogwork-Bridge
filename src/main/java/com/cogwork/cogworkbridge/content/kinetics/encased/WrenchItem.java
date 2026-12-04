@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.kinetics.encased;
 
+import com.cogwork.cogworkbridge.content.redstone.AnalogLeverBlock;
+import com.cogwork.cogworkbridge.content.redstone.PlacardBlock;
+import net.minecraft.block.BlockRailBase;
 import com.cogwork.cogworkbridge.content.contraptions.actors.AttachedActorBlock;
 import com.cogwork.cogworkbridge.content.contraptions.chassis.ChassisBlock;
 import com.cogwork.cogworkbridge.content.contraptions.chassis.ChassisTileEntity;
@@ -101,9 +104,17 @@ public final class WrenchItem extends Item {
         if (block instanceof com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleBlock || block instanceof com.cogwork.cogworkbridge.content.fluids.whistle.WhistleExtensionBlock) {
             if (player.isSpectator() || !player.canPlayerEdit(pos,face,player.getHeldItem(hand)) || !world.isBlockModifiable(player,pos)) return EnumActionResult.FAIL;
             if (!world.isRemote) {
-                if (player.isSneaking() && world.getTileEntity(pos) instanceof com.cogwork.cogworkbridge.content.fluids.whistle.WhistleExtensionTileEntity e && e.isDouble() && hitY >= .5F) e.removeHalf();
+                TileEntity eCandidate;
+                if (player.isSneaking() && (eCandidate = world.getTileEntity(pos)) instanceof com.cogwork.cogworkbridge.content.fluids.whistle.WhistleExtensionTileEntity && ((com.cogwork.cogworkbridge.content.fluids.whistle.WhistleExtensionTileEntity) eCandidate).isDouble() && hitY >= .5F) {
+                    com.cogwork.cogworkbridge.content.fluids.whistle.WhistleExtensionTileEntity e = (com.cogwork.cogworkbridge.content.fluids.whistle.WhistleExtensionTileEntity) eCandidate;
+                    e.removeHalf();
+                }
                 else if (player.isSneaking()) world.destroyBlock(pos, block instanceof com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleBlock);
-                else { BlockPos root=com.cogwork.cogworkbridge.content.fluids.whistle.WhistleExtensionBlock.root(world,pos); if(world.getTileEntity(root) instanceof com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity t)t.cycleSize(); }
+                else { BlockPos root=com.cogwork.cogworkbridge.content.fluids.whistle.WhistleExtensionBlock.root(world,pos); TileEntity tCandidate = world.getTileEntity(root);
+                if(tCandidate instanceof com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity){
+                    com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity t = (com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity) tCandidate;
+                    t.cycleSize();
+                } }
             }
             return EnumActionResult.SUCCESS;
         }
@@ -163,8 +174,10 @@ public final class WrenchItem extends Item {
         if (block instanceof com.cogwork.cogworkbridge.content.kinetics.waterwheel.LargeWaterWheelBlock && !player.isSneaking()) return EnumActionResult.PASS;
 
         if (player.isSneaking()) {
+            TileEntity assemblerCandidate;
             if (block instanceof com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerBlock
-                    && world.getTileEntity(pos) instanceof com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity assembler) {
+                    && (assemblerCandidate = world.getTileEntity(pos)) instanceof com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity) {
+                        com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity assembler = (com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerTileEntity) assemblerCandidate;
                 if (world.isRemote) return EnumActionResult.SUCCESS;
                 BlockEvent.BreakEvent event = new BlockEvent.BreakEvent(world, pos, state, player);
                 if (MinecraftForge.EVENT_BUS.post(event)) return EnumActionResult.FAIL;
@@ -182,14 +195,15 @@ public final class WrenchItem extends Item {
         if (block instanceof com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorBlock)
             return EnumActionResult.PASS;
 
-        if (block instanceof com.cogwork.cogworkbridge.content.contraptions.mounted.ControllerRailBlock rail) {
+        if (block instanceof com.cogwork.cogworkbridge.content.contraptions.mounted.ControllerRailBlock) {
+            com.cogwork.cogworkbridge.content.contraptions.mounted.ControllerRailBlock rail = (com.cogwork.cogworkbridge.content.contraptions.mounted.ControllerRailBlock) block;
             if (!world.isRemote) world.setBlockState(pos, rail.wrenchState(state, world, pos), 3);
             return EnumActionResult.SUCCESS;
         }
         if (block instanceof com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerBlock) {
             if (!world.isRemote) {
-                var oldShape = state.getValue(com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerBlock.SHAPE);
-                var nextShape = oldShape == net.minecraft.block.BlockRailBase.EnumRailDirection.EAST_WEST
+                BlockRailBase.EnumRailDirection oldShape = state.getValue(com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerBlock.SHAPE);
+                BlockRailBase.EnumRailDirection nextShape = oldShape == net.minecraft.block.BlockRailBase.EnumRailDirection.EAST_WEST
                         ? net.minecraft.block.BlockRailBase.EnumRailDirection.NORTH_SOUTH : net.minecraft.block.BlockRailBase.EnumRailDirection.EAST_WEST;
                 setRotatedState(world, pos, state, state.withProperty(
                         com.cogwork.cogworkbridge.content.contraptions.mounted.CartAssemblerBlock.SHAPE, nextShape));
@@ -198,18 +212,28 @@ public final class WrenchItem extends Item {
         }
 
         if (block instanceof com.cogwork.cogworkbridge.content.redstone.RedstoneLinkBlock) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof com.cogwork.cogworkbridge.content.redstone.RedstoneLinkTileEntity link)
-                link.toggleReceiver();
+            TileEntity linkCandidate;
+            if (!world.isRemote && (linkCandidate = world.getTileEntity(pos)) instanceof com.cogwork.cogworkbridge.content.redstone.RedstoneLinkTileEntity)
+                {
+                    com.cogwork.cogworkbridge.content.redstone.RedstoneLinkTileEntity link = (com.cogwork.cogworkbridge.content.redstone.RedstoneLinkTileEntity) linkCandidate;
+                    link.toggleReceiver();
+                }
             return EnumActionResult.SUCCESS;
         }
         if (block instanceof com.cogwork.cogworkbridge.content.redstone.RoseQuartzLampBlock) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof com.cogwork.cogworkbridge.content.redstone.RoseQuartzLampTileEntity lamp) lamp.wrenchToggle();
+            TileEntity lampCandidate;
+            if (!world.isRemote && (lampCandidate = world.getTileEntity(pos)) instanceof com.cogwork.cogworkbridge.content.redstone.RoseQuartzLampTileEntity) {
+                com.cogwork.cogworkbridge.content.redstone.RoseQuartzLampTileEntity lamp = (com.cogwork.cogworkbridge.content.redstone.RoseQuartzLampTileEntity) lampCandidate;
+                lamp.wrenchToggle();
+            }
             return EnumActionResult.SUCCESS;
         }
 
         if (casing) return EnumActionResult.PASS;
         if (block instanceof BeltBlock) {
-            if (!(world.getTileEntity(pos) instanceof BeltTileEntity belt)) return EnumActionResult.FAIL;
+            TileEntity beltCandidate = world.getTileEntity(pos);
+            if (!(beltCandidate instanceof BeltTileEntity)) return EnumActionResult.FAIL;
+            BeltTileEntity belt = (BeltTileEntity) beltCandidate;
             if (belt.casing() != BeltTileEntity.CasingType.NONE && face != EnumFacing.UP) {
                 if (!world.isRemote) belt.removeCasing();
                 return EnumActionResult.SUCCESS;
@@ -227,7 +251,11 @@ public final class WrenchItem extends Item {
             return BeltSlicer.shortenOrSplit(world, pos, player, hand, face, hitX, hitY, hitZ);
         }
         if (block instanceof BeltTunnelBlock) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof BeltTunnelTileEntity tunnel) tunnel.toggleWindow();
+            TileEntity tunnelCandidate;
+            if (!world.isRemote && (tunnelCandidate = world.getTileEntity(pos)) instanceof BeltTunnelTileEntity) {
+                BeltTunnelTileEntity tunnel = (BeltTunnelTileEntity) tunnelCandidate;
+                tunnel.toggleWindow();
+            }
             return EnumActionResult.SUCCESS;
         }
         if (block instanceof ItemVaultBlock) {
@@ -240,15 +268,18 @@ public final class WrenchItem extends Item {
             return EnumActionResult.SUCCESS;
         }
         if (block instanceof FunnelBlock) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof FunnelTileEntity funnel) {
+            TileEntity funnelCandidate;
+            if (!world.isRemote && (funnelCandidate = world.getTileEntity(pos)) instanceof FunnelTileEntity) {
+                FunnelTileEntity funnel = (FunnelTileEntity) funnelCandidate;
                 BeltTileEntity belt = funnel.alignedBelt();
                 if (belt != null) {
                     if (belt.step().getY() == 0) {
                         funnel.toggleExtended();
                         EnumFacing orientation = state.getValue(FunnelBlock.FACING);
-                        if (funnel.isExtended() && world.getTileEntity(pos.offset(orientation)) instanceof FunnelTileEntity other
-                                && other.isExtended() && other.alignedBelt() != null
-                                && world.getBlockState(other.getPos()).getValue(FunnelBlock.FACING) == orientation.getOpposite())
+                        TileEntity otherCandidate;
+                        if (funnel.isExtended() && (otherCandidate = world.getTileEntity(pos.offset(orientation))) instanceof FunnelTileEntity
+                                && ((FunnelTileEntity) otherCandidate).isExtended() && ((FunnelTileEntity) otherCandidate).alignedBelt() != null
+                                && world.getBlockState(((FunnelTileEntity) otherCandidate).getPos()).getValue(FunnelBlock.FACING) == orientation.getOpposite())
                             com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, "belt_funnel_kiss");
                     }
                 } else if (funnel.beltBelow() == null) funnel.toggleExtraction();
@@ -256,12 +287,17 @@ public final class WrenchItem extends Item {
             return EnumActionResult.SUCCESS;
         }
         if (block instanceof ChuteBlock) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof ChuteTileEntity chute) chute.toggleWindow();
+            TileEntity chuteCandidate;
+            if (!world.isRemote && (chuteCandidate = world.getTileEntity(pos)) instanceof ChuteTileEntity) {
+                ChuteTileEntity chute = (ChuteTileEntity) chuteCandidate;
+                chute.toggleWindow();
+            }
             return EnumActionResult.SUCCESS;
         }
         if (block instanceof FluidPipeBlock && !(block instanceof com.cogwork.cogworkbridge.content.fluids.SmartFluidPipeBlock)) {
-            boolean hasFlowForAdvancement = world.getTileEntity(pos) instanceof FluidPipeTileEntity flowing
-                    && java.util.Arrays.stream(EnumFacing.VALUES).anyMatch(direction -> flowing.getFlow(direction, 1F) != null);
+            TileEntity flowingCandidate;
+            boolean hasFlowForAdvancement = (flowingCandidate = world.getTileEntity(pos)) instanceof FluidPipeTileEntity
+                    && java.util.Arrays.stream(EnumFacing.VALUES).anyMatch(direction -> ((FluidPipeTileEntity) flowingCandidate).getFlow(direction, 1F) != null);
             if (block instanceof GlassFluidPipeBlock || block instanceof EncasedFluidPipeBlock) {
                 if (!world.isRemote && !FluidPipeBlock.replace(world, pos, AllBlocks.FLUID_PIPE.getDefaultState())) {
                     return EnumActionResult.FAIL;
@@ -270,7 +306,7 @@ public final class WrenchItem extends Item {
                 return EnumActionResult.SUCCESS;
             }
             TileEntity tile = world.getTileEntity(pos);
-            EnumFacing.Axis axis = tile instanceof FluidPipeTileEntity pipe ? pipe.getStraightAxis() : null;
+            EnumFacing.Axis axis = tile instanceof FluidPipeTileEntity ? ((FluidPipeTileEntity) tile).getStraightAxis() : null;
             if (axis == null) {
                 double closest = Double.MAX_VALUE;
                 for (EnumFacing direction : EnumFacing.values()) {
@@ -292,11 +328,17 @@ public final class WrenchItem extends Item {
         }
         if (block instanceof AttachedActorBlock || block instanceof NozzleBlock) return EnumActionResult.FAIL;
         if (block instanceof BasinBlock) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof BasinTileEntity basin) basin.wrench(face);
+            TileEntity basinCandidate;
+            if (!world.isRemote && (basinCandidate = world.getTileEntity(pos)) instanceof BasinTileEntity) {
+                BasinTileEntity basin = (BasinTileEntity) basinCandidate;
+                basin.wrench(face);
+            }
             return EnumActionResult.SUCCESS;
         }
         if (block instanceof FluidTankBlock) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof FluidTankTileEntity tank) {
+            TileEntity tankCandidate;
+            if (!world.isRemote && (tankCandidate = world.getTileEntity(pos)) instanceof FluidTankTileEntity) {
+                FluidTankTileEntity tank = (FluidTankTileEntity) tankCandidate;
                 tank.toggleWindows();
                 playRotateSound(world, pos);
             }
@@ -313,14 +355,17 @@ public final class WrenchItem extends Item {
             }
             return EnumActionResult.SUCCESS;
         }
-        if (block instanceof MechanicalCrafterBlock crafter) {
+        if (block instanceof MechanicalCrafterBlock) {
+            MechanicalCrafterBlock crafter = (MechanicalCrafterBlock) block;
             return crafter.wrench(world, pos, state, face) ? EnumActionResult.SUCCESS : EnumActionResult.PASS;
         }
-        if (block instanceof DeployerBlock deployer && deployer.wrench(world, pos, state, hitX, hitY, hitZ)) {
+        if (block instanceof DeployerBlock && ((DeployerBlock) block).wrench(world, pos, state, hitX, hitY, hitZ)) {
             return EnumActionResult.SUCCESS;
         }
-        if (block instanceof EncasedCogwheelBlock cog && face.getAxis() == cog.getAxis(state)) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof EncasedCogwheelTileEntity tile) {
+        if (block instanceof EncasedCogwheelBlock && face.getAxis() == ((EncasedCogwheelBlock) block).getAxis(state)) {
+            TileEntity tileCandidate;
+            if (!world.isRemote && (tileCandidate = world.getTileEntity(pos)) instanceof EncasedCogwheelTileEntity) {
+                EncasedCogwheelTileEntity tile = (EncasedCogwheelTileEntity) tileCandidate;
                 tile.toggle(face);
                 playRotateSound(world, pos);
             }
@@ -328,7 +373,9 @@ public final class WrenchItem extends Item {
         }
 
         EnumFacing.Axis around = face.getAxis();
-        if (block instanceof ChainDriveBlock && world.getTileEntity(pos) instanceof ChainDriveTileEntity chain) {
+        TileEntity chainCandidate;
+        if (block instanceof ChainDriveBlock && (chainCandidate = world.getTileEntity(pos)) instanceof ChainDriveTileEntity) {
+            ChainDriveTileEntity chain = (ChainDriveTileEntity) chainCandidate;
             for (EnumFacing side : EnumFacing.VALUES) {
                 if (chain.connects(side)) {
                     around = side.getAxis();
@@ -338,8 +385,12 @@ public final class WrenchItem extends Item {
         }
         IBlockState rotated = rotatedState(state, around);
         if (rotated == state) {
+            TileEntity chassisCandidate;
             if (block instanceof ChassisBlock && !world.isRemote
-                    && world.getTileEntity(pos) instanceof ChassisTileEntity chassis) chassis.rotateSticky(around);
+                    && (chassisCandidate = world.getTileEntity(pos)) instanceof ChassisTileEntity) {
+                        ChassisTileEntity chassis = (ChassisTileEntity) chassisCandidate;
+                        chassis.rotateSticky(around);
+                    }
             return EnumActionResult.SUCCESS;
         }
         return applyRotatedState(world, pos, state, rotated, java.util.Collections.singletonList(around))
@@ -385,34 +436,50 @@ public final class WrenchItem extends Item {
     private static boolean applyRotatedState(World world, BlockPos pos, IBlockState state,
                                              IBlockState rotated, java.util.List<EnumFacing.Axis> turns) {
         Block block = state.getBlock();
-        if (block instanceof CogwheelBlock cog
+        if (block instanceof CogwheelBlock
                 && !KineticPlacementRules.validCogwheelPosition(world, pos,
-                cog.getAxis(rotated), cog.isLarge())) return false;
+                ((CogwheelBlock) block).getAxis(rotated), ((CogwheelBlock) block).isLarge())) return false;
         if (block instanceof CrushingWheelBlock && !validCrushingWheelRotation(world, pos, rotated)) return false;
-        if (block instanceof com.cogwork.cogworkbridge.content.redstone.PlacardBlock placard
-                && !placard.canPlaceBlockOnSide(world, pos, com.cogwork.cogworkbridge.content.redstone.PlacardBlock.outward(rotated)))
+        if (block instanceof com.cogwork.cogworkbridge.content.redstone.PlacardBlock
+                && !((com.cogwork.cogworkbridge.content.redstone.PlacardBlock) block).canPlaceBlockOnSide(world, pos, com.cogwork.cogworkbridge.content.redstone.PlacardBlock.outward(rotated)))
             return false;
         if (world.isRemote) return true;
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof MechanicalBearingTileEntity bearing && !bearing.emergencyDisassemble()) return false;
+        if (tile instanceof MechanicalBearingTileEntity && !((MechanicalBearingTileEntity) tile).emergencyDisassemble()) return false;
         if (!setRotatedState(world, pos, state, rotated)) return false;
         tile = world.getTileEntity(pos);
         IBlockState step = state;
         for (EnumFacing.Axis around : turns) {
-            if (tile instanceof ChassisTileEntity chassis) chassis.rotateSticky(around);
-            if (tile instanceof EncasedCogwheelTileEntity encased) encased.rotatePorts(around);
+            if (tile instanceof ChassisTileEntity) {
+                ChassisTileEntity chassis = (ChassisTileEntity) tile;
+                chassis.rotateSticky(around);
+            }
+            if (tile instanceof EncasedCogwheelTileEntity) {
+                EncasedCogwheelTileEntity encased = (EncasedCogwheelTileEntity) tile;
+                encased.rotatePorts(around);
+            }
+            TileEntity sawCandidate;
             if (block instanceof MechanicalSawBlock && around == EnumFacing.Axis.Y
                     && step.getValue(MechanicalSawBlock.FACING).getAxis() == EnumFacing.Axis.Y
                     && step.getValue(MechanicalSawBlock.SHAFT_AXIS) == EnumFacing.Axis.Z
-                    && world.getTileEntity(pos) instanceof MechanicalSawTileEntity saw) {
+                    && (sawCandidate = world.getTileEntity(pos)) instanceof MechanicalSawTileEntity) {
+                        MechanicalSawTileEntity saw = (MechanicalSawTileEntity) sawCandidate;
                 saw.setFlipped(!saw.isFlipped());
             }
             step = rotatedState(step, around);
         }
-        if (world.getTileEntity(pos) instanceof KineticTileEntity kinetic) kinetic.refreshKinetics();
+        TileEntity kineticCandidate = world.getTileEntity(pos);
+        if (kineticCandidate instanceof KineticTileEntity) {
+            KineticTileEntity kinetic = (KineticTileEntity) kineticCandidate;
+            kinetic.refreshKinetics();
+        }
         if (block instanceof FluidValveBlock || block instanceof MechanicalPumpBlock) FluidTransferManager.markDirty(world);
         if (block instanceof SmartFluidPipeBlock) {
-            if (world.getTileEntity(pos) instanceof FluidPipeTileEntity pipe) pipe.markConnectionsDirty();
+            TileEntity pipeCandidate = world.getTileEntity(pos);
+            if (pipeCandidate instanceof FluidPipeTileEntity) {
+                FluidPipeTileEntity pipe = (FluidPipeTileEntity) pipeCandidate;
+                pipe.markConnectionsDirty();
+            }
             FluidTransferManager.markDirty(world);
         }
         KineticNetworkManager.discard(world);
@@ -463,7 +530,7 @@ public final class WrenchItem extends Item {
                 return around == EnumFacing.Axis.Y ? state.withRotation(Rotation.CLOCKWISE_90) : state;
             }
             EnumFacing next = outward.rotateAround(around);
-            var mount = next == EnumFacing.UP ? com.cogwork.cogworkbridge.content.redstone.PlacardBlock.Mount.FLOOR
+            PlacardBlock.Mount mount = next == EnumFacing.UP ? com.cogwork.cogworkbridge.content.redstone.PlacardBlock.Mount.FLOOR
                     : next == EnumFacing.DOWN ? com.cogwork.cogworkbridge.content.redstone.PlacardBlock.Mount.CEILING
                     : com.cogwork.cogworkbridge.content.redstone.PlacardBlock.Mount.WALL;
             IBlockState rotated = state.withProperty(com.cogwork.cogworkbridge.content.redstone.PlacardBlock.MOUNT, mount);
@@ -475,7 +542,7 @@ public final class WrenchItem extends Item {
                 return around == EnumFacing.Axis.Y ? state.withRotation(Rotation.CLOCKWISE_90) : state;
             }
             EnumFacing next = outward.rotateAround(around);
-            var mount = next == EnumFacing.UP ? com.cogwork.cogworkbridge.content.redstone.AnalogLeverBlock.Mount.FLOOR
+            AnalogLeverBlock.Mount mount = next == EnumFacing.UP ? com.cogwork.cogworkbridge.content.redstone.AnalogLeverBlock.Mount.FLOOR
                     : next == EnumFacing.DOWN ? com.cogwork.cogworkbridge.content.redstone.AnalogLeverBlock.Mount.CEILING
                     : com.cogwork.cogworkbridge.content.redstone.AnalogLeverBlock.Mount.WALL;
             IBlockState rotated = state.withProperty(com.cogwork.cogworkbridge.content.redstone.AnalogLeverBlock.MOUNT, mount);
@@ -518,7 +585,8 @@ public final class WrenchItem extends Item {
             return state.withProperty(KineticBlock.AXIS, rotateAxis(axis, around));
         }
         for (IProperty<?> property : state.getPropertyKeys()) {
-            if (!(property instanceof PropertyDirection direction) || !"facing".equals(property.getName())) continue;
+            if (!(property instanceof PropertyDirection) || !"facing".equals(property.getName())) continue;
+            PropertyDirection direction = (PropertyDirection) property;
             EnumFacing facing = state.getValue(direction);
             if (facing.getAxis() == around) return state;
             EnumFacing rotated = facing.rotateAround(around);
@@ -550,9 +618,12 @@ public final class WrenchItem extends Item {
         BlockEvent.BreakEvent event = new BlockEvent.BreakEvent(world, pos, state, player);
         if (MinecraftForge.EVENT_BUS.post(event)) return EnumActionResult.FAIL;
         TileEntity tile = world.getTileEntity(pos);
-        if (player.capabilities.isCreativeMode && tile instanceof com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity wheel)
-            wheel.suppressChainDrops();
-        if (tile instanceof MechanicalBearingTileEntity bearing && !bearing.emergencyDisassemble()) {
+        if (player.capabilities.isCreativeMode && tile instanceof com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity)
+            {
+                com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity wheel = (com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity) tile;
+                wheel.suppressChainDrops();
+            }
+        if (tile instanceof MechanicalBearingTileEntity && !((MechanicalBearingTileEntity) tile).emergencyDisassemble()) {
             return EnumActionResult.FAIL;
         }
         NonNullList<ItemStack> drops = NonNullList.create();

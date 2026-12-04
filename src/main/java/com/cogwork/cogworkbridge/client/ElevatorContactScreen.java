@@ -28,9 +28,11 @@ public final class ElevatorContactScreen extends GuiScreen {
     @Override public void initGui() {
         left = (width - 233) / 2; top = (height - 82) / 2;
         net.minecraft.world.World targetWorld = mc.world;
-        if (contraptionId >= 0 && mc.world.getEntityByID(contraptionId) instanceof BearingContraptionEntity contraption)
-            targetWorld = contraption.getInteractionWorld();
-        RedstoneContactTileEntity tile = targetWorld.getTileEntity(pos) instanceof RedstoneContactTileEntity c ? c : null;
+        Object candidateContraption;
+        if (contraptionId >= 0 && (candidateContraption = mc.world.getEntityByID(contraptionId)) instanceof BearingContraptionEntity)
+            targetWorld = ((BearingContraptionEntity) candidateContraption).getInteractionWorld();
+        Object candidateC = targetWorld.getTileEntity(pos);
+        RedstoneContactTileEntity tile = candidateC instanceof RedstoneContactTileEntity ? ((RedstoneContactTileEntity) candidateC) : null;
         shortName = new GuiTextField(0, fontRenderer, left + 33, top + 30, 30, 10);
         longName = new GuiTextField(1, fontRenderer, left + 63, top + 30, 140, 10);
         shortName.setEnableBackgroundDrawing(false); shortName.setMaxStringLength(4);
@@ -66,7 +68,7 @@ public final class ElevatorContactScreen extends GuiScreen {
     }
     @Override public void updateScreen() { shortName.updateCursorCounter(); longName.updateCursorCounter(); }
     @Override public void onGuiClosed() {
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         super.onGuiClosed();
     }
     @Override public void drawScreen(int x, int y, float partial) {

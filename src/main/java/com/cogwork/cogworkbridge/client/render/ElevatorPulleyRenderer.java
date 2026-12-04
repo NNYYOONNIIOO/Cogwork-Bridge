@@ -56,7 +56,9 @@ public final class ElevatorPulleyRenderer extends TileEntitySpecialRenderer<Elev
                                  float partial, int destroyStage, float alpha) {
         if (tile.getWorld() == null) return;
         IBlockState state = tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof ElevatorPulleyBlock pulley)) return;
+        Object candidatePulley = state.getBlock();
+        if (!(candidatePulley instanceof ElevatorPulleyBlock)) return;
+        ElevatorPulleyBlock pulley = (ElevatorPulleyBlock) candidatePulley;
         EnumFacing.Axis axis = pulley.getAxis(state);
         float cable = Math.max(0F, tile.getCableOffset(partial));
         float lightX = OpenGlHelper.lastBrightnessX, lightY = OpenGlHelper.lastBrightnessY;

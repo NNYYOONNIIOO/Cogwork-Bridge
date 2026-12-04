@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import net.minecraft.inventory.Container;
+import net.minecraft.tileentity.TileEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -18,8 +20,11 @@ public final class StockTickerCategoryPacket implements IMessage {
         @Override public IMessage onMessage(StockTickerCategoryPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (!(player.openContainer instanceof StockTickerContainer container) || container.windowId != message.window
-                        || !container.canInteractWith(player) || !(player.world.getTileEntity(container.position()) instanceof StockTickerTileEntity ticker)) return;
+                Container containerCandidate = player.openContainer;
+                TileEntity tickerCandidate;
+                if (!(containerCandidate instanceof StockTickerContainer) || ((StockTickerContainer) containerCandidate).windowId != message.window
+                        || !((StockTickerContainer) containerCandidate).canInteractWith(player) || !((tickerCandidate = player.world.getTileEntity(((StockTickerContainer) containerCandidate).position())) instanceof StockTickerTileEntity)) return;
+                StockTickerTileEntity ticker = (StockTickerTileEntity) tickerCandidate;
                 if (message.index < -1) { ticker.toggleCategory(player.getUniqueID(), -2 - message.index); return; }
                 if (!LogisticsNetworkSecurity.mayAdminister(player.world, ticker.getNetwork(), player)) return;
                 if (message.index == -1) {

@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
@@ -29,9 +30,8 @@ public final class PulseDiodeModels {
     private PulseDiodeModels() { }
     private static IModel model(PulseDiodeBlock block, int index) {
         String name = block.getRegistryName().getPath();
-        String path = index == 0 ? "block/diodes/" + name : "block/" + name + switch (index) {
-            case 1 -> "_powered"; case 2 -> "_powering"; default -> "_powered_powering";
-        };
+        String path = index == 0 ? "block/diodes/" + name
+                : "block/" + name + (index == 1 ? "_powered" : index == 2 ? "_powering" : "_powered_powering");
         return ModelLoaderRegistry.getModelOrLogError(new ResourceLocation("create", path), "Could not load diode model");
     }
     private static PulseDiodeBlock[] blocks() { return new PulseDiodeBlock[]{AllBlocks.PULSE_EXTENDER, AllBlocks.PULSE_REPEATER, AllBlocks.PULSE_TIMER}; }
@@ -40,7 +40,7 @@ public final class PulseDiodeModels {
             for (ResourceLocation texture : model(block, i).getTextures()) event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         for (PulseDiodeBlock block : blocks()) for (EnumFacing facing : EnumFacing.Plane.HORIZONTAL) {
             ModelResourceLocation key = new ModelResourceLocation(block.getRegistryName(), "facing=" + facing.getName());
             IBakedModel base = event.getModelRegistry().getObject(key);
@@ -50,7 +50,7 @@ public final class PulseDiodeModels {
             for (int i = 0; i < 4; i++) models[i] = model(block, i).bake(ModelRotation.getModelRotation(0, angle), DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
             event.getModelRegistry().putObject(key, new BakedModelWrapper<IBakedModel>(base) {
                 @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long rand) {
-                    Integer index = state instanceof IExtendedBlockState extended ? extended.getValue(PulseDiodeBlock.MODEL) : null;
+                    Integer index = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(PulseDiodeBlock.MODEL) : null;
                     return models[index == null ? 0 : index].getQuads(state, side, rand);
                 }
             });

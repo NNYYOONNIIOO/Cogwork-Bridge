@@ -207,7 +207,7 @@ public final class WrenchRotationScreen extends GuiScreen {
                     FastStateRendering.getInstance().renderUncached(preview);
                 }
                 if (renderer != null) {
-                    if (previewTile instanceof KineticTileEntity kinetic) kinetic.setContraptionRenderContext(state, null);
+                    if (previewTile instanceof KineticTileEntity) ((KineticTileEntity) previewTile).setContraptionRenderContext(state, null);
                     FastStateRendering.getInstance().renderIsolated(
                             () -> renderPreviewTile(previewWorld, previewTile, renderer, partialTicks));
                 }

@@ -4,6 +4,8 @@ import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.content.schematics.SchematicData;
 import com.cogwork.cogworkbridge.content.schematics.SchematicFluids;
 import net.minecraft.block.BlockLiquid;
+import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
+import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.init.Blocks;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
@@ -99,14 +101,14 @@ public final class SchematicPreview {
     }
 
     private static void renderTiles() {
-        var dispatcher = net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher.instance;
+        TileEntityRendererDispatcher dispatcher = net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher.instance;
         net.minecraft.world.World oldWorld = dispatcher.world;
         float lightX = OpenGlHelper.lastBrightnessX, lightY = OpenGlHelper.lastBrightnessY;
         dispatcher.setWorld(preview);
         try {
             for (TileEntity tile : preview.tiles()) {
                 if (failedRenderers.contains(tile)) continue;
-                var renderer = dispatcher.getRenderer(tile);
+                TileEntitySpecialRenderer<TileEntity> renderer = dispatcher.getRenderer(tile);
                 if (renderer == null) continue;
                 BlockPos at = tile.getPos();
                 int depth = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_MODELVIEW_STACK_DEPTH);
@@ -183,11 +185,11 @@ public final class SchematicPreview {
                 if (bottom >= height - .0001F) continue;
                 double low = y + bottom;
                 switch (direction) {
-                    case NORTH -> quad(buffer, side, color, x+1,low,z, x,low,z, x,h,z, x+1,h,z);
-                    case SOUTH -> quad(buffer, side, color, x,low,z+1, x+1,low,z+1, x+1,h,z+1, x,h,z+1);
-                    case WEST -> quad(buffer, side, color, x,low,z, x,low,z+1, x,h,z+1, x,h,z);
-                    case EAST -> quad(buffer, side, color, x+1,low,z+1, x+1,low,z, x+1,h,z, x+1,h,z+1);
-                    default -> { }
+                    case NORTH: quad(buffer, side, color, x+1,low,z, x,low,z, x,h,z, x+1,h,z); break;
+                    case SOUTH: quad(buffer, side, color, x,low,z+1, x+1,low,z+1, x+1,h,z+1, x,h,z+1); break;
+                    case WEST: quad(buffer, side, color, x,low,z, x,low,z+1, x,h,z+1, x,h,z); break;
+                    case EAST: quad(buffer, side, color, x+1,low,z+1, x+1,low,z, x+1,h,z, x+1,h,z+1); break;
+                    default: break;
                 }
             }
           } catch (RuntimeException ignored) { }
@@ -204,8 +206,9 @@ public final class SchematicPreview {
         IBlockState state = access.getBlockState(pos);
         if (state.getBlock() instanceof BlockLiquid)
             return Math.max(.05F, 1F - BlockLiquid.getLiquidHeightPercent(state.getValue(BlockLiquid.LEVEL)));
-        if (state.getBlock() instanceof BlockFluidBase base)
-            return Math.max(.05F, Math.min(1F, Math.abs(base.getFilledPercentage(access, pos))));
+        Object candidateBase = state.getBlock();
+        if (candidateBase instanceof BlockFluidBase)
+            return Math.max(.05F, Math.min(1F, Math.abs(((BlockFluidBase) candidateBase).getFilledPercentage(access, pos))));
         return .875F;
     }
     private static void quad(BufferBuilder buffer, TextureAtlasSprite sprite, int color,

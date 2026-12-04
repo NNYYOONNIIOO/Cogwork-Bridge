@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import net.minecraft.inventory.Container;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -19,7 +20,9 @@ public final class BlueprintEditPacket implements IMessage {
         @Override public IMessage onMessage(BlueprintEditPacket packet, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (!(player.openContainer instanceof BlueprintContainer container) || container.windowId != packet.window || !container.canInteractWith(player)) return;
+                Container containerCandidate = player.openContainer;
+                if (!(containerCandidate instanceof BlueprintContainer) || ((BlueprintContainer) containerCandidate).windowId != packet.window || !((BlueprintContainer) containerCandidate).canInteractWith(player)) return;
+                BlueprintContainer container = (BlueprintContainer) containerCandidate;
                 if (packet.slot == -1) container.clearGhost();
                 else if (packet.slot >= 0 && packet.slot < 11) container.setGhost(packet.slot, packet.stack);
                 container.detectAndSendChanges();

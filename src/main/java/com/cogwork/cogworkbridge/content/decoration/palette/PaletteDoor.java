@@ -57,8 +57,11 @@ public class PaletteDoor extends BlockDoor {
         IBlockState lower = world.getBlockState(bottom);
         if (lower.getBlock() == this) state = state.withProperty(FACING, lower.getValue(FACING));
         TileEntity tile = world.getTileEntity(bottom);
-        if (tile instanceof DoorStateTile door) state = state.withProperty(OPEN, door.open).withProperty(POWERED, door.powered)
+        if (tile instanceof DoorStateTile) {
+            DoorStateTile door = (DoorStateTile) tile;
+            state = state.withProperty(OPEN, door.open).withProperty(POWERED, door.powered)
                 .withProperty(HINGE, door.rightHinge ? EnumHingePosition.RIGHT : EnumHingePosition.LEFT);
+        }
         return state;
     }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
@@ -85,7 +88,8 @@ public class PaletteDoor extends BlockDoor {
         if (player.getHeldItem(hand).getItem() instanceof DoorItem) return false;
         BlockPos bottom = state.getValue(HALF) == EnumDoorHalf.UPPER ? pos.down() : pos;
         TileEntity tile = world.getTileEntity(bottom);
-        if (!(tile instanceof DoorStateTile door)) return false;
+        if (!(tile instanceof DoorStateTile)) return false;
+        DoorStateTile door = (DoorStateTile) tile;
         if (!world.isRemote) setOpen(world, bottom, door, !door.open, player);
         return true;
     }
@@ -108,8 +112,9 @@ public class PaletteDoor extends BlockDoor {
         IBlockState otherState = world.getBlockState(otherPos);
         TileEntity other = world.getTileEntity(otherPos);
         if (otherState.getBlock() != this || otherState.getValue(HALF) != EnumDoorHalf.LOWER
-                || otherState.getValue(FACING) != face || !(other instanceof DoorStateTile paired)
-                || paired.rightHinge == door.rightHinge) return null;
+                || otherState.getValue(FACING) != face || !(other instanceof DoorStateTile)
+                || ((DoorStateTile) other).rightHinge == door.rightHinge) return null;
+        DoorStateTile paired = (DoorStateTile) other;
         return paired;
     }
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, Block from, BlockPos fromPos) {
@@ -125,7 +130,8 @@ public class PaletteDoor extends BlockDoor {
             return;
         }
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof DoorStateTile door)) return;
+        if (!(tile instanceof DoorStateTile)) return;
+        DoorStateTile door = (DoorStateTile) tile;
         DoorStateTile paired = pairedDoor(world, pos, door);
         boolean powered = world.isBlockPowered(pos) || world.isBlockPowered(pos.up())
                 || paired != null && (world.isBlockPowered(paired.getPos()) || world.isBlockPowered(paired.getPos().up()));
@@ -159,7 +165,8 @@ public class PaletteDoor extends BlockDoor {
             world.setBlockState(pos, base.withProperty(HALF, EnumDoorHalf.LOWER), 2);
             world.setBlockState(pos.up(), base.withProperty(HALF, EnumDoorHalf.UPPER), 2);
             TileEntity tile = world.getTileEntity(pos);
-            if (tile instanceof DoorStateTile door) {
+            if (tile instanceof DoorStateTile) {
+                DoorStateTile door = (DoorStateTile) tile;
                 door.rightHinge = right; door.powered = world.isBlockPowered(pos) || world.isBlockPowered(pos.up()); door.open = door.powered; door.changed();
             }
             world.notifyNeighborsOfStateChange(pos, block, false); world.notifyNeighborsOfStateChange(pos.up(), block, false);

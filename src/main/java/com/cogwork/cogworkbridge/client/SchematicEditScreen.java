@@ -27,7 +27,7 @@ public final class SchematicEditScreen extends GuiScreen {
     private String fileId, title;
 
     @Override public void initGui() {
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         slot = mc.player.inventory.currentItem;
         ItemStack stack = mc.player.inventory.getStackInSlot(slot);
         fileId = stack.hasTagCompound() ? stack.getTagCompound().getString("FileId") : "";
@@ -89,7 +89,7 @@ public final class SchematicEditScreen extends GuiScreen {
     }
     @Override public void onGuiClosed() {
         Keyboard.enableRepeatEvents(false);
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         try {
             if (coordinates[0] == null || mc.player == null || mc.player.inventory.currentItem != slot) return;
             int x = Integer.parseInt(coordinates[0].getText());

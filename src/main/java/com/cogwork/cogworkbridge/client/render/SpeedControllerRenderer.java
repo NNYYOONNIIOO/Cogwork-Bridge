@@ -19,9 +19,11 @@ public final class SpeedControllerRenderer extends TileEntitySpecialRenderer<Spe
                        float partialTicks, int destroyStage, float alpha) {
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof SpeedControllerBlock controller)) {
+        Object candidateController = state.getBlock();
+        if (!(candidateController instanceof SpeedControllerBlock)) {
             return;
         }
+        SpeedControllerBlock controller = (SpeedControllerBlock) candidateController;
         EnumFacing.Axis axis = controller.getAxis(state);
         BlockPos renderPos = tile.getContraptionRenderPos() != null
                 ? tile.getContraptionRenderPos() : tile.getPos();
@@ -34,9 +36,10 @@ public final class SpeedControllerRenderer extends TileEntitySpecialRenderer<Spe
 
         BlockPos above = renderPos.up();
         IBlockState cogState = tile.getWorld().getBlockState(above);
-        if (cogState.getBlock() instanceof CogwheelBlock cog && cog.isLarge()
-                && cog.getAxis(cogState) != EnumFacing.Axis.Y
-                && cog.getAxis(cogState) != axis) {
+        Object candidateCog = cogState.getBlock();
+        if (candidateCog instanceof CogwheelBlock && ((CogwheelBlock) candidateCog).isLarge()
+                && ((CogwheelBlock) candidateCog).getAxis(cogState) != EnumFacing.Axis.Y
+                && ((CogwheelBlock) candidateCog).getAxis(cogState) != axis) {
             IBlockState bracket = AllBlocks.SPEED_CONTROLLER_BRACKET.getDefaultState()
                     .withProperty(RenderPartBlock.FACING, EnumFacing.UP);
             GlStateManager.pushMatrix();

@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.contraptions.glue;
 
+import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.Maps;
+import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 
@@ -44,7 +47,7 @@ public final class ClientGlueAreas {
             boundWorld = world;
         }
         boolean fresh = created && !AREAS.containsKey(entityId);
-        AREAS.put(entityId, new Area(box, Set.copyOf(cells)));
+        AREAS.put(entityId, new Area(box, ImmutableSet.copyOf(cells)));
         if (fresh && world != null) {
             CREATED.addLast(box);
         }
@@ -66,7 +69,7 @@ public final class ClientGlueAreas {
     public static List<Map.Entry<Integer, GlueBox>> snapshot() {
         List<Map.Entry<Integer, GlueBox>> result = new ArrayList<>();
         for (Map.Entry<Integer, Area> entry : AREAS.entrySet()) {
-            result.add(Map.entry(entry.getKey(), entry.getValue().box));
+            result.add(Maps.immutableEntry(entry.getKey(), entry.getValue().box));
         }
         return result;
     }
@@ -92,9 +95,39 @@ public final class ClientGlueAreas {
 
     public static Set<GridPos> volume(int entityId) {
         Area area = AREAS.get(entityId);
-        return area == null ? Set.of() : area.cells;
+        return area == null ? ImmutableSet.of() : area.cells;
     }
 
-    private record Area(GlueBox box, Set<GridPos> cells) {
+    private static final class Area {
+        private final GlueBox box;
+        private final Set<GridPos> cells;
+
+        private Area(GlueBox box, Set<GridPos> cells) {
+            this.box = box;
+            this.cells = cells;
+        }
+
+        public GlueBox box() { return box; }
+        public Set<GridPos> cells() { return cells; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Area)) return false;
+            Area other = (Area) obj;
+            return Objects.equals(box, other.box)
+                    && Objects.equals(cells, other.cells);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(box);
+            return 31 * result + Objects.hashCode(cells);
+        }
+
+        @Override
+        public String toString() {
+            return "Area[box=" + box + ", cells=" + cells + "]";
+        }
     }
 }

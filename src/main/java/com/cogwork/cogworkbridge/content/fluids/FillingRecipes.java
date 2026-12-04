@@ -1,5 +1,9 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import com.google.common.collect.ImmutableList;
+import com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes;
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
+import net.minecraftforge.fluids.capability.IFluidTankProperties;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -20,7 +24,7 @@ final class FillingRecipes {
     }
 
     private static com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.Recipe find(ItemStack stack, IFluidHandler source) {
-        for (var recipe : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.all("filling")) {
+        for (UpstreamProcessingRecipes.Recipe recipe : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.all("filling")) {
             if (!recipe.matches(stack) || recipe.outputs().size() != 1 || recipe.outputs().get(0).chance() < 1F) continue;
             FluidStack available = source.drain(recipe.fluid(), false);
             if (available != null && available.amount >= recipe.fluid().amount && available.isFluidEqual(recipe.fluid())) return recipe;
@@ -45,14 +49,14 @@ final class FillingRecipes {
     }
 
     static ItemStack fill(ItemStack stack, IFluidHandler source) {
-        var assembly = assembly(stack, source);
+        ScriptedAssemblyRecipes.Match assembly = assembly(stack, source);
         if (assembly != null) {
             FluidStack used = source.drain(assembly.step().fluid(), true);
             return used != null && used.amount == assembly.step().fluid().amount
                     ? assembly.result(java.util.concurrent.ThreadLocalRandom.current()) : ItemStack.EMPTY;
         }
         if (com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes.inProgress(stack)) return ItemStack.EMPTY;
-        var registered = find(stack, source);
+        UpstreamProcessingRecipes.Recipe registered = find(stack, source);
         if (registered != null) {
             FluidStack drained = source.drain(registered.fluid(), true);
             return drained != null && drained.amount == registered.fluid().amount ? registered.outputs().get(0).stack().copy() : ItemStack.EMPTY;
@@ -74,13 +78,13 @@ final class FillingRecipes {
     }
     static boolean allowed(ItemStack input, ItemStack output, FluidStack fluid) {
         return com.cogwork.cogworkbridge.content.processing.RecipeControl.allowed(new com.cogwork.cogworkbridge.content.processing.RecipeControl.View(
-                "filling", "", java.util.List.of(java.util.List.of(input)), java.util.List.of(), java.util.List.of(output), java.util.List.of(fluid), null));
+                "filling", "", ImmutableList.of(ImmutableList.of(input)), ImmutableList.of(), ImmutableList.of(output), ImmutableList.of(fluid), null));
     }
     static boolean containerAllowed(ItemStack input, IFluidHandler source) {
-        for (var property : source.getTankProperties()) {
+        for (IFluidTankProperties property : source.getTankProperties()) {
             FluidStack available = property.getContents();
             if (available == null) continue;
-            var preview = SpoutRecipes.preview(input, available);
+            SpoutRecipes.Result preview = SpoutRecipes.preview(input, available);
             if (preview != null) {
                 FluidStack drained = source.drain(preview.fluid(), false);
                 if (drained != null && drained.amount == preview.fluid().amount) return true;

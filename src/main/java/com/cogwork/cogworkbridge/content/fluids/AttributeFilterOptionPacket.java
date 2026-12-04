@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import net.minecraft.inventory.Container;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
@@ -24,9 +25,13 @@ public final class AttributeFilterOptionPacket implements IMessage {
         @Override public IMessage onMessage(AttributeFilterOptionPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (message.option <= 5 && player.openContainer instanceof AttributeFilterContainer filter
-                        && filter.windowId == message.window && filter.canInteractWith(player))
-                    filter.applyOption(message.option, message.index);
+                Container filterCandidate;
+                if (message.option <= 5 && (filterCandidate = player.openContainer) instanceof AttributeFilterContainer
+                        && ((AttributeFilterContainer) filterCandidate).windowId == message.window && ((AttributeFilterContainer) filterCandidate).canInteractWith(player))
+                    {
+                        AttributeFilterContainer filter = (AttributeFilterContainer) filterCandidate;
+                        filter.applyOption(message.option, message.index);
+                    }
             });
             return null;
         }

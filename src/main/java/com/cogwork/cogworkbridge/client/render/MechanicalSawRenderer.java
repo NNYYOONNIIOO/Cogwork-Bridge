@@ -8,10 +8,14 @@ import com.cogwork.cogworkbridge.registry.AllBlocks;
 import com.cogwork.cogworkbridge.registry.RenderPartBlock;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 
 /** Draws the baked upstream blade and the independently turning drive shaft. */
 public final class MechanicalSawRenderer extends TileEntitySpecialRenderer<MechanicalSawTileEntity> {
@@ -20,17 +24,19 @@ public final class MechanicalSawRenderer extends TileEntitySpecialRenderer<Mecha
                        float partialTicks, int destroyStage, float alpha) {
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof MechanicalSawBlock saw)) return;
+        Object candidateSaw = state.getBlock();
+        if (!(candidateSaw instanceof MechanicalSawBlock)) return;
+        MechanicalSawBlock saw = (MechanicalSawBlock) candidateSaw;
         EnumFacing facing = state.getValue(MechanicalSawBlock.FACING);
         EnumFacing.Axis axis = saw.getAxis(state);
         if (facing == EnumFacing.UP) {
-            var filter = tile.getTileData().hasKey("TutorialFilter", 10)
+            ItemStack filter = tile.getTileData().hasKey("TutorialFilter", 10)
                     ? new net.minecraft.item.ItemStack(tile.getTileData().getCompoundTag("TutorialFilter")) : tile.getFilter();
             if (!filter.isEmpty()) {
-                var visual = tile.getTileData().getCompoundTag("TutorialState");
+                NBTTagCompound visual = tile.getTileData().getCompoundTag("TutorialState");
                 boolean first = axis == EnumFacing.Axis.X;
                 boolean flipped = visual.hasKey("flipped") ? visual.getString("flipped").equals("true") : tile.isFlipped();
-                var center = MechanicalSawBlock.filterCenter(state, flipped);
+                Vec3d center = MechanicalSawBlock.filterCenter(state, flipped);
                 GlStateManager.pushMatrix();
                 GlStateManager.translate(x + center.x, y + center.y, z + center.z);
                 GlStateManager.rotate((first ? 90 : 0) + (flipped ? 0 : 180), 0, 1, 0);
@@ -46,9 +52,12 @@ public final class MechanicalSawRenderer extends TileEntitySpecialRenderer<Mecha
         BlockPos renderPos = tile.getContraptionRenderPos() != null
                 ? tile.getContraptionRenderPos() : tile.getPos();
         float speed = tile.getSpeed();
-        if (tile.getWorld() instanceof FakeWorld fakeWorld
-                && fakeWorld.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity structure
-                && structure.getSpeed() != 0.0F) {
+        Object candidateFakeWorld = tile.getWorld();
+        Object candidateStructure;
+        if (candidateFakeWorld instanceof FakeWorld
+                && (candidateStructure = ((FakeWorld) candidateFakeWorld).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity
+                && ((BearingContraptionEntity) candidateStructure).getSpeed() != 0.0F) {
+                    BearingContraptionEntity structure = (BearingContraptionEntity) candidateStructure;
             speed = structure.getSpeed();
         }
         IBlockState shaft = facing.getAxis() == EnumFacing.Axis.Y
@@ -72,10 +81,10 @@ public final class MechanicalSawRenderer extends TileEntitySpecialRenderer<Mecha
         FastStateRendering.getInstance().renderFast(bladeState);
         GlStateManager.popMatrix();
         if (facing == EnumFacing.UP && !tile.displayItem().isEmpty()) {
-            var stack = tile.displayItem();
-            var direction = tile.itemDirection();
+            ItemStack stack = tile.displayItem();
+            EnumFacing direction = tile.itemDirection();
             float offset = tile.displayProgress(partialTicks) - .5F;
-            var mc = net.minecraft.client.Minecraft.getMinecraft();
+            Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
             boolean block = mc.getRenderItem().getItemModelWithOverrides(stack, tile.getWorld(), null).isGui3d();
             GlStateManager.pushMatrix();
             GlStateManager.translate(x + .5D + direction.getXOffset() * offset, y + (block ? .925D : 13D / 16D),

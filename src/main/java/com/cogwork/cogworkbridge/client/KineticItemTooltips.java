@@ -40,7 +40,9 @@ public final class KineticItemTooltips {
 
     @SubscribeEvent
     public static void onTooltip(ItemTooltipEvent event) {
-        if (!(event.getItemStack().getItem() instanceof ItemBlock item)) return;
+        Object candidateItem = event.getItemStack().getItem();
+        if (!(candidateItem instanceof ItemBlock)) return;
+        ItemBlock item = (ItemBlock) candidateItem;
         Block block = item.getBlock();
         if (block.getRegistryName() == null || !Reference.MOD_ID.equals(block.getRegistryName().getNamespace())) return;
 
@@ -57,7 +59,8 @@ public final class KineticItemTooltips {
             }
             return;
         }
-        if (!(block instanceof KineticBlock kineticBlock)) return;
+        if (!(block instanceof KineticBlock)) return;
+        KineticBlock kineticBlock = (KineticBlock) block;
         Stats stats = STATS.computeIfAbsent(block, unused -> readStats(kineticBlock));
         if (stats.impact <= 0 && stats.capacity <= 0 && stats.minimumSpeed <= 0) return;
 
@@ -87,7 +90,8 @@ public final class KineticItemTooltips {
 
     private static Stats readStats(KineticBlock block) {
         TileEntity tile = block.createNewTileEntity(null, 0);
-        if (!(tile instanceof KineticTileEntity kinetic)) return new Stats(0, 0, 0, 0, false, false);
+        if (!(tile instanceof KineticTileEntity)) return new Stats(0, 0, 0, 0, false, false);
+        KineticTileEntity kinetic = (KineticTileEntity) tile;
         boolean windmill = kinetic instanceof WindmillBearingTileEntity;
         boolean bearing = !windmill && kinetic instanceof MechanicalBearingTileEntity;
         boolean clock = kinetic instanceof ClockworkBearingTileEntity;
@@ -118,6 +122,68 @@ public final class KineticItemTooltips {
         return value == Math.round(value) ? Integer.toString(Math.round(value)) : String.format(Locale.ROOT, "%.2f", value);
     }
 
-    private record Stats(float impact, float capacity, float maximumSpeed, float minimumSpeed,
-                         boolean assembledOnly, boolean windmill) { }
+    private static final class Stats {
+        private final float impact;
+        private final float capacity;
+        private final float maximumSpeed;
+        private final float minimumSpeed;
+        private final boolean assembledOnly;
+        private final boolean windmill;
+
+        private Stats(
+                float impact,
+                float capacity,
+                float maximumSpeed,
+                float minimumSpeed,
+                boolean assembledOnly,
+                boolean windmill) {
+            this.impact = impact;
+            this.capacity = capacity;
+            this.maximumSpeed = maximumSpeed;
+            this.minimumSpeed = minimumSpeed;
+            this.assembledOnly = assembledOnly;
+            this.windmill = windmill;
+        }
+
+        public float impact() { return impact; }
+        public float capacity() { return capacity; }
+        public float maximumSpeed() { return maximumSpeed; }
+        public float minimumSpeed() { return minimumSpeed; }
+        public boolean assembledOnly() { return assembledOnly; }
+        public boolean windmill() { return windmill; }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Stats)) return false;
+            Stats that = (Stats) other;
+            return Float.compare(impact, that.impact) == 0
+                    && Float.compare(capacity, that.capacity) == 0
+                    && Float.compare(maximumSpeed, that.maximumSpeed) == 0
+                    && Float.compare(minimumSpeed, that.minimumSpeed) == 0
+                    && assembledOnly == that.assembledOnly
+                    && windmill == that.windmill;
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = Float.hashCode(impact);
+            hash = 31 * hash + Float.hashCode(capacity);
+            hash = 31 * hash + Float.hashCode(maximumSpeed);
+            hash = 31 * hash + Float.hashCode(minimumSpeed);
+            hash = 31 * hash + Boolean.hashCode(assembledOnly);
+            hash = 31 * hash + Boolean.hashCode(windmill);
+            return hash;
+        }
+
+        @Override
+        public String toString() {
+            return "Stats[impact=" + impact
+                    + ", capacity=" + capacity
+                    + ", maximumSpeed=" + maximumSpeed
+                    + ", minimumSpeed=" + minimumSpeed
+                    + ", assembledOnly=" + assembledOnly
+                    + ", windmill=" + windmill + ']';
+        }
+    }
 }

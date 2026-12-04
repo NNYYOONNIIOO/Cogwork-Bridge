@@ -38,7 +38,8 @@ public final class EmptyBlazeBurnerItem extends ItemBlock {
     public EnumActionResult onItemUseFirst(EntityPlayer player, World world, BlockPos pos, EnumFacing side,
                                            float hitX, float hitY, float hitZ, EnumHand hand) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof TileEntityMobSpawner spawner)) return EnumActionResult.PASS;
+        if (!(tile instanceof TileEntityMobSpawner)) return EnumActionResult.PASS;
+        TileEntityMobSpawner spawner = (TileEntityMobSpawner) tile;
         NBTTagCompound data = spawner.getSpawnerBaseLogic().writeToNBT(new NBTTagCompound());
         String entity = data.getCompoundTag("SpawnData").getString("id");
         if (!"minecraft:blaze".equals(entity) && !"Blaze".equals(entity)) return EnumActionResult.PASS;

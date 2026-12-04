@@ -80,9 +80,15 @@ public final class SchematicToolClient {
         return x ? 1 : 31;
     }
     private static int directionAction(EnumFacing direction) {
-        return switch (direction) {
-            case WEST -> 4; case EAST -> 5; case DOWN -> 6; case UP -> 7; case NORTH -> 8; case SOUTH -> 9;
-        };
+        switch (direction) {
+            case WEST: return 4;
+            case EAST: return 5;
+            case DOWN: return 6;
+            case UP: return 7;
+            case NORTH: return 8;
+            case SOUTH: return 9;
+            default: throw new IncompatibleClassChangeError();
+        }
     }
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void mouse(MouseEvent event) {

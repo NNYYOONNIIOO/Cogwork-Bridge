@@ -36,28 +36,46 @@ public final class FactoryPanelBlock extends BlockContainer {
     @Override public boolean isFullCube(IBlockState state) { return false; }
     @Override public BlockRenderLayer getRenderLayer() { return BlockRenderLayer.CUTOUT_MIPPED; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING)) {
-            case UP -> new AxisAlignedBB(0, 0, 0, 1, .125, 1);
-            case DOWN -> new AxisAlignedBB(0, .875, 0, 1, 1, 1);
-            case NORTH -> new AxisAlignedBB(0, 0, .875, 1, 1, 1);
-            case SOUTH -> new AxisAlignedBB(0, 0, 0, 1, 1, .125);
-            case WEST -> new AxisAlignedBB(.875, 0, 0, 1, 1, 1);
-            case EAST -> new AxisAlignedBB(0, 0, 0, .125, 1, 1);
-        };
+        switch (state.getValue(FACING)) {
+            case UP:
+                return new AxisAlignedBB(0, 0, 0, 1, .125, 1);
+            case DOWN:
+                return new AxisAlignedBB(0, .875, 0, 1, 1, 1);
+            case NORTH:
+                return new AxisAlignedBB(0, 0, .875, 1, 1, 1);
+            case SOUTH:
+                return new AxisAlignedBB(0, 0, 0, 1, 1, .125);
+            case WEST:
+                return new AxisAlignedBB(.875, 0, 0, 1, 1, 1);
+            case EAST:
+                return new AxisAlignedBB(0, 0, 0, .125, 1, 1);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     public static int slot(EnumFacing facing, float x, float y, float z) {
-        return switch (facing) {
-            case UP -> (x >= .5F ? 1 : 0) + (z >= .5F ? 2 : 0);
-            case DOWN -> (x >= .5F ? 1 : 0) + (z < .5F ? 2 : 0);
-            case NORTH -> (x >= .5F ? 1 : 0) + (y >= .5F ? 2 : 0);
-            case SOUTH -> (x >= .5F ? 1 : 0) + (y < .5F ? 2 : 0);
-            case EAST -> (y < .5F ? 1 : 0) + (z >= .5F ? 2 : 0);
-            case WEST -> (y >= .5F ? 1 : 0) + (z >= .5F ? 2 : 0);
-        };
+        switch (facing) {
+            case UP:
+                return (x >= .5F ? 1 : 0) + (z >= .5F ? 2 : 0);
+            case DOWN:
+                return (x >= .5F ? 1 : 0) + (z < .5F ? 2 : 0);
+            case NORTH:
+                return (x >= .5F ? 1 : 0) + (y >= .5F ? 2 : 0);
+            case SOUTH:
+                return (x >= .5F ? 1 : 0) + (y < .5F ? 2 : 0);
+            case EAST:
+                return (y < .5F ? 1 : 0) + (z >= .5F ? 2 : 0);
+            case WEST:
+                return (y >= .5F ? 1 : 0) + (z >= .5F ? 2 : 0);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float x, float y, float z) {
-        if (!(world.getTileEntity(pos) instanceof FactoryPanelTileEntity panel)) return false;
+        TileEntity panelCandidate = world.getTileEntity(pos);
+        if (!(panelCandidate instanceof FactoryPanelTileEntity)) return false;
+        FactoryPanelTileEntity panel = (FactoryPanelTileEntity) panelCandidate;
         ItemStack held = player.getHeldItem(hand); int slot = slot(state.getValue(FACING), x, y, z);
         java.util.UUID selectedNetwork = panel.network(slot);
         if (!world.isRemote && selectedNetwork != null && !com.cogwork.cogworkbridge.content.logistics.packager.LogisticsNetworkSecurity.mayInteract(world, selectedNetwork, player)) {

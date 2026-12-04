@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.schematics;
 
+import net.minecraft.inventory.Container;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -52,9 +53,11 @@ public final class SchematicUploadPacket implements IMessage {
         }
     }
     private static boolean matches(EntityPlayerMP player, SchematicUploadPacket packet) {
-        if (!(player.openContainer instanceof SchematicContainer container) || container.cannon
-                || container.windowId != packet.window || container.world != player.world
-                || container.pos.toLong() != packet.pos || !container.canInteractWith(player)) return false;
+        Container containerCandidate = player.openContainer;
+        if (!(containerCandidate instanceof SchematicContainer) || ((SchematicContainer) containerCandidate).cannon
+                || ((SchematicContainer) containerCandidate).windowId != packet.window || ((SchematicContainer) containerCandidate).world != player.world
+                || ((SchematicContainer) containerCandidate).pos.toLong() != packet.pos || !((SchematicContainer) containerCandidate).canInteractWith(player)) return false;
+        SchematicContainer container = (SchematicContainer) containerCandidate;
         return container.tile instanceof SchematicTableTile
                 && container.tile.items().getStackInSlot(0).getItem() == AllItems.EMPTY_SCHEMATIC
                 && container.tile.items().getStackInSlot(1).isEmpty();

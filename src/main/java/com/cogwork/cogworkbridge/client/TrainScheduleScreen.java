@@ -9,11 +9,13 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -58,7 +60,7 @@ public final class TrainScheduleScreen extends GuiScreen {
             } else {row.name=text;row.data.text=storedStation(text);}
             return;
         }
-        var wait=selectedWait();
+        TrainSchedule.Wait wait=selectedWait();
         try {
             int value;
             if(wait.type==TrainSchedule.Condition.TIME_OF_DAY) {String[] clock=text.split(":");value=Integer.parseInt(clock[0])*60+(clock.length>1?Integer.parseInt(clock[1]):0);value=Math.floorMod(value,1440);}
@@ -96,7 +98,7 @@ public final class TrainScheduleScreen extends GuiScreen {
                 buttonList.add(new CreateIconButton(23,left+153,top+149,4,0));
                 buttonList.add(new CreateIconButton(24,left+175,top+149,5,0));
                 buttonList.add(new CreateIconButton(25,left+198,top+149,3,1));
-                var w=selectedWait();
+                TrainSchedule.Wait w=selectedWait();
                 if(w.type==TrainSchedule.Condition.ITEM_THRESHOLD||w.type==TrainSchedule.Condition.FLUID_THRESHOLD)
                     buttonList.add(new GuiButton(26,left+27,top+109,44,16,I18n.format("gui.cogworkbridge.schedule.operator."+w.operator.name().toLowerCase(Locale.ROOT))));
                 if(w.type==TrainSchedule.Condition.TIME_OF_DAY||w.type==TrainSchedule.Condition.ITEM_THRESHOLD||w.type==TrainSchedule.Condition.PLAYER_COUNT||w.type==TrainSchedule.Condition.WIRELESS_REDSTONE) {
@@ -128,7 +130,7 @@ public final class TrainScheduleScreen extends GuiScreen {
         return I18n.format("gui.cogworkbridge.station.default_name").equals(name)?DEFAULT_STATION:name;
     }
     private void releaseButtons() {
-        for(GuiButton button:buttonList)if(button instanceof CreateIconButton icon)icon.release();
+        for(GuiButton button:buttonList)if(button instanceof CreateIconButton)((CreateIconButton) button).release();
     }
     private void refresh() { releaseButtons();initGui(); }
     private void finishEditing() {
@@ -141,9 +143,9 @@ public final class TrainScheduleScreen extends GuiScreen {
     }
     @Override protected void actionPerformed(GuiButton button) {
         if(editing>=0&&editingCondition&&button.id>=20) {
-            storeField();var row=rows.get(editing);var group=row.data.groups.get(groupIndex);var wait=selectedWait();
+            storeField();Row row=rows.get(editing);List<TrainSchedule.Wait> group=row.data.groups.get(groupIndex);TrainSchedule.Wait wait=selectedWait();
             if(button.id==20&&group.size()<TrainSchedule.MAX_CONDITIONS) {group.add(new TrainSchedule.Wait());conditionIndex=group.size()-1;}
-            if(button.id==21&&row.data.groups.size()<TrainSchedule.MAX_GROUPS) {row.data.groups.add(new ArrayList<>(List.of(new TrainSchedule.Wait())));groupIndex=row.data.groups.size()-1;conditionIndex=0;}
+            if(button.id==21&&row.data.groups.size()<TrainSchedule.MAX_GROUPS) {row.data.groups.add(new ArrayList<>(Collections.singletonList(new TrainSchedule.Wait())));groupIndex=row.data.groups.size()-1;conditionIndex=0;}
             if(button.id==22) {
                 group.remove(conditionIndex);if(group.isEmpty())row.data.groups.remove(groupIndex);
                 if(row.data.groups.isEmpty()){editing=-1;refresh();return;}
@@ -165,7 +167,7 @@ public final class TrainScheduleScreen extends GuiScreen {
             TrainSchedule result=new TrainSchedule();result.cyclic=cyclic;
             for(Row row:rows) {
                 TrainSchedule.Entry entry=row.data.copy();entry.text=storedStation(row.name);
-                if(entry.instruction!=TrainSchedule.Instruction.DESTINATION||!entry.text.isBlank())result.entries.add(entry);
+                if(entry.instruction!=TrainSchedule.Instruction.DESTINATION||!entry.text.codePoints().allMatch(Character::isWhitespace))result.entries.add(entry);
             }
             ModNetwork.CHANNEL.sendToServer(new TrainSchedulePacket(slot,result));
             mc.displayGuiScreen(null);return;
@@ -182,7 +184,7 @@ public final class TrainScheduleScreen extends GuiScreen {
         TrainSchedule.Condition[] types=TrainSchedule.Condition.values();
         storeField();
         Row row=rows.get(editing);
-        var wait=selectedWait();wait.type=types[Math.floorMod(wait.type.ordinal()+delta,types.length)];row.condition=row.data.first().type;refresh();
+        TrainSchedule.Wait wait=selectedWait();wait.type=types[Math.floorMod(wait.type.ordinal()+delta,types.length)];row.condition=row.data.first().type;refresh();
     }
     @Override protected void keyTyped(char c,int key)throws IOException {
         if(editing>=0) {
@@ -197,7 +199,7 @@ public final class TrainScheduleScreen extends GuiScreen {
         if(selectingFilter>=0) {
             if(x>=left+47&&x<left+209&&y>=top+56&&y<top+128) {
                 int col=(x-left-47)/18,row=(y-top-56)/18,index=row==3?col:9+row*9+col;
-                var sample=mc.player.inventory.getStackInSlot(index).copy();if(!sample.isEmpty())sample.setCount(1);
+                ItemStack sample=mc.player.inventory.getStackInSlot(index).copy();if(!sample.isEmpty())sample.setCount(1);
                 if(selectingFilter==0)selectedWait().filter=sample;else selectedWait().second=sample;
             }
             selectingFilter=-1;return;
@@ -213,7 +215,7 @@ public final class TrainScheduleScreen extends GuiScreen {
                 cycleCondition(button==1?-1:1);return;
             }
             if(!editingCondition&&x>=left+53&&x<left+198&&y>=top+64&&y<top+82) {
-                storeField();var data=rows.get(editing).data;
+                storeField();TrainSchedule.Entry data=rows.get(editing).data;
                 data.instruction=TrainSchedule.Instruction.values()[Math.floorMod(data.instruction.ordinal()+(button==1?-1:1),TrainSchedule.Instruction.values().length)];refresh();return;
             }
         } else if(button==0) {
@@ -262,7 +264,7 @@ public final class TrainScheduleScreen extends GuiScreen {
             if(editingCondition) {
                 fontRenderer.drawString("OR "+(groupIndex+1)+"/"+rows.get(editing).data.groups.size()+"  AND "+(conditionIndex+1)+"/"+rows.get(editing).data.groups.get(groupIndex).size(),left+38,top+177,0xffffff);
                 for(int i=0;i<(hasFilter(selectedWait())?(selectedWait().type==TrainSchedule.Condition.WIRELESS_REDSTONE?2:1):0);i++) {drawRect(left+77+i*20,top+128,left+95+i*20,top+146,0xff777777);
-                    var item=i==0?selectedWait().filter:selectedWait().second;net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();mc.getRenderItem().renderItemAndEffectIntoGUI(item,left+78+i*20,top+129);net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();}
+                    ItemStack item=i==0?selectedWait().filter:selectedWait().second;net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();mc.getRenderItem().renderItemAndEffectIntoGUI(item,left+78+i*20,top+129);net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();}
             }
             if(editorField!=null)editorField.drawTextBox();
         }
@@ -293,7 +295,7 @@ public final class TrainScheduleScreen extends GuiScreen {
         Gui.drawModalRectWithCustomSizedTexture(x+4,y+5,12,239,11,16,256,256);
         Gui.drawModalRectWithCustomSizedTexture(x+4,y+25,1,239,11,16,256,256);
         Gui.drawModalRectWithCustomSizedTexture(x+181,y+2,51,243,12,12,256,256);
-        var instruction=row.data.instruction;
+        TrainSchedule.Instruction instruction=row.data.instruction;
         String name=instruction==TrainSchedule.Instruction.DESTINATION?(row.name.isEmpty()?I18n.format("gui.cogworkbridge.schedule.destination"):row.name)
                 :I18n.format("gui.cogworkbridge.schedule.instruction."+instruction.name().toLowerCase(Locale.ROOT))
                 +(instruction==TrainSchedule.Instruction.THROTTLE?" "+row.data.value+"%":instruction==TrainSchedule.Instruction.RENAME?" "+row.name:"");

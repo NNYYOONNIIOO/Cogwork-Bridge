@@ -46,7 +46,8 @@ public final class ItemVaultModels {
         Model(IBakedModel original, EnumFacing.Axis axis) { super(original); this.axis = axis; }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
             List<BakedQuad> original = originalModel.getQuads(state, side, random);
-            if (!(state instanceof IExtendedBlockState extended)) return original;
+            if (!(state instanceof IExtendedBlockState)) return original;
+            IExtendedBlockState extended = (IExtendedBlockState) state;
             Integer context = extended.getValue(ItemVaultBlock.CONNECTED); if (context == null) return original;
             TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
             List<BakedQuad> result = new ArrayList<>(original.size());

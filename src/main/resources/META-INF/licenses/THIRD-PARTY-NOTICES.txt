@@ -37,13 +37,11 @@ See Create-1.21.1-LICENSE.md for the original license overview and full MIT
 terms. The upstream license reserves all rights to files under its
 src/main/resources/assets/ directory; its other files are MIT-licensed.
 
-Cogwork Bridge implements behavior with reference to Create 1.21.1, and includes
-processing and mechanical crafting data and adapted recipe definitions based
-on Create's generated recipe data, including:
-
-  src/main/resources/data/cogworkbridge/upstream_processing.json
-  src/main/resources/data/cogworkbridge/upstream_mechanical_crafting.json
-  src/main/resources/assets/cogworkbridge/recipes/upstream_*.json
+Cogwork Bridge implements behavior with reference to Create 1.21.1 and includes
+adapted 1.12.2 crafting definitions in assets/cogworkbridge/recipes/upstream_*.json.
+The source checkout retains historical processing and mechanical-crafting
+extracts under src/main/resources/data/cogworkbridge/; the Forge release excludes
+those extracts and reads the current recipes from the user-supplied Create archive.
 
 The executable Ponder scene programs at
 assets/cogworkbridge/ponder/upstream-scenes.json adapt the MIT-
@@ -53,7 +51,7 @@ Copyright (c) The Create Team / The Creators of Create. These adapted code
 programs remain subject to the MIT notice in Create-1.21.1-LICENSE.md.
 Ponder structure NBT, translations, models and textures are read from the
 separately installed Create archive, rather than copied into this release.
-Ponder Legacy is a separate optional runtime and is not embedded in this JAR.
+The supported Forge Ponder runtime is optional and is not embedded in this JAR.
 
 Model definitions and localization in Cogwork Bridge may reference or be
 adapted from Create material; any applicable upstream rights are retained.

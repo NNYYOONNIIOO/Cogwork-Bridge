@@ -39,11 +39,13 @@ public final class ToolboxRadialScreen extends GuiScreen {
         if (link.hasUniqueId("Id")) {
             Minecraft minecraft = Minecraft.getMinecraft();
             BlockPos pos = BlockPos.fromLong(link.getLong("Pos"));
+            Object candidateBox;
             if (minecraft.player != null && minecraft.world != null
                     && link.getInteger("Dimension") == minecraft.player.dimension
                     && minecraft.world.isBlockLoaded(pos) && minecraft.player.getDistanceSq(pos) < 100D
-                    && minecraft.world.getTileEntity(pos) instanceof ToolboxTileEntity box
-                    && !box.isInvalid() && box.identity().equals(link.getUniqueId("Id"))) {
+                    && (candidateBox = minecraft.world.getTileEntity(pos)) instanceof ToolboxTileEntity
+                    && !((ToolboxTileEntity) candidateBox).isInvalid() && ((ToolboxTileEntity) candidateBox).identity().equals(link.getUniqueId("Id"))) {
+                        ToolboxTileEntity box = (ToolboxTileEntity) candidateBox;
                 selected = box;
             }
             state = selected == null ? State.DETACH : State.SELECT_ITEM_UNEQUIP;

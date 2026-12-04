@@ -22,14 +22,17 @@ public final class FunnelRenderer extends TileEntitySpecialRenderer<FunnelTileEn
         if (tile.getWorld() == null) return;
         ItemStack filter = tile.getFilter();
         IBlockState state = tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof FunnelBlock funnel)) return;
+        Object candidateFunnel = state.getBlock();
+        if (!(candidateFunnel instanceof FunnelBlock)) return;
+        FunnelBlock funnel = (FunnelBlock) candidateFunnel;
         EnumFacing facing = state.getValue(FunnelBlock.FACING);
         if (facing.getAxis().isHorizontal()) {
             TileEntity surface = tile.getWorld().getTileEntity(tile.getPos().down());
             boolean belt = surface instanceof BeltTileEntity
                     || tile.getWorld().getTileEntity(tile.getPos().down()) instanceof DepotTileEntity;
             double flapOffset = 1 / 16D;
-            if (surface instanceof BeltTileEntity beltTile) {
+            if (surface instanceof BeltTileEntity) {
+                BeltTileEntity beltTile = (BeltTileEntity) surface;
                 EnumFacing.Axis pathAxis = beltTile.step().getX() == 0 ? EnumFacing.Axis.Z : EnumFacing.Axis.X;
                 flapOffset = facing.getAxis() == pathAxis ? (tile.isExtended() ? -8 / 16D : 0) : 2 / 16D;
             }
@@ -48,8 +51,8 @@ public final class FunnelRenderer extends TileEntitySpecialRenderer<FunnelTileEn
             GlStateManager.rotate(-direction.getHorizontalAngle(), 0, 1, 0);
             if (facing.getAxis().isHorizontal()) {
                 TileEntity surface = tile.getWorld().getTileEntity(tile.getPos().down());
-                boolean sameAxis = surface instanceof BeltTileEntity belt
-                        && (belt.step().getX() != 0 ? EnumFacing.Axis.X : EnumFacing.Axis.Z) == facing.getAxis();
+                boolean sameAxis = surface instanceof BeltTileEntity
+                        && (((BeltTileEntity) surface).step().getX() != 0 ? EnumFacing.Axis.X : EnumFacing.Axis.Z) == facing.getAxis();
                 double filterY = sameAxis ? (tile.isExtended() ? 15.5D : 13D) : 12.2D;
                 double filterZ = sameAxis ? (tile.isExtended() ? 13D : 7.5D) : 8.55D;
                 GlStateManager.translate(0, filterY / 16.0D - 0.5D, filterZ / 16.0D - 0.5D);

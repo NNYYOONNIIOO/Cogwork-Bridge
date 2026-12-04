@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.speedController;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import net.minecraft.block.material.Material;
@@ -47,7 +48,9 @@ public final class SpeedControllerBlock extends KineticBlock {
                                             float hitX, float hitY, float hitZ, int meta,
                                             EntityLivingBase placer) {
         IBlockState above = world.getBlockState(pos.up());
-        if (above.getBlock() instanceof CogwheelBlock cog && cog.isLarge()) {
+        Block cogCandidate = above.getBlock();
+        if (cogCandidate instanceof CogwheelBlock && ((CogwheelBlock) cogCandidate).isLarge()) {
+            CogwheelBlock cog = (CogwheelBlock) cogCandidate;
             EnumFacing.Axis cogAxis = cog.getAxis(above);
             if (cogAxis != EnumFacing.Axis.Y) {
                 return getDefaultState().withProperty(AXIS, perpendicular(cogAxis));
@@ -58,8 +61,9 @@ public final class SpeedControllerBlock extends KineticBlock {
         for (EnumFacing side : EnumFacing.HORIZONTALS) {
             BlockPos neighbourPos = pos.offset(side);
             IBlockState neighbour = world.getBlockState(neighbourPos);
-            if (!(neighbour.getBlock() instanceof KineticBlock kinetic)
-                    || !kinetic.canConnectShaftTowards(world, neighbourPos, neighbour, side.getOpposite())) {
+            Block kineticCandidate = neighbour.getBlock();
+            if (!(kineticCandidate instanceof KineticBlock)
+                    || !((KineticBlock) kineticCandidate).canConnectShaftTowards(world, neighbourPos, neighbour, side.getOpposite())) {
                 continue;
             }
             if (preferred != null && preferred != side.getAxis()) {

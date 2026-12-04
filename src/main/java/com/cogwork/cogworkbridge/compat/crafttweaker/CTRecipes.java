@@ -1,5 +1,10 @@
 package com.cogwork.cogworkbridge.compat.crafttweaker;
 
+import com.google.common.collect.ImmutableSet;
+import com.cogwork.cogworkbridge.content.processing.AssemblyLineRecipes;
+import com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes;
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
+import java.util.List;
 import com.cogwork.cogworkbridge.content.processing.*;
 import crafttweaker.CraftTweakerAPI;
 import crafttweaker.IAction;
@@ -20,7 +25,7 @@ import java.util.function.Predicate;
 @ModOnly("crafttweaker")
 @ZenClass("mods.cogworkbridge.Recipes")
 public final class CTRecipes {
-    private static final Set<String> SINGLE = Set.of("pressing", "milling", "crushing", "cutting", "sandpaper_polishing",
+    private static final Set<String> SINGLE = ImmutableSet.of("pressing", "milling", "crushing", "cutting", "sandpaper_polishing",
             "splashing", "haunting", "smoking", "blasting");
     private CTRecipes() { }
     static void change(String description, Runnable action) {
@@ -39,7 +44,8 @@ public final class CTRecipes {
         require(stack != null, "Output must not be null");
         require(stack.getAmount() > 0, "Output amount must be positive");
         require(!stack.hasTransformers() && !stack.hasNewTransformers(), "Output transformers are unsupported");
-        if (stack instanceof IItemStack item) {
+        if (stack instanceof IItemStack) {
+            IItemStack item = (IItemStack) stack;
             ItemStack result = CraftTweakerMC.getItemStack(item).copy();
             require(!result.isEmpty() && result.getMetadata() != net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE
                     && result.getCount() <= result.getMaxStackSize(), "Output must fit one concrete legal item stack");
@@ -101,10 +107,10 @@ public final class CTRecipes {
     @ZenMethod public static void addRecipe(String type, String name, IIngredient input, IIngredient[] outputs, double[] chances, int duration) {
         type(type); require(SINGLE.contains(type), "Use the specialized method for " + type);
         require(duration > 0, "Duration must be positive");
-        List<ItemStack> choices = ingredient(input, true); var result = outputs(outputs, chances);
+        List<ItemStack> choices = ingredient(input, true); List<UpstreamProcessingRecipes.Output> result = outputs(outputs, chances);
         if (type.equals("pressing") || type.equals("sandpaper_polishing"))
             require(result.size() == 1 && result.get(0).chance() == 1, type + " requires one guaranteed output");
-        var recipe = new UpstreamProcessingRecipes.Recipe(type, choices, List.of(), result, duration, false, null, RecipeControl.id(name), null);
+        UpstreamProcessingRecipes.Recipe recipe = new UpstreamProcessingRecipes.Recipe(type, choices, Collections.emptyList(), result, duration, false, null, RecipeControl.id(name), null);
         change("add " + type + " " + recipe.id(), () -> UpstreamProcessingRecipes.add(recipe));
     }
     @ZenMethod public static void addDeploying(String name, IIngredient output, IIngredient input, IIngredient held, boolean keepHeld) {
@@ -112,21 +118,21 @@ public final class CTRecipes {
     }
     @ZenMethod public static void addApplication(String type, String name, IIngredient output, IIngredient input, IIngredient held, boolean keepHeld) {
         require(type.equals("deploying") || type.equals("item_application"), "Expected deploying or item_application");
-        var recipe = new UpstreamProcessingRecipes.Recipe(type, ingredient(input, true), ingredient(held, true),
-                List.of(new UpstreamProcessingRecipes.Output(output(output), 1)), 100, keepHeld, null, RecipeControl.id(name), null);
+        UpstreamProcessingRecipes.Recipe recipe = new UpstreamProcessingRecipes.Recipe(type, ingredient(input, true), ingredient(held, true),
+                Collections.singletonList(new UpstreamProcessingRecipes.Output(output(output), 1)), 100, keepHeld, null, RecipeControl.id(name), null);
         if (type.equals("item_application")) require(recipe.outputs().get(0).stack().getItem() instanceof net.minecraft.item.ItemBlock
                 && recipe.outputs().get(0).stack().getCount() == 1, "World item application must output one block");
         change("add " + type + " " + recipe.id(), () -> UpstreamProcessingRecipes.add(recipe));
     }
     @ZenMethod public static void addFilling(String name, IIngredient output, IIngredient input, ILiquidStack fluid) {
-        var recipe = new UpstreamProcessingRecipes.Recipe("filling", ingredient(input, true), List.of(),
-                List.of(new UpstreamProcessingRecipes.Output(output(output), 1)), 100, false, fluid(fluid), RecipeControl.id(name), null);
+        UpstreamProcessingRecipes.Recipe recipe = new UpstreamProcessingRecipes.Recipe("filling", ingredient(input, true), Collections.emptyList(),
+                Collections.singletonList(new UpstreamProcessingRecipes.Output(output(output), 1)), 100, false, fluid(fluid), RecipeControl.id(name), null);
         require(recipe.fluid().amount <= 1000, "Spout capacity is 1000 mB");
         change("add filling " + recipe.id(), () -> UpstreamProcessingRecipes.add(recipe));
     }
     @ZenMethod public static void addEmptying(String name, IIngredient container, ILiquidStack fluid, IIngredient input) {
-        var recipe = new UpstreamProcessingRecipes.Recipe("emptying", ingredient(input, true), List.of(),
-                List.of(new UpstreamProcessingRecipes.Output(output(container), 1)), 100, false, null, RecipeControl.id(name), fluid(fluid));
+        UpstreamProcessingRecipes.Recipe recipe = new UpstreamProcessingRecipes.Recipe("emptying", ingredient(input, true), Collections.emptyList(),
+                Collections.singletonList(new UpstreamProcessingRecipes.Output(output(container), 1)), 100, false, null, RecipeControl.id(name), fluid(fluid));
         require(recipe.fluidOutput().amount <= 1500, "Drain capacity is 1500 mB");
         change("add emptying " + recipe.id(), () -> UpstreamProcessingRecipes.add(recipe));
     }
@@ -149,7 +155,7 @@ public final class CTRecipes {
         require(!groups.isEmpty() || !liquids.isEmpty(), "A basin recipe needs inputs");
         require(liquids.size() <= 2 && liquids.stream().allMatch(f -> f.amount <= 1000), "Basin has two 1000 mB input tanks");
         require(output != null || fluidOutput != null, "A basin recipe needs an output");
-        var recipe = new UpstreamProcessingRecipes.MixingRecipe(RecipeControl.id(name), groups, liquids,
+        UpstreamProcessingRecipes.MixingRecipe recipe = new UpstreamProcessingRecipes.MixingRecipe(RecipeControl.id(name), groups, liquids,
                 output == null ? ItemStack.EMPTY : output(output), fluidOutput == null ? null : fluid(fluidOutput), heat);
         require(recipe.fluidOutput() == null || recipe.fluidOutput().amount <= 1000, "Basin fluid output must fit a 1000 mB tank");
         change("add " + type + " " + recipe.id(), () -> UpstreamProcessingRecipes.add(type, recipe));
@@ -160,10 +166,10 @@ public final class CTRecipes {
         List<List<ItemStack>> slots = new ArrayList<>(); boolean nonempty = false;
         for (IIngredient[] row : pattern) {
             require(row != null && row.length == width, "Pattern must be rectangular; use null for spaces");
-            for (IIngredient input : row) { slots.add(input == null ? List.of() : ingredient(input, true)); if (input != null) nonempty = true; }
+            for (IIngredient input : row) { slots.add(input == null ? Collections.emptyList() : ingredient(input, true)); if (input != null) nonempty = true; }
         }
         require(nonempty, "Pattern must contain an ingredient");
-        var recipe = new UpstreamProcessingRecipes.MechanicalRecipe(RecipeControl.id(name), width, pattern.length, slots, output(output), mirrored);
+        UpstreamProcessingRecipes.MechanicalRecipe recipe = new UpstreamProcessingRecipes.MechanicalRecipe(RecipeControl.id(name), width, pattern.length, slots, output(output), mirrored);
         change("add mechanical crafting " + recipe.id(), () -> UpstreamProcessingRecipes.add(recipe));
     }
     @ZenMethod public static void remove(String type, IIngredient output) {
@@ -190,7 +196,7 @@ public final class CTRecipes {
     }
     @ZenMethod public static void removeWithHeld(String type, IIngredient input, IIngredient held) {
         require(type.equals("deploying") || type.equals("item_application"), "Expected deploying or item_application");
-        var first = selector(input); var second = selector(held);
+        Predicate<ItemStack> first = selector(input); Predicate<ItemStack> second = selector(held);
         change("remove " + type + " by input and held item", () -> RecipeControl.remove(type,
                 recipe -> recipe.items().stream().flatMap(Collection::stream).anyMatch(first) && recipe.held().stream().anyMatch(second)));
     }
@@ -201,15 +207,15 @@ public final class CTRecipes {
         change("dump recipe names", () -> {
             for (String type : new TreeSet<>(RecipeControl.TYPES)) {
                 if (type.equals("mixing") || type.equals("compacting")) {
-                    for (var recipe : type.equals("mixing") ? UpstreamProcessingRecipes.mixing() : UpstreamProcessingRecipes.compacting())
+                    for (UpstreamProcessingRecipes.MixingRecipe recipe : type.equals("mixing") ? UpstreamProcessingRecipes.mixing() : UpstreamProcessingRecipes.compacting())
                         CraftTweakerAPI.logInfo(type + " " + recipe.id());
                 } else if (type.equals("mechanical_crafting")) {
-                    for (var recipe : UpstreamProcessingRecipes.mechanicalCrafting()) CraftTweakerAPI.logInfo(type + " " + recipe.id());
+                    for (UpstreamProcessingRecipes.MechanicalRecipe recipe : UpstreamProcessingRecipes.mechanicalCrafting()) CraftTweakerAPI.logInfo(type + " " + recipe.id());
                 } else if (type.equals("assembly")) {
-                    for (var kind : AssemblyLineRecipes.Kind.values()) if (ScriptedAssemblyRecipes.allowBuiltin(kind))
+                    for (AssemblyLineRecipes.Kind kind : AssemblyLineRecipes.Kind.values()) if (ScriptedAssemblyRecipes.allowBuiltin(kind))
                         CraftTweakerAPI.logInfo("assembly cogworkbridge:" + kind.name().toLowerCase(Locale.ROOT));
-                    for (var recipe : ScriptedAssemblyRecipes.all()) CraftTweakerAPI.logInfo("assembly " + recipe.id());
-                } else for (var recipe : UpstreamProcessingRecipes.all(type)) CraftTweakerAPI.logInfo(type + " " + recipe.id());
+                    for (ScriptedAssemblyRecipes.Line recipe : ScriptedAssemblyRecipes.all()) CraftTweakerAPI.logInfo("assembly " + recipe.id());
+                } else for (UpstreamProcessingRecipes.Recipe recipe : UpstreamProcessingRecipes.all(type)) CraftTweakerAPI.logInfo(type + " " + recipe.id());
             }
         });
     }

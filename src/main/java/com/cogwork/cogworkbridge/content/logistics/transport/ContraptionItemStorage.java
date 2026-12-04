@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.transport;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import net.minecraft.item.ItemStack;
@@ -45,12 +46,12 @@ public final class ContraptionItemStorage implements IItemHandler {
             if (pos.equals(excludedPos)) continue;
             TileEntity tile = local.getTileEntity(pos);
             if (tile == null || tile.isInvalid() || tile instanceof PortableItemStorage) continue;
-            if (tile instanceof ItemVaultTileEntity vault && !vault.isController()) continue;
-            IItemHandler handler = tile instanceof TileEntityChest chest ? chest.getSingleChestHandler()
+            if (tile instanceof ItemVaultTileEntity && !((ItemVaultTileEntity) tile).isController()) continue;
+            IItemHandler handler = tile instanceof TileEntityChest ? ((TileEntityChest) tile).getSingleChestHandler()
                     : tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, null);
             if (handler == null || seen.put(handler, Boolean.TRUE) != null) continue;
             for (int index = 0; index < handler.getSlots(); index++) {
-                BlockPos owner = tile instanceof ItemVaultTileEntity vault ? vault.positionForSlot(index) : pos;
+                BlockPos owner = tile instanceof ItemVaultTileEntity ? ((ItemVaultTileEntity) tile).positionForSlot(index) : pos;
                 if (owner != null) result.add(new Slot(owner, handler, index));
             }
         }
@@ -95,5 +96,41 @@ public final class ContraptionItemStorage implements IItemHandler {
         return slot == null ? 0 : slot.handler().getSlotLimit(slot.index());
     }
 
-    private record Slot(BlockPos pos, IItemHandler handler, int index) { }
+    private static final class Slot {
+        private final BlockPos pos;
+        private final IItemHandler handler;
+        private final int index;
+
+        private Slot(BlockPos pos, IItemHandler handler, int index) {
+            this.pos = pos;
+            this.handler = handler;
+            this.index = index;
+        }
+
+        public BlockPos pos() { return pos; }
+        public IItemHandler handler() { return handler; }
+        public int index() { return index; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Slot)) return false;
+            Slot other = (Slot) obj;
+            return Objects.equals(pos, other.pos)
+                    && Objects.equals(handler, other.handler)
+                    && index == other.index;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            result = 31 * result + Objects.hashCode(handler);
+            return 31 * result + index;
+        }
+
+        @Override
+        public String toString() {
+            return "Slot[pos=" + pos + ", handler=" + handler + ", index=" + index + "]";
+        }
+    }
 }

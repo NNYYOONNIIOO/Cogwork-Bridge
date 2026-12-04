@@ -78,16 +78,25 @@ public final class ControllerRailBlock extends BlockRailBase {
         return state.getValue(BACKWARDS) ^ reversedSlope ? base.getOpposite() : base;
     }
     private static EnumFacing pointingTowards(IBlockState state) {
-        return switch (state.getValue(SHAPE)) {
-            case EAST_WEST, ASCENDING_WEST -> EnumFacing.WEST;
-            case ASCENDING_EAST -> EnumFacing.EAST;
-            case ASCENDING_SOUTH -> EnumFacing.SOUTH;
-            default -> EnumFacing.NORTH;
-        };
+        switch (state.getValue(SHAPE)) {
+            case EAST_WEST:
+            case ASCENDING_WEST:
+                return EnumFacing.WEST;
+            case ASCENDING_EAST:
+                return EnumFacing.EAST;
+            case ASCENDING_SOUTH:
+                return EnumFacing.SOUTH;
+            default:
+                return EnumFacing.NORTH;
+        }
     }
     public static int power(World world, BlockPos pos) {
-        if (world.isRemote && world.getTileEntity(pos) instanceof ControllerRailTileEntity rail)
-            return rail.signalLevel();
+        TileEntity railCandidate;
+        if (world.isRemote && (railCandidate = world.getTileEntity(pos)) instanceof ControllerRailTileEntity)
+            {
+                ControllerRailTileEntity rail = (ControllerRailTileEntity) railCandidate;
+                return rail.signalLevel();
+            }
         return calculatePower(world, pos);
     }
     static int calculatePower(World world, BlockPos pos) {
@@ -96,8 +105,10 @@ public final class ControllerRailBlock extends BlockRailBase {
         IBlockState original = world.getBlockState(pos);
         if (original.getBlock() instanceof ControllerRailBlock)
             return networkPower(world, pos, direction(original));
+        TileEntity assemblerCandidate;
         if (!(original.getBlock() instanceof CartAssemblerBlock)
-                || !(world.getTileEntity(pos) instanceof CartAssemblerTileEntity assembler)) return 0;
+                || !((assemblerCandidate = world.getTileEntity(pos)) instanceof CartAssemblerTileEntity)) return 0;
+        CartAssemblerTileEntity assembler = (CartAssemblerTileEntity) assemblerCandidate;
         IBlockState rail = assembler.getRailState(original);
         if (rail.getBlock() instanceof ControllerRailBlock)
             return networkPower(world, pos, direction(rail));
@@ -146,17 +157,26 @@ public final class ControllerRailBlock extends BlockRailBase {
         }
     }
     private static void notifyPowerChanged(World world, BlockPos pos) {
-        if (world.getTileEntity(pos) instanceof ControllerRailTileEntity rail) rail.recalculate();
+        TileEntity railCandidate2 = world.getTileEntity(pos);
+        if (railCandidate2 instanceof ControllerRailTileEntity) {
+            ControllerRailTileEntity rail = (ControllerRailTileEntity) railCandidate2;
+            rail.recalculate();
+        }
     }
 
     private static EnumFacing uphill(EnumRailDirection shape) {
-        return switch (shape) {
-            case ASCENDING_EAST -> EnumFacing.EAST;
-            case ASCENDING_WEST -> EnumFacing.WEST;
-            case ASCENDING_NORTH -> EnumFacing.NORTH;
-            case ASCENDING_SOUTH -> EnumFacing.SOUTH;
-            default -> null;
-        };
+        switch (shape) {
+            case ASCENDING_EAST:
+                return EnumFacing.EAST;
+            case ASCENDING_WEST:
+                return EnumFacing.WEST;
+            case ASCENDING_NORTH:
+                return EnumFacing.NORTH;
+            case ASCENDING_SOUTH:
+                return EnumFacing.SOUTH;
+            default:
+                return null;
+        }
     }
 
     private static BlockPos nextRail(World world, BlockPos current, EnumFacing scan, EnumFacing direction) {
@@ -177,13 +197,17 @@ public final class ControllerRailBlock extends BlockRailBase {
             if (state.getBlock() instanceof ControllerRailBlock) {
                 if (direction(state) != direction) continue;
                 shape = state.getValue(SHAPE);
-            } else if (state.getBlock() instanceof CartAssemblerBlock
-                    && world.getTileEntity(candidate) instanceof CartAssemblerTileEntity assembler) {
+            } else {
+                TileEntity assemblerCandidate2;
+                if (state.getBlock() instanceof CartAssemblerBlock
+                    && (assemblerCandidate2 = world.getTileEntity(candidate)) instanceof CartAssemblerTileEntity) {
+                        CartAssemblerTileEntity assembler = (CartAssemblerTileEntity) assemblerCandidate2;
                 shape = state.getValue(CartAssemblerBlock.SHAPE);
                 boolean sameAxis = (shape == EnumRailDirection.EAST_WEST) == (direction.getAxis() == EnumFacing.Axis.X);
                 IBlockState rail = assembler.getRailState(state);
                 if (!sameAxis || rail.getBlock() instanceof ControllerRailBlock && direction(rail) != direction) continue;
             } else continue;
+            }
             if (candidate.getY() + (uphill(shape) == scan.getOpposite() ? 1 : 0) == endY) return candidate;
         }
         return null;
@@ -195,7 +219,8 @@ public final class ControllerRailBlock extends BlockRailBase {
 
     static void applyToMinecart(World world, EntityMinecart cart, BlockPos pos, IBlockState rail, int signal) {
         EnumFacing direction = direction(rail);
-        if (cart instanceof EntityMinecartFurnace furnace) {
+        if (cart instanceof EntityMinecartFurnace) {
+            EntityMinecartFurnace furnace = (EntityMinecartFurnace) cart;
             furnace.pushX = direction.getXOffset();
             furnace.pushZ = direction.getZOffset();
         }
@@ -207,7 +232,10 @@ public final class ControllerRailBlock extends BlockRailBase {
             cart.motionX = direction.getXOffset() * target;
             cart.motionZ = direction.getZOffset() * target;
         } else {
-            if (cart instanceof EntityMinecartFurnace furnace) furnace.pushX = furnace.pushZ = 0D;
+            if (cart instanceof EntityMinecartFurnace) {
+                EntityMinecartFurnace furnace = (EntityMinecartFurnace) cart;
+                furnace.pushX = furnace.pushZ = 0D;
+            }
             cart.motionX = (pos.getX() + .5D - cart.posX) / 16D;
             cart.motionY = 0D;
             cart.motionZ = (pos.getZ() + .5D - cart.posZ) / 16D;

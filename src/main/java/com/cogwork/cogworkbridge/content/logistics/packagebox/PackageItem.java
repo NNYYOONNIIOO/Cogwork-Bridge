@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.packagebox;
 
+import net.minecraft.util.math.Vec3d;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import com.cogwork.cogworkbridge.registry.ModCreativeTab;
 import net.minecraft.client.util.ITooltipFlag;
@@ -134,10 +135,11 @@ public final class PackageItem extends Item {
     @Override public EnumAction getItemUseAction(ItemStack stack) { return EnumAction.BOW; }
     @Override public int getMaxItemUseDuration(ItemStack stack) { return 72000; }
     @Override public void onPlayerStoppedUsing(ItemStack stack, World world, EntityLivingBase entity, int timeLeft) {
-        if (world.isRemote || !(entity instanceof EntityPlayer player)) return;
+        if (world.isRemote || !(entity instanceof EntityPlayer)) return;
+        EntityPlayer player = (EntityPlayer) entity;
         float f = (getMaxItemUseDuration(stack) - timeLeft) / 20F; f = Math.min(1F, (f * f + f * 2F) / 3F);
         if (f < .1F) return;
-        var look = player.getLookVec(); ItemStack box = stack.copy(); box.setCount(1);
+        Vec3d look = player.getLookVec(); ItemStack box = stack.copy(); box.setCount(1);
         EntityItem dropped = new PackageEntity(world, player.posX + look.x, player.posY + player.height * .5 + look.y, player.posZ + look.z, box);
         dropped.motionX = look.x * f * 2; dropped.motionY = look.y * f * 2; dropped.motionZ = look.z * f * 2;
         dropped.getEntityData().setUniqueId("CogworkThrower", player.getUniqueID());

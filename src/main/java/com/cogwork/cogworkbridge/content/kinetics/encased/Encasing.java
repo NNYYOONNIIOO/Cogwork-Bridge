@@ -36,7 +36,8 @@ public final class Encasing {
             return false;
         } else if (block instanceof ShaftBlock) {
             replacement = andesite ? AllBlocks.SHAFT_ENCASED_ANDESITE : AllBlocks.SHAFT_ENCASED_BRASS;
-        } else if (block instanceof CogwheelBlock cog) {
+        } else if (block instanceof CogwheelBlock) {
+            CogwheelBlock cog = (CogwheelBlock) block;
             replacement = cog.isLarge()
                     ? (andesite ? AllBlocks.LARGE_COGWHEEL_ENCASED_ANDESITE : AllBlocks.LARGE_COGWHEEL_ENCASED_BRASS)
                     : (andesite ? AllBlocks.COGWHEEL_ENCASED_ANDESITE : AllBlocks.COGWHEEL_ENCASED_BRASS);
@@ -51,7 +52,9 @@ public final class Encasing {
 
     public static boolean tryRemove(World world, BlockPos pos, IBlockState state) {
         KineticBlock replacement;
-        if (state.getBlock() instanceof EncasedCogwheelBlock cog) {
+        Block cogCandidate = state.getBlock();
+        if (cogCandidate instanceof EncasedCogwheelBlock) {
+            EncasedCogwheelBlock cog = (EncasedCogwheelBlock) cogCandidate;
             replacement = cog.isLarge() ? AllBlocks.LARGE_COGWHEEL : AllBlocks.COGWHEEL;
         } else if (state.getBlock() instanceof EncasedShaftBlock) {
             replacement = AllBlocks.SHAFT;
@@ -74,9 +77,11 @@ public final class Encasing {
         if (newTile != null && saved != null) {
             newTile.readFromNBT(saved);
         }
-        if (initializePorts && newTile instanceof EncasedCogwheelTileEntity cog) {
+        if (initializePorts && newTile instanceof EncasedCogwheelTileEntity) {
+            EncasedCogwheelTileEntity cog = (EncasedCogwheelTileEntity) newTile;
             cog.initializePorts();
-        } else if (newTile instanceof com.cogwork.cogworkbridge.kinetic.KineticTileEntity kinetic) {
+        } else if (newTile instanceof com.cogwork.cogworkbridge.kinetic.KineticTileEntity) {
+            com.cogwork.cogworkbridge.kinetic.KineticTileEntity kinetic = (com.cogwork.cogworkbridge.kinetic.KineticTileEntity) newTile;
             kinetic.refreshKinetics();
         }
         return true;

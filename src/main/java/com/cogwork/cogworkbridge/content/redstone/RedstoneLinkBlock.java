@@ -40,8 +40,8 @@ public final class RedstoneLinkBlock extends BlockContainer {
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        int model = tile instanceof RedstoneLinkTileEntity link
-                ? (link.isReceiver() ? 2 : 0) + (link.isPowered() ? 1 : 0) : 0;
+        int model = tile instanceof RedstoneLinkTileEntity
+                ? (((RedstoneLinkTileEntity) tile).isReceiver() ? 2 : 0) + (((RedstoneLinkTileEntity) tile).isPowered() ? 1 : 0) : 0;
         return ((IExtendedBlockState) state).withProperty(MODEL, model);
     }
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(FACING).getIndex(); }
@@ -53,18 +53,27 @@ public final class RedstoneLinkBlock extends BlockContainer {
     @Override public net.minecraft.util.BlockRenderLayer getRenderLayer() { return net.minecraft.util.BlockRenderLayer.CUTOUT; }
     @Override public EnumBlockRenderType getRenderType(IBlockState state) { return EnumBlockRenderType.MODEL; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING)) {
-            case UP -> new AxisAlignedBB(0, 0, 0, 1, 11D / 16D, 1);
-            case DOWN -> new AxisAlignedBB(0, 5D / 16D, 0, 1, 1, 1);
-            case NORTH -> new AxisAlignedBB(0, 0, 5D / 16D, 1, 1, 1);
-            case SOUTH -> new AxisAlignedBB(0, 0, 0, 1, 1, 11D / 16D);
-            case WEST -> new AxisAlignedBB(5D / 16D, 0, 0, 1, 1, 1);
-            case EAST -> new AxisAlignedBB(0, 0, 0, 11D / 16D, 1, 1);
-        };
+        switch (state.getValue(FACING)) {
+            case UP:
+                return new AxisAlignedBB(0, 0, 0, 1, 11D / 16D, 1);
+            case DOWN:
+                return new AxisAlignedBB(0, 5D / 16D, 0, 1, 1, 1);
+            case NORTH:
+                return new AxisAlignedBB(0, 0, 5D / 16D, 1, 1, 1);
+            case SOUTH:
+                return new AxisAlignedBB(0, 0, 0, 1, 1, 11D / 16D);
+            case WEST:
+                return new AxisAlignedBB(5D / 16D, 0, 0, 1, 1, 1);
+            case EAST:
+                return new AxisAlignedBB(0, 0, 0, 11D / 16D, 1, 1);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public boolean canProvidePower(IBlockState state) { return true; }
     @Override public int getWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
-        return world.getTileEntity(pos) instanceof RedstoneLinkTileEntity link ? link.getReceivedPower() : 0;
+        TileEntity linkCandidate = world.getTileEntity(pos);
+        return linkCandidate instanceof RedstoneLinkTileEntity ? ((RedstoneLinkTileEntity) linkCandidate).getReceivedPower() : 0;
     }
     @Override public int getStrongPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return side == state.getValue(FACING) ? getWeakPower(state, world, pos, side) : 0; }
     @Override public boolean canConnectRedstone(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return true; }
@@ -80,7 +89,9 @@ public final class RedstoneLinkBlock extends BlockContainer {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
         ItemStack held = player.getHeldItem(hand);
         if (held.getItem() == AllItems.WRENCH || held.getItem() == AllItems.LINKED_CONTROLLER) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof RedstoneLinkTileEntity link) {
+        TileEntity linkCandidate2;
+        if (!world.isRemote && (linkCandidate2 = world.getTileEntity(pos)) instanceof RedstoneLinkTileEntity) {
+            RedstoneLinkTileEntity link = (RedstoneLinkTileEntity) linkCandidate2;
             if (player.isSneaking() && held.isEmpty()) link.toggleReceiver();
             else {
                 EnumFacing facing = state.getValue(FACING);

@@ -29,7 +29,8 @@ public final class PaletteRecipes {
 
     /** Called from the vanilla furnace hook; other items keep their original cooking time. */
     public static int glassCookTime(int original, Object value) {
-        if (!(value instanceof ItemStack stack) || stack.isEmpty()) return original;
+        if (!(value instanceof ItemStack) || ((ItemStack) value).isEmpty()) return original;
+        ItemStack stack = (ItemStack) value;
         ResourceLocation id = stack.getItem().getRegistryName();
         if (id == null || !Reference.MOD_ID.equals(id.getNamespace())) return original;
         for (String glass : BuildingPalette.GLASS)

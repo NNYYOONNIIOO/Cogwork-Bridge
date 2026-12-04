@@ -28,7 +28,8 @@ public final class SequencedTravel {
             BlockPos parent = network.getPredecessors().get(child);
             if (parent == null || !target.getWorld().isBlockLoaded(parent)) break;
             TileEntity tile = target.getWorld().getTileEntity(parent);
-            if (tile instanceof SequencedGearshiftTileEntity gearshift) {
+            if (tile instanceof SequencedGearshiftTileEntity) {
+                SequencedGearshiftTileEntity gearshift = (SequencedGearshiftTileEntity) tile;
                 SequencerInstruction instruction = gearshift.getActiveInstruction();
                 EnumFacing input = gearshift.getInputFace();
                 if (instruction != null && instruction.type() == SequencerInstruction.Type.TURN_DISTANCE

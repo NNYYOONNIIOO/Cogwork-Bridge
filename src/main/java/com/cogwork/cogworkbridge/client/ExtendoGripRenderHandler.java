@@ -94,7 +94,8 @@ public final class ExtendoGripRenderHandler {
             GlStateManager.translate(flip * .05F, -.3F, -.3F);
             mc.getTextureManager().bindTexture(player.getLocationSkin());
             net.minecraft.client.renderer.entity.Render<?> render = mc.getRenderManager().getEntityRenderObject(player);
-            if (render instanceof RenderPlayer renderer) {
+            if (render instanceof RenderPlayer) {
+                RenderPlayer renderer = (RenderPlayer) render;
                 if (right) renderer.renderRightArm(player); else renderer.renderLeftArm(player);
             }
             GlStateManager.popMatrix();

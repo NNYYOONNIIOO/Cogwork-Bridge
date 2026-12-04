@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.piston;
 
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.properties.PropertyDirection;
@@ -42,11 +43,16 @@ public final class PistonPoleBlock extends Block {
     @Override public boolean isFullCube(IBlockState state) { return false; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
         if (head) return FULL_BLOCK_AABB;
-        return switch (state.getValue(FACING).getAxis()) {
-            case X -> new AxisAlignedBB(0, .375, .375, 1, .625, .625);
-            case Y -> new AxisAlignedBB(.375, 0, .375, .625, 1, .625);
-            case Z -> new AxisAlignedBB(.375, .375, 0, .625, .625, 1);
-        };
+        switch (state.getValue(FACING).getAxis()) {
+            case X:
+                return new AxisAlignedBB(0, .375, .375, 1, .625, .625);
+            case Y:
+                return new AxisAlignedBB(.375, 0, .375, .625, 1, .625);
+            case Z:
+                return new AxisAlignedBB(.375, .375, 0, .625, .625, 1);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public Item getItemDropped(IBlockState state, java.util.Random random, int fortune) {
         return head ? Item.getItemFromBlock(com.cogwork.cogworkbridge.registry.AllBlocks.PISTON_EXTENSION_POLE)
@@ -64,11 +70,13 @@ public final class PistonPoleBlock extends Block {
                     BlockPos candidate = pos.offset(direction, i);
                     if (!world.isBlockLoaded(candidate)) break;
                     IBlockState next = world.getBlockState(candidate);
-                    if (next.getBlock() instanceof PistonPoleBlock pole && !pole.head
+                    Block poleCandidate = next.getBlock();
+                    if (poleCandidate instanceof PistonPoleBlock && !((PistonPoleBlock) poleCandidate).head
                             && next.getValue(FACING).getAxis() == axis) continue;
                     if (next.getBlock() instanceof MechanicalPistonBlock
                             && next.getValue(MechanicalPistonBlock.FACING).getAxis() == axis) base = candidate;
-                    if (next.getBlock() instanceof PistonPoleBlock pole && pole.head
+                    Block poleCandidate2 = next.getBlock();
+                    if (poleCandidate2 instanceof PistonPoleBlock && ((PistonPoleBlock) poleCandidate2).head
                             && next.getValue(FACING).getAxis() == axis) headPos = candidate;
                     break;
                 }
@@ -85,7 +93,11 @@ public final class PistonPoleBlock extends Block {
                         BlockPos cursor = base.offset(facing, i);
                         if (!cursor.equals(pos)) world.destroyBlock(cursor, !player.capabilities.isCreativeMode);
                     }
-                    if (world.getTileEntity(base) instanceof MechanicalPistonTileEntity piston) piston.onLengthBroken();
+                    TileEntity pistonCandidate = world.getTileEntity(base);
+                    if (pistonCandidate instanceof MechanicalPistonTileEntity) {
+                        MechanicalPistonTileEntity piston = (MechanicalPistonTileEntity) pistonCandidate;
+                        piston.onLengthBroken();
+                    }
                 }
             }
         }
@@ -101,9 +113,11 @@ public final class PistonPoleBlock extends Block {
             BlockPos candidate = base.offset(facing, i);
             if (!world.isBlockLoaded(candidate)) break;
             IBlockState next = world.getBlockState(candidate);
-            if (next.getBlock() instanceof PistonPoleBlock pole && !pole.head
+            Block poleCandidate3 = next.getBlock();
+            if (poleCandidate3 instanceof PistonPoleBlock && !((PistonPoleBlock) poleCandidate3).head
                     && next.getValue(FACING).getAxis() == facing.getAxis()) continue;
-            if (next.getBlock() instanceof PistonPoleBlock pole && pole.head && next.getValue(FACING) == facing)
+            Block poleCandidate4 = next.getBlock();
+            if (poleCandidate4 instanceof PistonPoleBlock && ((PistonPoleBlock) poleCandidate4).head && next.getValue(FACING) == facing)
                 headPos = candidate;
             break;
         }
@@ -115,7 +129,8 @@ public final class PistonPoleBlock extends Block {
             BlockPos candidate = base.offset(facing.getOpposite(), i);
             if (!world.isBlockLoaded(candidate)) break;
             IBlockState next = world.getBlockState(candidate);
-            if (!(next.getBlock() instanceof PistonPoleBlock pole) || pole.head
+            Block poleCandidate5 = next.getBlock();
+            if (!(poleCandidate5 instanceof PistonPoleBlock) || ((PistonPoleBlock) poleCandidate5).head
                     || next.getValue(FACING).getAxis() != facing.getAxis()) break;
             world.destroyBlock(candidate, drop);
         }
@@ -134,7 +149,8 @@ public final class PistonPoleBlock extends Block {
             target = target.offset(direction);
             if (!world.isBlockLoaded(target)) return false;
             IBlockState next = world.getBlockState(target);
-            if (next.getBlock() instanceof PistonPoleBlock pole && !pole.isHead() && next.getValue(FACING).getAxis() == axis) continue;
+            Block poleCandidate6 = next.getBlock();
+            if (poleCandidate6 instanceof PistonPoleBlock && !((PistonPoleBlock) poleCandidate6).isHead() && next.getValue(FACING).getAxis() == axis) continue;
             if (!next.getBlock().isReplaceable(world, target) || !player.canPlayerEdit(target, direction, held)
                     || !world.mayPlace(com.cogwork.cogworkbridge.registry.AllBlocks.PISTON_EXTENSION_POLE, target, false, direction, player)) return false;
             if (!world.isRemote && world.setBlockState(target, com.cogwork.cogworkbridge.registry.AllBlocks.PISTON_EXTENSION_POLE.getDefaultState().withProperty(FACING, direction), 3))

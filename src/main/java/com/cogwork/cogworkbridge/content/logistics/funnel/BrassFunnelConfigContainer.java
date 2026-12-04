@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.funnel;
 
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IContainerListener;
@@ -25,14 +26,18 @@ public final class BrassFunnelConfigContainer extends Container {
     public boolean isExact() { return exact; }
 
     public void syncFromTile() {
-        if (world.getTileEntity(pos) instanceof FunnelTileEntity funnel) {
+        TileEntity funnelCandidate = world.getTileEntity(pos);
+        if (funnelCandidate instanceof FunnelTileEntity) {
+            FunnelTileEntity funnel = (FunnelTileEntity) funnelCandidate;
             amount = Math.max(1, Math.min(64, funnel.getAmount()));
             exact = funnel.isExact();
         }
     }
 
     public void apply(int amount, boolean exact) {
-        if (world.getTileEntity(pos) instanceof BrassFunnelTileEntity funnel) {
+        TileEntity funnelCandidate2 = world.getTileEntity(pos);
+        if (funnelCandidate2 instanceof BrassFunnelTileEntity) {
+            BrassFunnelTileEntity funnel = (BrassFunnelTileEntity) funnelCandidate2;
             funnel.setAmount(Math.max(1, Math.min(64, amount)), exact);
             syncFromTile();
         }

@@ -27,7 +27,11 @@ public final class WhistleExtensionBlock extends BlockContainer {
     public static BlockPos root(World w,BlockPos p){for(int i=0;i<7 && w.getBlockState(p).getBlock() instanceof WhistleExtensionBlock;i++)p=p.down();return p;}
     @Override public boolean onBlockActivated(World w,BlockPos p,IBlockState s,EntityPlayer pl,EnumHand hand,EnumFacing f,float x,float y,float z){
         if(pl.getHeldItem(hand).getItem()!=Item.getItemFromBlock(AllBlocks.STEAM_WHISTLE))return false;
-        if(!w.isRemote && w.getTileEntity(root(w,p)) instanceof SteamWhistleTileEntity t)t.extend();return true;
+        TileEntity tCandidate;
+        if(!w.isRemote && (tCandidate = w.getTileEntity(root(w,p))) instanceof SteamWhistleTileEntity){
+            SteamWhistleTileEntity t = (SteamWhistleTileEntity) tCandidate;
+            t.extend();
+        }return true;
     }
     @Override public void neighborChanged(IBlockState s,World w,BlockPos p,Block b,BlockPos from){if(!w.isRemote && !(w.getBlockState(p.down()).getBlock() instanceof SteamWhistleBlock || w.getBlockState(p.down()).getBlock() instanceof WhistleExtensionBlock))w.setBlockToAir(p);}
 }

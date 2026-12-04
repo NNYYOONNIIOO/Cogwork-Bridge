@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.math.Vec3d;
 
 public final class TableClothRenderer extends TileEntitySpecialRenderer<TableClothTileEntity> {
     @Override public void render(TableClothTileEntity tile, double x, double y, double z, float partial, int destroy, float alpha) {
@@ -29,7 +30,7 @@ public final class TableClothRenderer extends TileEntitySpecialRenderer<TableClo
         RenderHelper.disableStandardItemLighting(); GlStateManager.popMatrix();
         ItemStack price=tile.price();
         if (tile.isShop() && !price.isEmpty()) {
-            var center=com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock.priceCenter(tile.getWorld(),tile.getPos(),tile);
+            Vec3d center=com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock.priceCenter(tile.getWorld(),tile.getPos(),tile);
             GlStateManager.pushMatrix(); GlStateManager.translate(x+center.x,y+center.y,z+center.z);
             GlStateManager.rotate(180-tile.facing().getHorizontalAngle(),0,1,0);
             if (com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock.priceOccluded(tile.getWorld(),tile.getPos(),tile)) GlStateManager.rotate(90,1,0,0);

@@ -52,18 +52,22 @@ public final class CreativeTabSearchEvents {
 
     @SubscribeEvent
     public static void onInit(GuiScreenEvent.InitGuiEvent.Post event) {
-        if (event.getGui() instanceof GuiContainerCreative gui) observe(gui);
+        Object candidateGui = event.getGui();
+        if (candidateGui instanceof GuiContainerCreative) observe(((GuiContainerCreative) candidateGui));
     }
 
     @SubscribeEvent
     public static void onDraw(GuiScreenEvent.DrawScreenEvent.Pre event) {
-        if (event.getGui() instanceof GuiContainerCreative gui) observe(gui);
+        Object candidateGui = event.getGui();
+        if (candidateGui instanceof GuiContainerCreative) observe(((GuiContainerCreative) candidateGui));
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onMouse(GuiScreenEvent.MouseInputEvent.Pre event) {
-        if (!(event.getGui() instanceof GuiContainerCreative gui) || !observe(gui)
+        Object candidateGui = event.getGui();
+        if (!(candidateGui instanceof GuiContainerCreative) || !observe(((GuiContainerCreative) candidateGui))
                 || !Mouse.getEventButtonState()) return;
+        GuiContainerCreative gui = (GuiContainerCreative) candidateGui;
         int button = Mouse.getEventButton();
         if (button != 0 && button != 1) return;
         Minecraft mc = Minecraft.getMinecraft();
@@ -84,12 +88,15 @@ public final class CreativeTabSearchEvents {
 
     @SubscribeEvent
     public static void afterMouse(GuiScreenEvent.MouseInputEvent.Post event) {
-        if (event.getGui() instanceof GuiContainerCreative gui) observe(gui);
+        Object candidateGui = event.getGui();
+        if (candidateGui instanceof GuiContainerCreative) observe(((GuiContainerCreative) candidateGui));
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onKeyboard(GuiScreenEvent.KeyboardInputEvent.Pre event) {
-        if (!(event.getGui() instanceof GuiContainerCreative gui) || !observe(gui)) return;
+        Object candidateGui = event.getGui();
+        if (!(candidateGui instanceof GuiContainerCreative) || !observe(((GuiContainerCreative) candidateGui))) return;
+        GuiContainerCreative gui = (GuiContainerCreative) candidateGui;
         GuiTextField field = gui.searchField;
         gui.clearSearch = false;
         int key = Keyboard.getEventKey();

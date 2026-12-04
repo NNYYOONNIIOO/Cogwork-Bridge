@@ -1,5 +1,9 @@
 package com.cogwork.cogworkbridge.content.logistics.arm;
 
+import net.minecraft.tileentity.TileEntity;
+import java.util.Objects;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.util.FakePlayer;
 import com.cogwork.cogworkbridge.content.logistics.transport.ItemTransfer;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.block.BlockJukebox;
@@ -24,23 +28,68 @@ public final class ArmInteractionHandlers {
 
     @Nullable public static IItemHandler at(World world, BlockPos pos, @Nullable EnumFacing side) {
         if (world == null || !world.isBlockLoaded(pos)) return null;
-        if (world.getTileEntity(pos) instanceof BlockJukebox.TileEntityJukebox jukebox)
-            return new Jukebox(world, pos, jukebox);
-        if (world.getTileEntity(pos) instanceof TileEntityCampfire campfire)
-            return new Campfire(world, pos, campfire);
+        TileEntity jukeboxCandidate = world.getTileEntity(pos);
+        if (jukeboxCandidate instanceof BlockJukebox.TileEntityJukebox)
+            {
+                BlockJukebox.TileEntityJukebox jukebox = (BlockJukebox.TileEntityJukebox) jukeboxCandidate;
+                return new Jukebox(world, pos, jukebox);
+            }
+        TileEntity campfireCandidate = world.getTileEntity(pos);
+        if (campfireCandidate instanceof TileEntityCampfire)
+            {
+                TileEntityCampfire campfire = (TileEntityCampfire) campfireCandidate;
+                return new Campfire(world, pos, campfire);
+            }
         IItemHandler handler = ItemTransfer.at(world, pos, side);
         return handler != null ? handler : ItemTransfer.at(world, pos, null);
     }
 
     public static boolean hasMusic(World world, BlockPos pos) {
-        return world.isBlockLoaded(pos) && world.getTileEntity(pos) instanceof BlockJukebox.TileEntityJukebox tile
-                && !tile.getRecord().isEmpty();
+        TileEntity tileCandidate;
+        return world.isBlockLoaded(pos) && (tileCandidate = world.getTileEntity(pos)) instanceof BlockJukebox.TileEntityJukebox
+                && !((BlockJukebox.TileEntityJukebox) tileCandidate).getRecord().isEmpty();
     }
     public static boolean depositOnly(World world, BlockPos pos) {
         return world.getTileEntity(pos) instanceof TileEntityCampfire;
     }
 
-    private record Jukebox(World world, BlockPos pos, BlockJukebox.TileEntityJukebox tile) implements IItemHandler {
+    private static final class Jukebox implements IItemHandler {
+        private final World world;
+        private final BlockPos pos;
+        private final BlockJukebox.TileEntityJukebox tile;
+
+        private Jukebox(World world, BlockPos pos, BlockJukebox.TileEntityJukebox tile) {
+            this.world = world;
+            this.pos = pos;
+            this.tile = tile;
+        }
+
+        public World world() { return world; }
+        public BlockPos pos() { return pos; }
+        public BlockJukebox.TileEntityJukebox tile() { return tile; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Jukebox)) return false;
+            Jukebox other = (Jukebox) obj;
+            return Objects.equals(world, other.world)
+                    && Objects.equals(pos, other.pos)
+                    && Objects.equals(tile, other.tile);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(world);
+            result = 31 * result + Objects.hashCode(pos);
+            return 31 * result + Objects.hashCode(tile);
+        }
+
+        @Override
+        public String toString() {
+            return "Jukebox[world=" + world + ", pos=" + pos + ", tile=" + tile + "]";
+        }
+
         @Override public int getSlots() { return 1; }
         @Override public int getSlotLimit(int slot) { return 1; }
         @Override public ItemStack getStackInSlot(int slot) { return slot == 0 ? tile.getRecord().copy() : ItemStack.EMPTY; }
@@ -69,7 +118,43 @@ public final class ArmInteractionHandlers {
         }
     }
 
-    private record Campfire(World world, BlockPos pos, TileEntityCampfire tile) implements IItemHandler {
+    private static final class Campfire implements IItemHandler {
+        private final World world;
+        private final BlockPos pos;
+        private final TileEntityCampfire tile;
+
+        private Campfire(World world, BlockPos pos, TileEntityCampfire tile) {
+            this.world = world;
+            this.pos = pos;
+            this.tile = tile;
+        }
+
+        public World world() { return world; }
+        public BlockPos pos() { return pos; }
+        public TileEntityCampfire tile() { return tile; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Campfire)) return false;
+            Campfire other = (Campfire) obj;
+            return Objects.equals(world, other.world)
+                    && Objects.equals(pos, other.pos)
+                    && Objects.equals(tile, other.tile);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(world);
+            result = 31 * result + Objects.hashCode(pos);
+            return 31 * result + Objects.hashCode(tile);
+        }
+
+        @Override
+        public String toString() {
+            return "Campfire[world=" + world + ", pos=" + pos + ", tile=" + tile + "]";
+        }
+
         @Override public int getSlots() { return 1; }
         @Override public int getSlotLimit(int slot) { return 1; }
         @Override public ItemStack getStackInSlot(int slot) { return ItemStack.EMPTY; }
@@ -87,10 +172,11 @@ public final class ArmInteractionHandlers {
             if (simulate) { remainder.shrink(1); return remainder; }
             if (world.isRemote) return stack;
             // Virtual contraption worlds need not expose MinecraftServer themselves.
-            var parent = world instanceof net.minecraft.world.WorldServer serverWorld ? serverWorld
+            World serverWorldCandidate;
+            WorldServer parent = (serverWorldCandidate = world) instanceof net.minecraft.world.WorldServer ? ((net.minecraft.world.WorldServer) serverWorldCandidate)
                     : net.minecraftforge.common.DimensionManager.getWorld(world.provider.getDimension());
             if (parent == null) return stack;
-            var player = FakePlayerFactory.get(parent, PROFILE);
+            FakePlayer player = FakePlayerFactory.get(parent, PROFILE);
             World previous = player.world;
             player.world = world;
             player.setPosition(pos.getX() + .5D, pos.getY() + 1, pos.getZ() + .5D);

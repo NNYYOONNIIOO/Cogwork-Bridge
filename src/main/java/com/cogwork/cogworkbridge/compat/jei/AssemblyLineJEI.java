@@ -59,11 +59,16 @@ public final class AssemblyLineJEI {
     }
 
     private static String describe(AssemblyLineRecipes.Step step) {
-        return switch (step.operation()) {
-            case DEPLOY -> I18n.format("tooltip.cogworkbridge.assembly.deploy", step.items().get(0).getDisplayName());
-            case FILL -> I18n.format("tooltip.cogworkbridge.assembly.fill", step.fluid().getLocalizedName());
-            case PRESS -> I18n.format("tooltip.cogworkbridge.assembly.press");
-        };
+        switch (step.operation()) {
+            case DEPLOY:
+                return I18n.format("tooltip.cogworkbridge.assembly.deploy", step.items().get(0).getDisplayName());
+            case FILL:
+                return I18n.format("tooltip.cogworkbridge.assembly.fill", step.fluid().getLocalizedName());
+            case PRESS:
+                return I18n.format("tooltip.cogworkbridge.assembly.press");
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     private static final class Wrapper implements IRecipeWrapper {
@@ -200,7 +205,7 @@ public final class AssemblyLineJEI {
                 float angle = Minecraft.getSystemTime() / 12.5F;
                 double movement = .3D * (1D + Math.sin(Minecraft.getSystemTime() / 500D - index));
                 switch (step.operation()) {
-                    case DEPLOY -> {
+                    case DEPLOY: {
                         draw(AllBlocks.DEPLOYER.getDefaultState().withProperty(DeployerBlock.FACING, EnumFacing.DOWN));
                         rotate(AllBlocks.SHAFT.getDefaultState().withProperty(KineticBlock.AXIS, EnumFacing.Axis.Z), angle);
                         GlStateManager.pushMatrix();
@@ -208,17 +213,20 @@ public final class AssemblyLineJEI {
                         GlStateManager.translate(.5D, .5D, .5D); GlStateManager.rotate(90F, 1, 0, 0); GlStateManager.translate(-.5D, -.5D, -.5D);
                         draw(part(AllBlocks.DEPLOYER_POLE)); draw(part(AllBlocks.DEPLOYER_HAND_HOLDING));
                         GlStateManager.popMatrix();
+                        break;
                     }
-                    case PRESS -> {
+                    case PRESS: {
                         draw(AllBlocks.MECHANICAL_PRESS.getDefaultState());
                         rotate(AllBlocks.SHAFT.getDefaultState().withProperty(KineticBlock.AXIS, EnumFacing.Axis.Z), angle);
                         GlStateManager.pushMatrix(); GlStateManager.translate(0, -movement, 0);
                         draw(part(AllBlocks.MECHANICAL_PRESS_HEAD)); GlStateManager.popMatrix();
+                        break;
                     }
-                    case FILL -> {
+                    case FILL: {
                         IBlockState state = AllBlocks.SPOUT.getDefaultState();
                         draw(state);
                         com.cogwork.cogworkbridge.client.render.FluidSpoutRenderer.renderParts(state, (float) movement);
+                        break;
                     }
                 }
                 GlStateManager.translate(0, -2D, 0);

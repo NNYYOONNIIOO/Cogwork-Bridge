@@ -15,6 +15,7 @@ import org.lwjgl.opengl.GL13;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.InputStream;
 
 /** Upstream 18px button with an isolated icon and the GUI texture unit restored. */
 public final class CreateIconButton extends GuiButton {
@@ -28,7 +29,7 @@ public final class CreateIconButton extends GuiButton {
         super(id, x, y, 18, 18, "");
         this.iconX = iconX; this.iconY = iconY;
         Minecraft mc = Minecraft.getMinecraft();
-        try (var input = mc.getResourceManager().getResource(ICONS).getInputStream()) {
+        try (InputStream input = mc.getResourceManager().getResource(ICONS).getInputStream()) {
             BufferedImage atlas = ImageIO.read(input);
             if (atlas != null && atlas.getWidth() >= (iconX + 1) * 16 && atlas.getHeight() >= (iconY + 1) * 16)
                 isolated = mc.getTextureManager().getDynamicTextureLocation("cogworkbridge_gui_icon",

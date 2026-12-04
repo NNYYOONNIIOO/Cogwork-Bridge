@@ -188,7 +188,10 @@ public final class PaletteBlocks {
         }
         @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing face, float x, float y, float z) {
             ItemStack held = player.getHeldItem(hand);
-            if (player.isSneaking() || !(held.getItem() instanceof ItemBlock item) || !(item.getBlock() instanceof Ladder next)) return false;
+            Item itemCandidate;
+            Block nextCandidate;
+            if (player.isSneaking() || !((itemCandidate = held.getItem()) instanceof ItemBlock) || !((nextCandidate = ((ItemBlock) itemCandidate).getBlock()) instanceof Ladder)) return false;
+            Ladder next = (Ladder) nextCandidate;
             BlockPos target = placementTarget(world, pos, state, player, held, face, next);
             if (target == null) return true;
             IBlockState placed = next.getDefaultState().withProperty(FACING, state.getValue(FACING));

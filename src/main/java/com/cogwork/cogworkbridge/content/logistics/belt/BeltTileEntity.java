@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.logistics.belt;
 
+import net.minecraft.block.Block;
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld;
 import com.cogwork.cogworkbridge.content.logistics.transport.ItemTransfer;
 import com.cogwork.cogworkbridge.content.logistics.tunnel.BrassTunnelTileEntity;
@@ -50,7 +52,54 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
     private CasingType casing = CasingType.NONE;
     private ItemStack carried = ItemStack.EMPTY;
     private final java.util.Map<Integer, TutorialItem> tutorialItems = new java.util.LinkedHashMap<>();
-    public record TutorialItem(ItemStack stack, float previous, float position, float angle, float offset) {
+    public static final class TutorialItem {
+        private final ItemStack stack;
+        private final float previous;
+        private final float position;
+        private final float angle;
+        private final float offset;
+
+        public TutorialItem(ItemStack stack, float previous, float position, float angle, float offset) {
+            this.stack = stack;
+            this.previous = previous;
+            this.position = position;
+            this.angle = angle;
+            this.offset = offset;
+        }
+
+        public ItemStack stack() { return stack; }
+        public float previous() { return previous; }
+        public float position() { return position; }
+        public float angle() { return angle; }
+        public float offset() { return offset; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof TutorialItem)) return false;
+            TutorialItem other = (TutorialItem) obj;
+            return Objects.equals(stack, other.stack)
+                    && Float.compare(previous, other.previous) == 0
+                    && Float.compare(position, other.position) == 0
+                    && Float.compare(angle, other.angle) == 0
+                    && Float.compare(offset, other.offset) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(stack);
+            result = 31 * result + Float.hashCode(previous);
+            result = 31 * result + Float.hashCode(position);
+            result = 31 * result + Float.hashCode(angle);
+            return 31 * result + Float.hashCode(offset);
+        }
+
+        @Override
+        public String toString() {
+            return "TutorialItem[stack=" + stack + ", previous=" + previous + ", position=" + position
+                    + ", angle=" + angle + ", offset=" + offset + "]";
+        }
+
         public float position(float partial) { return previous + (position - previous) * partial; }
     }
     public java.util.Collection<TutorialItem> tutorialItems() { return java.util.Collections.unmodifiableCollection(tutorialItems.values()); }
@@ -79,7 +128,38 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
     private final FanItemProcessing.Progress fanProgress = new FanItemProcessing.Progress();
     private final Map<Entity, Passenger> passengers = new IdentityHashMap<>();
 
-    private record Passenger(BlockPos contactPos, int ticksSinceCollision) { }
+    private static final class Passenger {
+        private final BlockPos contactPos;
+        private final int ticksSinceCollision;
+
+        private Passenger(BlockPos contactPos, int ticksSinceCollision) {
+            this.contactPos = contactPos;
+            this.ticksSinceCollision = ticksSinceCollision;
+        }
+
+        public BlockPos contactPos() { return contactPos; }
+        public int ticksSinceCollision() { return ticksSinceCollision; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Passenger)) return false;
+            Passenger other = (Passenger) obj;
+            return Objects.equals(contactPos, other.contactPos)
+                    && ticksSinceCollision == other.ticksSinceCollision;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(contactPos);
+            return 31 * result + ticksSinceCollision;
+        }
+
+        @Override
+        public String toString() {
+            return "Passenger[contactPos=" + contactPos + ", ticksSinceCollision=" + ticksSinceCollision + "]";
+        }
+    }
 
     public enum CasingType { NONE, ANDESITE, BRASS }
 
@@ -130,7 +210,9 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
         }
         for (int i = 0; i < length; i++) {
             BlockPos member = origin().add(step.getX() * i, step.getY() * i, step.getZ() * i);
-            if (world.getTileEntity(member) instanceof BeltTileEntity belt && belt.sameChain(controller)) {
+            TileEntity beltCandidate = world.getTileEntity(member);
+            if (beltCandidate instanceof BeltTileEntity && ((BeltTileEntity) beltCandidate).sameChain(controller)) {
+                BeltTileEntity belt = (BeltTileEntity) beltCandidate;
                 belt.color = next;
                 belt.changed();
             }
@@ -154,13 +236,15 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
     public boolean connectedTo(BeltTileEntity other) { return sameChain(other) && Math.abs(index - other.index) == 1; }
     public void trackPassenger(Entity entity) {
         if (world == null || entity instanceof EntityItem || !entity.isEntityAlive() || entity.noClip) return;
-        if (world.isRemote && (!(entity instanceof EntityPlayer player) || !player.isUser())) return;
-        if (entity instanceof EntityPlayer player && (player.isSneaking() || player.capabilities.isFlying)) return;
+        if (world.isRemote && (!(entity instanceof EntityPlayer) || !((EntityPlayer) entity).isUser())) return;
+        if (entity instanceof EntityPlayer && (((EntityPlayer) entity).isSneaking() || ((EntityPlayer) entity).capabilities.isFlying)) return;
         IBlockState state = world.getBlockState(pos);
-        if (!(state.getBlock() instanceof BeltBlock beltBlock) || !isOnBelt(entity, beltBlock, state)) return;
+        Block beltBlockCandidate = state.getBlock();
+        if (!(beltBlockCandidate instanceof BeltBlock) || !isOnBelt(entity, ((BeltBlock) beltBlockCandidate), state)) return;
         if (index != 0) {
             TileEntity controller = world.getTileEntity(origin());
-            if (controller instanceof BeltTileEntity belt && belt != this && belt.sameChain(this)) {
+            if (controller instanceof BeltTileEntity && ((BeltTileEntity) controller) != this && ((BeltTileEntity) controller).sameChain(this)) {
+                BeltTileEntity belt = (BeltTileEntity) controller;
                 belt.trackPassenger(entity, this);
             }
             return;
@@ -170,8 +254,8 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
 
     private void trackPassenger(Entity entity, BeltTileEntity contact) {
         if (world == null || entity instanceof EntityItem || !entity.isEntityAlive() || entity.noClip) return;
-        if (world.isRemote && (!(entity instanceof EntityPlayer player) || !player.isUser())) return;
-        if (entity instanceof EntityPlayer player && (player.isSneaking() || player.capabilities.isFlying)) return;
+        if (world.isRemote && (!(entity instanceof EntityPlayer) || !((EntityPlayer) entity).isUser())) return;
+        if (entity instanceof EntityPlayer && (((EntityPlayer) entity).isSneaking() || ((EntityPlayer) entity).capabilities.isFlying)) return;
         passengers.put(entity, new Passenger(contact.pos.toImmutable(), 0));
     }
     public List<BlockPos> beltNeighbors() {
@@ -335,9 +419,10 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
         if (!world.isRemote && step.getY() == 0) {
             float next = position + motion;
             TileEntity crusherTile = world.getTileEntity(pos.up());
-            if (crusherTile instanceof com.cogwork.cogworkbridge.content.kinetics.crusher.CrushingWheelControllerTileEntity crusher
-                    && crusher.isActive() && movementFacing() == world.getBlockState(pos.up()).getValue(
+            if (crusherTile instanceof com.cogwork.cogworkbridge.content.kinetics.crusher.CrushingWheelControllerTileEntity
+                    && ((com.cogwork.cogworkbridge.content.kinetics.crusher.CrushingWheelControllerTileEntity) crusherTile).isActive() && movementFacing() == world.getBlockState(pos.up()).getValue(
                     com.cogwork.cogworkbridge.content.kinetics.crusher.CrushingWheelControllerBlock.FACING)) {
+                        com.cogwork.cogworkbridge.content.kinetics.crusher.CrushingWheelControllerTileEntity crusher = (com.cogwork.cogworkbridge.content.kinetics.crusher.CrushingWheelControllerTileEntity) crusherTile;
                 float entry = motion > 0 ? .101F : .899F;
                 boolean entering = motion > 0 ? next >= entry && position < .899F : next <= entry && position > .101F;
                 if (entering) {
@@ -359,7 +444,8 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
                 // next segment's occupancy can prevent side distribution.
                 TileEntity tunnelTile = world.getTileEntity(pos.up());
                 EnumFacing travel = movementFacing();
-                if (travel != null && tunnelTile instanceof BrassTunnelTileEntity tunnel) {
+                if (travel != null && tunnelTile instanceof BrassTunnelTileEntity) {
+                    BrassTunnelTileEntity tunnel = (BrassTunnelTileEntity) tunnelTile;
                     int direction = motion > 0 ? 1 : -1;
                     if (routedDirection != direction) {
                         BrassTunnelTileEntity.Route route = tunnel.route(this, travel);
@@ -372,14 +458,15 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
                         routedDirection = direction;
                         changed();
                     }
-                } else if (travel != null && tunnelTile instanceof BeltTunnelTileEntity tunnel
-                        && tunnel.transferToSide(this, travel)) {
+                } else if (travel != null && tunnelTile instanceof BeltTunnelTileEntity
+                        && ((BeltTunnelTileEntity) tunnelTile).transferToSide(this, travel)) {
                     position = 0.5F;
                     changed();
                     return;
                 }
                 TileEntity machine = world.getTileEntity(pos.up(2));
-                if (machine instanceof TransportedItemProcessor processor) {
+                if (machine instanceof TransportedItemProcessor) {
+                    TransportedItemProcessor processor = (TransportedItemProcessor) machine;
                     position = 0.5F;
                     hold = processor.holdTransportedItem(this);
                     if (!hold) position = oldPosition;
@@ -432,7 +519,8 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
                 : step.getZ() != 0 ? (step.getZ() * sign > 0 ? EnumFacing.SOUTH : EnumFacing.NORTH)
                 : (step.getY() * sign > 0 ? EnumFacing.UP : EnumFacing.DOWN);
         TileEntity tile = world.getTileEntity(target);
-        if (tile instanceof BeltTileEntity belt) {
+        if (tile instanceof BeltTileEntity) {
+            BeltTileEntity belt = (BeltTileEntity) tile;
             ItemStack before = processingOutput;
             ItemStack rest = connectedTo(belt)
                     ? belt.insertAt(before.copy(), false, forward ? 0F : 1F)
@@ -484,7 +572,8 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
                 : step.getZ() != 0 ? (step.getZ() * sign > 0 ? EnumFacing.SOUTH : EnumFacing.NORTH)
                 : (step.getY() * sign > 0 ? EnumFacing.UP : EnumFacing.DOWN);
         TileEntity tile = world.getTileEntity(target);
-        if (tile instanceof BeltTileEntity belt && connectedTo(belt)) {
+        if (tile instanceof BeltTileEntity && connectedTo(((BeltTileEntity) tile))) {
+            BeltTileEntity belt = (BeltTileEntity) tile;
             ItemStack before = carried;
             ItemStack rest = belt.insertAt(before, false, forward ? 0 : 1);
             if (rest.getCount() == before.getCount()) return false;
@@ -499,7 +588,8 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
             belt.splitAtTunnelEntry();
             return transferFinished(outward);
         }
-        if (tile instanceof BeltTileEntity belt) {
+        if (tile instanceof BeltTileEntity) {
+            BeltTileEntity belt = (BeltTileEntity) tile;
             int count = carried.getCount();
             ItemStack rest = belt.insertFrom(outward, carried, false);
             if (rest.getCount() == count) return false;
@@ -541,19 +631,29 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
         return transferFinished(outward);
     }
     private boolean transferFinished(EnumFacing side) {
-        if (world.getTileEntity(pos.up()) instanceof BeltTunnelTileEntity tunnel) tunnel.flap(side);
+        TileEntity tunnelCandidate = world.getTileEntity(pos.up());
+        if (tunnelCandidate instanceof BeltTunnelTileEntity) {
+            BeltTunnelTileEntity tunnel = (BeltTunnelTileEntity) tunnelCandidate;
+            tunnel.flap(side);
+        }
         return true;
     }
     private void flapTunnelEntry(EnumFacing travel) {
+        TileEntity tunnelCandidate2;
         if (world != null && !world.isRemote && travel.getAxis().isHorizontal()
-                && world.getTileEntity(pos.up()) instanceof BeltTunnelTileEntity tunnel)
-            tunnel.flap(travel.getOpposite());
+                && (tunnelCandidate2 = world.getTileEntity(pos.up())) instanceof BeltTunnelTileEntity)
+            {
+                BeltTunnelTileEntity tunnel = (BeltTunnelTileEntity) tunnelCandidate2;
+                tunnel.flap(travel.getOpposite());
+            }
     }
     private void splitAtTunnelEntry() {
         if (world == null || world.isRemote || step.getY() != 0 || carried.getCount() <= 1) return;
         EnumFacing travel = movementFacing();
-        if (travel == null || !(world.getTileEntity(pos.up()) instanceof BeltTunnelTileEntity tunnel)
-                || tunnel instanceof BrassTunnelTileEntity) return;
+        TileEntity tunnelCandidate3;
+        if (travel == null || !((tunnelCandidate3 = world.getTileEntity(pos.up())) instanceof BeltTunnelTileEntity)
+                || ((BeltTunnelTileEntity) tunnelCandidate3) instanceof BrassTunnelTileEntity) return;
+        BeltTunnelTileEntity tunnel = (BeltTunnelTileEntity) tunnelCandidate3;
         // Process the incoming stack at the junction, as the upstream belt
         // inventory does, rather than waiting until it reaches the far end.
         if (tunnel.transferToSide(this, travel)) {
@@ -564,7 +664,9 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
     private void transportEntities(float motion) {
         if (Math.abs(getSpeed()) < 1) return;
         IBlockState state = world.getBlockState(pos);
-        if (!(state.getBlock() instanceof BeltBlock belt)) return;
+        Block beltCandidate2 = state.getBlock();
+        if (!(beltCandidate2 instanceof BeltBlock)) return;
+        BeltBlock belt = (BeltBlock) beltCandidate2;
         AxisAlignedBB area = new AxisAlignedBB(pos.getX(), pos.getY() - 0.25D, pos.getZ(),
                 pos.getX() + 1, pos.getY() + 2.5D, pos.getZ() + 1);
         for (Entity entity : world.getEntitiesWithinAABB(Entity.class, area)) {
@@ -579,15 +681,16 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
                 Map.Entry<Entity, Passenger> passenger = iterator.next();
                 Entity entity = passenger.getKey();
                 boolean ignored = !entity.isEntityAlive() || entity.noClip
-                        || entity instanceof EntityPlayer player && (player.isSneaking() || player.capabilities.isFlying);
+                        || entity instanceof EntityPlayer && (((EntityPlayer) entity).isSneaking() || ((EntityPlayer) entity).capabilities.isFlying);
                 Passenger info = passenger.getValue();
                 TileEntity contactTile = world.getTileEntity(info.contactPos());
-                if (ignored || !(contactTile instanceof BeltTileEntity contact)
-                        || !contact.sameChain(this)
-                        || info.ticksSinceCollision() > (contact.step.getY() == 0 ? 1 : 3)) {
+                if (ignored || !(contactTile instanceof BeltTileEntity)
+                        || !((BeltTileEntity) contactTile).sameChain(this)
+                        || info.ticksSinceCollision() > (((BeltTileEntity) contactTile).step.getY() == 0 ? 1 : 3)) {
                     iterator.remove();
                     continue;
                 }
+                BeltTileEntity contact = (BeltTileEntity) contactTile;
                 passenger.setValue(new Passenger(info.contactPos(), info.ticksSinceCollision() + 1));
                 touch(entity, motion, contact);
             }
@@ -595,7 +698,7 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
     }
     private boolean isOnBelt(Entity entity, BeltBlock belt, IBlockState state) {
         if (!entity.isEntityAlive() || entity.noClip) return false;
-        if (entity instanceof EntityPlayer player && (player.isSneaking() || player.capabilities.isFlying)) return false;
+        if (entity instanceof EntityPlayer && (((EntityPlayer) entity).isSneaking() || ((EntityPlayer) entity).capabilities.isFlying)) return false;
         double x = entity.posX - pos.getX(), z = entity.posZ - pos.getZ();
         if (x < 0 || x >= 1 || z < 0 || z >= 1) return false;
         if (step.getX() != 0 && (z < 1 / 16D || z > 15 / 16D)) return false;
@@ -606,10 +709,15 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
             if (bounds.maxX <= neighbor.getX() || bounds.minX >= neighbor.getX() + 1
                     || bounds.maxZ <= neighbor.getZ() || bounds.minZ >= neighbor.getZ() + 1
                     || !world.isBlockLoaded(neighbor)) continue;
-            if (!(world.getTileEntity(neighbor) instanceof BeltTileEntity other) || !connectedTo(other)) continue;
+            TileEntity otherCandidate = world.getTileEntity(neighbor);
+            if (!(otherCandidate instanceof BeltTileEntity) || !connectedTo(((BeltTileEntity) otherCandidate))) continue;
             IBlockState otherState = world.getBlockState(neighbor);
-            if (otherState.getBlock() instanceof BeltBlock otherBlock)
-                highest = Math.max(highest, highestSurface(otherBlock, otherState, neighbor, bounds));
+            Block otherBlockCandidate = otherState.getBlock();
+            if (otherBlockCandidate instanceof BeltBlock)
+                {
+                    BeltBlock otherBlock = (BeltBlock) otherBlockCandidate;
+                    highest = Math.max(highest, highestSurface(otherBlock, otherState, neighbor, bounds));
+                }
         }
         return highest != Double.NEGATIVE_INFINITY && bounds.minY >= highest - 0.12D
                 && bounds.minY <= highest + 0.075D;
@@ -630,7 +738,8 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
     }
 
     private void touch(Entity entity, float motion, BeltTileEntity segment) {
-        if (entity instanceof EntityItem item) {
+        if (entity instanceof EntityItem) {
+            EntityItem item = (EntityItem) entity;
             ItemStack rest = insertAt(item.getItem(), false, 0.5F);
             if (rest.isEmpty()) item.setDead();
             else item.setItem(rest);
@@ -644,15 +753,22 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
                 && (segment.index != segment.length - 1 || along <= 0);
         double vertical = onSlope && movement != 0
                 ? Math.copySign(Math.abs(movement), movement * segment.step.getY()) : 0;
-        if (onSlope && vertical > 0 && world.getBlockState(segment.pos).getBlock() instanceof BeltBlock belt) {
+        Block beltCandidate3;
+        if (onSlope && vertical > 0 && (beltCandidate3 = world.getBlockState(segment.pos).getBlock()) instanceof BeltBlock) {
+            BeltBlock belt = (BeltBlock) beltCandidate3;
             AxisAlignedBB nextBounds = entity.getEntityBoundingBox().offset(
                     segment.step.getX() * movement, 0, segment.step.getZ() * movement);
             double nextSurface = segment.highestSurface(belt, world.getBlockState(segment.pos), segment.pos, nextBounds);
             for (BlockPos neighbor : segment.beltNeighbors()) {
-                if (!(world.getTileEntity(neighbor) instanceof BeltTileEntity other) || !segment.connectedTo(other)) continue;
+                TileEntity otherCandidate2 = world.getTileEntity(neighbor);
+                if (!(otherCandidate2 instanceof BeltTileEntity) || !segment.connectedTo(((BeltTileEntity) otherCandidate2))) continue;
                 IBlockState otherState = world.getBlockState(neighbor);
-                if (otherState.getBlock() instanceof BeltBlock otherBlock)
-                    nextSurface = Math.max(nextSurface, segment.highestSurface(otherBlock, otherState, neighbor, nextBounds));
+                Block otherBlockCandidate2 = otherState.getBlock();
+                if (otherBlockCandidate2 instanceof BeltBlock)
+                    {
+                        BeltBlock otherBlock = (BeltBlock) otherBlockCandidate2;
+                        nextSurface = Math.max(nextSurface, segment.highestSurface(otherBlock, otherState, neighbor, nextBounds));
+                    }
             }
             if (nextSurface != Double.NEGATIVE_INFINITY)
                 vertical = Math.max(vertical, nextSurface - entity.getEntityBoundingBox().minY + 0.001D);
@@ -682,8 +798,12 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
             tunnelSideMask = 0;
             routedDirection = 0;
             position = previousPosition = start;
-            if (world != null && !world.isRemote && world.getTileEntity(pos.up()) instanceof BeltTunnelTileEntity tunnel)
-                tunnel.onTransportedItemsReceived(count);
+            TileEntity tunnelCandidate4;
+            if (world != null && !world.isRemote && (tunnelCandidate4 = world.getTileEntity(pos.up())) instanceof BeltTunnelTileEntity)
+                {
+                    BeltTunnelTileEntity tunnel = (BeltTunnelTileEntity) tunnelCandidate4;
+                    tunnel.onTransportedItemsReceived(count);
+                }
             changed();
         }
         return rest;

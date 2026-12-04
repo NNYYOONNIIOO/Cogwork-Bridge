@@ -8,6 +8,7 @@ import com.cogwork.cogworkbridge.registry.AllBlocks;
 import com.cogwork.cogworkbridge.registry.AllEntities;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import com.cogwork.cogworkbridge.network.ModNetwork;
+import net.minecraft.item.crafting.Ingredient;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.util.math.BlockPos;
@@ -19,6 +20,7 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
+import xy177.farmersfuturedelight.api.WorkstationRecipes.Type;
 
 public class CommonProxy implements IProxy {
     @Override public IMessage handleClientMessage(IMessage message, MessageContext context) { return null; }
@@ -107,7 +109,7 @@ public class CommonProxy implements IProxy {
     }
 
     private static void registerCookingRecipes(net.minecraft.item.Item copper) {
-        var blast = xy177.farmersfuturedelight.api.WorkstationRecipes.Type.BLASTING;
+        Type blast = xy177.farmersfuturedelight.api.WorkstationRecipes.Type.BLASTING;
         registerCooking(blast, "iron_from_crushed", net.minecraft.item.crafting.Ingredient.fromItem(AllItems.CRUSHED_RAW_IRON), new net.minecraft.item.ItemStack(net.minecraft.init.Items.IRON_INGOT), 100, .1F);
         registerCooking(blast, "gold_from_crushed", net.minecraft.item.crafting.Ingredient.fromItem(AllItems.CRUSHED_RAW_GOLD), new net.minecraft.item.ItemStack(net.minecraft.init.Items.GOLD_INGOT), 100, .1F);
         registerCooking(blast, "zinc_from_crushed", net.minecraft.item.crafting.Ingredient.fromItem(AllItems.CRUSHED_RAW_ZINC), new net.minecraft.item.ItemStack(AllItems.ZINC_INGOT), 100, .1F);
@@ -115,7 +117,7 @@ public class CommonProxy implements IProxy {
         registerCooking(blast, "zinc_from_raw", new net.minecraftforge.oredict.OreIngredient("rawZinc"), new net.minecraft.item.ItemStack(AllItems.ZINC_INGOT), 100, .7F);
         if (copper != null && copper != net.minecraft.init.Items.AIR)
             registerCooking(blast, "copper_from_crushed", net.minecraft.item.crafting.Ingredient.fromItem(AllItems.CRUSHED_RAW_COPPER), new net.minecraft.item.ItemStack(copper), 100, .1F);
-        var dough = net.minecraft.item.crafting.Ingredient.fromItem(AllItems.DOUGH);
+        Ingredient dough = net.minecraft.item.crafting.Ingredient.fromItem(AllItems.DOUGH);
         registerCooking(xy177.farmersfuturedelight.api.WorkstationRecipes.Type.SMOKING, "bread", dough, new net.minecraft.item.ItemStack(net.minecraft.init.Items.BREAD), 100, 0F);
         registerCooking(xy177.farmersfuturedelight.api.WorkstationRecipes.Type.CAMPFIRE_COOKING, "bread", dough, new net.minecraft.item.ItemStack(net.minecraft.init.Items.BREAD), 600, 0F);
     }

@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
@@ -50,7 +51,7 @@ public final class StationAssemblyPreview {
         for(String name:PARTS)for(ResourceLocation texture:model(name).getTextures())event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas=Minecraft.getMinecraft().getTextureMapBlocks();MODELS.clear();
+        TextureMap atlas=Minecraft.getMinecraft().getTextureMapBlocks();MODELS.clear();
         for(String name:PARTS)MODELS.put(name,model(name).bake(ModelRotation.X0_Y0,DefaultVertexFormats.BLOCK,
                 texture->atlas.getAtlasSprite(texture.toString())));
     }
@@ -72,9 +73,12 @@ public final class StationAssemblyPreview {
         GlStateManager.enableAlpha();GlStateManager.depthMask(true);GlStateManager.color(1,1,1,1);
         try {
             for(TileEntity tile:mc.world.loadedTileEntityList) {
-                if(!(tile instanceof RailwayTargetTile target)||!target.hasValidTarget()
-                        ||target.getDistanceSq(camera.posX,camera.posY,camera.posZ)>256D*256D)continue;
-                if(target instanceof RailwayTargetTile.Station station&&station.assembling()) {
+                if(!(tile instanceof RailwayTargetTile)||!((RailwayTargetTile) tile).hasValidTarget()
+                        ||((RailwayTargetTile) tile).getDistanceSq(camera.posX,camera.posY,camera.posZ)>256D*256D)continue;
+                RailwayTargetTile target = (RailwayTargetTile) tile;
+                Object candidateStation = target;
+                if(candidateStation instanceof RailwayTargetTile.Station&&((RailwayTargetTile.Station) candidateStation).assembling()) {
+                    RailwayTargetTile.Station station = (RailwayTargetTile.Station) candidateStation;
                     List<BlockPos> tracks=station.assemblyTracks();
                     Set<BlockPos> available=new HashSet<>(station.assemblySlots());
                     for(BlockPos rail:tracks) {
@@ -101,7 +105,9 @@ public final class StationAssemblyPreview {
     private static void selection(Minecraft mc) {
         ItemStack held=mc.player.getHeldItemMainhand();
         if(!(held.getItem() instanceof RailwayTargetItem))held=mc.player.getHeldItemOffhand();
-        if(!(held.getItem() instanceof RailwayTargetItem item))return;
+        Object candidateItem = held.getItem();
+        if(!(candidateItem instanceof RailwayTargetItem))return;
+        RailwayTargetItem item = (RailwayTargetItem) candidateItem;
         BlockPos pos=RailwayTargetItem.selectedTrack(held,mc.world);
         boolean front=RailwayTargetItem.selectedFront(held);
         if(pos==null) {

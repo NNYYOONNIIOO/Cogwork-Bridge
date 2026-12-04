@@ -55,24 +55,35 @@ public final class AnalogLeverBlock extends BlockContainer {
     @Override public boolean isFullCube(IBlockState state) { return false; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
         EnumFacing direction = connectedDirection(state);
-        return switch (direction) {
-            case UP -> new AxisAlignedBB(.25, 0, .25, .75, .625, .75);
-            case DOWN -> new AxisAlignedBB(.25, .375, .25, .75, 1, .75);
-            case NORTH -> new AxisAlignedBB(.25, .25, .375, .75, .75, 1);
-            case SOUTH -> new AxisAlignedBB(.25, .25, 0, .75, .75, .625);
-            case WEST -> new AxisAlignedBB(.375, .25, .25, 1, .75, .75);
-            case EAST -> new AxisAlignedBB(0, .25, .25, .625, .75, .75);
-        };
+        switch (direction) {
+            case UP:
+                return new AxisAlignedBB(.25, 0, .25, .75, .625, .75);
+            case DOWN:
+                return new AxisAlignedBB(.25, .375, .25, .75, 1, .75);
+            case NORTH:
+                return new AxisAlignedBB(.25, .25, .375, .75, .75, 1);
+            case SOUTH:
+                return new AxisAlignedBB(.25, .25, 0, .75, .75, .625);
+            case WEST:
+                return new AxisAlignedBB(.375, .25, .25, 1, .75, .75);
+            case EAST:
+                return new AxisAlignedBB(0, .25, .25, .625, .75, .75);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public boolean canProvidePower(IBlockState state) { return true; }
     @Override public int getWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
-        return world.getTileEntity(pos) instanceof AnalogLeverTileEntity lever ? lever.value() : 0;
+        TileEntity leverCandidate = world.getTileEntity(pos);
+        return leverCandidate instanceof AnalogLeverTileEntity ? ((AnalogLeverTileEntity) leverCandidate).value() : 0;
     }
     @Override public int getStrongPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
         return side == connectedDirection(state) ? getWeakPower(state, world, pos, side) : 0;
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof AnalogLeverTileEntity lever) {
+        TileEntity leverCandidate2;
+        if (!world.isRemote && (leverCandidate2 = world.getTileEntity(pos)) instanceof AnalogLeverTileEntity) {
+            AnalogLeverTileEntity lever = (AnalogLeverTileEntity) leverCandidate2;
             lever.change(player.isSneaking() ? -1 : 1);
             float pitch = .25F + ((lever.value() + 5F) / 15F) * .5F;
             world.playSound(null, pos, SoundEvents.BLOCK_LEVER_CLICK, SoundCategory.BLOCKS, .2F, pitch);
@@ -80,7 +91,8 @@ public final class AnalogLeverBlock extends BlockContainer {
         return true;
     }
     @Override public void randomDisplayTick(IBlockState state, World world, BlockPos pos, java.util.Random random) {
-        if (world.getTileEntity(pos) instanceof AnalogLeverTileEntity lever && lever.value() > 0 && random.nextFloat() < .25F) {
+        TileEntity leverCandidate3 = world.getTileEntity(pos);
+        if (leverCandidate3 instanceof AnalogLeverTileEntity && ((AnalogLeverTileEntity) leverCandidate3).value() > 0 && random.nextFloat() < .25F) {
             EnumFacing direction = connectedDirection(state);
             world.spawnParticle(net.minecraft.util.EnumParticleTypes.REDSTONE,
                     pos.getX() + .5D + direction.getXOffset() * .2D,
@@ -89,7 +101,8 @@ public final class AnalogLeverBlock extends BlockContainer {
         }
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (world.getTileEntity(pos) instanceof AnalogLeverTileEntity lever && lever.value() != 0) notifyOutputs(world, pos, state);
+        TileEntity leverCandidate4 = world.getTileEntity(pos);
+        if (leverCandidate4 instanceof AnalogLeverTileEntity && ((AnalogLeverTileEntity) leverCandidate4).value() != 0) notifyOutputs(world, pos, state);
         super.breakBlock(world, pos, state);
     }
     static void notifyOutputs(World world, BlockPos pos, IBlockState state) {

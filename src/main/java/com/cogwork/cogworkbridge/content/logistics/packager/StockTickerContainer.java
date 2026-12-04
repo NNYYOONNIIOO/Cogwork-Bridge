@@ -34,13 +34,19 @@ public final class StockTickerContainer extends Container {
     public ItemStackHandler display() { return display; }
     @Override public void addListener(IContainerListener listener) {
         super.addListener(listener);
-        if (listener instanceof EntityPlayerMP player) sendStock(player);
+        if (listener instanceof EntityPlayerMP) {
+            EntityPlayerMP player = (EntityPlayerMP) listener;
+            sendStock(player);
+        }
     }
     @Override public void detectAndSendChanges() {
         super.detectAndSendChanges();
         if (!world.isRemote && ++updateTimer >= 20) {
             updateTimer = 0;
-            for (IContainerListener listener : listeners) if (listener instanceof EntityPlayerMP player) sendStock(player);
+            for (IContainerListener listener : listeners) if (listener instanceof EntityPlayerMP) {
+                EntityPlayerMP player = (EntityPlayerMP) listener;
+                sendStock(player);
+            }
         }
     }
     private void sendStock(EntityPlayerMP player) {

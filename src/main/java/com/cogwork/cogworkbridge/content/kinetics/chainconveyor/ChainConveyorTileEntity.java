@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.chainconveyor;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem;
 import com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity;
 import com.cogwork.cogworkbridge.content.logistics.transport.ItemTransfer;
@@ -39,8 +40,96 @@ public final class ChainConveyorTileEntity extends KineticTileEntity {
             this.position = this.previous = position; this.reversed = reversed;
         }
     }
-    public record Geometry(Vec3d start, Vec3d end, float length, float angle, float endAngle) { }
-    private record Route(@Nullable BlockPos hop, BlockPos port, int distance, boolean wildcard) { }
+    public static final class Geometry {
+        private final Vec3d start;
+        private final Vec3d end;
+        private final float length;
+        private final float angle;
+        private final float endAngle;
+
+        public Geometry(Vec3d start, Vec3d end, float length, float angle, float endAngle) {
+            this.start = start;
+            this.end = end;
+            this.length = length;
+            this.angle = angle;
+            this.endAngle = endAngle;
+        }
+
+        public Vec3d start() { return start; }
+        public Vec3d end() { return end; }
+        public float length() { return length; }
+        public float angle() { return angle; }
+        public float endAngle() { return endAngle; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Geometry)) return false;
+            Geometry other = (Geometry) obj;
+            return Objects.equals(start, other.start)
+                    && Objects.equals(end, other.end)
+                    && Float.compare(length, other.length) == 0
+                    && Float.compare(angle, other.angle) == 0
+                    && Float.compare(endAngle, other.endAngle) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(start);
+            result = 31 * result + Objects.hashCode(end);
+            result = 31 * result + Float.hashCode(length);
+            result = 31 * result + Float.hashCode(angle);
+            return 31 * result + Float.hashCode(endAngle);
+        }
+
+        @Override
+        public String toString() {
+            return "Geometry[start=" + start + ", end=" + end + ", length=" + length + ", angle=" + angle
+                    + ", endAngle=" + endAngle + "]";
+        }
+    }
+    private static final class Route {
+        private final @Nullable BlockPos hop;
+        private final BlockPos port;
+        private final int distance;
+        private final boolean wildcard;
+
+        private Route(@Nullable BlockPos hop, BlockPos port, int distance, boolean wildcard) {
+            this.hop = hop;
+            this.port = port;
+            this.distance = distance;
+            this.wildcard = wildcard;
+        }
+
+        public @Nullable BlockPos hop() { return hop; }
+        public BlockPos port() { return port; }
+        public int distance() { return distance; }
+        public boolean wildcard() { return wildcard; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Route)) return false;
+            Route other = (Route) obj;
+            return Objects.equals(hop, other.hop)
+                    && Objects.equals(port, other.port)
+                    && distance == other.distance
+                    && wildcard == other.wildcard;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(hop);
+            result = 31 * result + Objects.hashCode(port);
+            result = 31 * result + distance;
+            return 31 * result + Boolean.hashCode(wildcard);
+        }
+
+        @Override
+        public String toString() {
+            return "Route[hop=" + hop + ", port=" + port + ", distance=" + distance + ", wildcard=" + wildcard + "]";
+        }
+    }
 
     public Set<BlockPos> connections() { return Collections.unmodifiableSet(connections.keySet()); }
     @Override public void setPos(BlockPos newPos) {
@@ -100,7 +189,9 @@ public final class ChainConveyorTileEntity extends KineticTileEntity {
         if (world == null || world.isRemote || player != null && (!world.isBlockModifiable(player, pos) || !world.isBlockModifiable(player, target))) return false;
         ItemStack material = connections.remove(target);
         if (material == null) return false;
-        if (world.isBlockLoaded(target) && world.getTileEntity(target) instanceof ChainConveyorTileEntity other) {
+        TileEntity otherCandidate;
+        if (world.isBlockLoaded(target) && (otherCandidate = world.getTileEntity(target)) instanceof ChainConveyorTileEntity) {
+            ChainConveyorTileEntity other = (ChainConveyorTileEntity) otherCandidate;
             other.removeOneWay(pos); other.topologyChanged();
         }
         dropTravelling(target);
@@ -121,7 +212,9 @@ public final class ChainConveyorTileEntity extends KineticTileEntity {
         if (world == null || world.isRemote) return;
         for (BlockPos target : new ArrayList<>(connections.keySet())) {
             ItemStack material = connections.remove(target);
-            if (world.isBlockLoaded(target) && world.getTileEntity(target) instanceof ChainConveyorTileEntity other) {
+            TileEntity otherCandidate2;
+            if (world.isBlockLoaded(target) && (otherCandidate2 = world.getTileEntity(target)) instanceof ChainConveyorTileEntity) {
+                ChainConveyorTileEntity other = (ChainConveyorTileEntity) otherCandidate2;
                 other.removeOneWay(pos); other.topologyChanged();
             }
             if (!suppressDrops) { ItemStack drop = material.copy(); drop.setCount(chainCost(pos, target)); ItemTransfer.drop(world, pos, drop); }
@@ -192,7 +285,9 @@ public final class ChainConveyorTileEntity extends KineticTileEntity {
             if (box.target != null) {
                 if (!connections.containsKey(box.target)) continue;
                 if (box.reversed != backwards && !world.isRemote) {
-                    if (!world.isBlockLoaded(box.target) || !(world.getTileEntity(box.target) instanceof ChainConveyorTileEntity other) || !other.hasCapacity()) continue;
+                    TileEntity otherCandidate3;
+                    if (!world.isBlockLoaded(box.target) || !((otherCandidate3 = world.getTileEntity(box.target)) instanceof ChainConveyorTileEntity) || !((ChainConveyorTileEntity) otherCandidate3).hasCapacity()) continue;
+                    ChainConveyorTileEntity other = (ChainConveyorTileEntity) otherCandidate3;
                     float length = geometry(box.target).length();
                     other.packages.add(new Parcel(box.item, pos, Math.max(0, length - box.position), backwards));
                     other.changed(); packages.remove(box); edited = true; continue;
@@ -203,16 +298,20 @@ public final class ChainConveyorTileEntity extends KineticTileEntity {
                     notifyObservers(box);
                     boolean received = false;
                     for (BlockPos portPos : new ArrayList<>(ports)) {
-                        if (!world.isBlockLoaded(portPos) || !(world.getTileEntity(portPos) instanceof PackagePortTileEntity port)
-                                || !pos.equals(port.chainTarget())) { ports.remove(portPos); continue; }
+                        TileEntity portCandidate;
+                        if (!world.isBlockLoaded(portPos) || !((portCandidate = world.getTileEntity(portPos)) instanceof PackagePortTileEntity)
+                                || !pos.equals(((PackagePortTileEntity) portCandidate).chainTarget())) { ports.remove(portPos); continue; }
+                        PackagePortTileEntity port = (PackagePortTileEntity) portCandidate;
                         if (box.target.equals(port.chainEnd()) && box.previous <= port.chainAngle()
                                 && box.position >= port.chainAngle() && port.acceptFromChain(box.item)) {
                             packages.remove(box); edited = true; received = true; break;
                         }
                     }
                     if (received) continue;
+                    TileEntity otherCandidate4;
                     if (box.position >= geometry.length() && world.isBlockLoaded(box.target)
-                            && world.getTileEntity(box.target) instanceof ChainConveyorTileEntity other && other.hasCapacity()) {
+                            && (otherCandidate4 = world.getTileEntity(box.target)) instanceof ChainConveyorTileEntity && ((ChainConveyorTileEntity) otherCandidate4).hasCapacity()) {
+                                ChainConveyorTileEntity other = (ChainConveyorTileEntity) otherCandidate4;
                         other.packages.add(new Parcel(box.item, null, geometry.endAngle(), backwards));
                         other.changed(); packages.remove(box); edited = true;
                     }
@@ -228,13 +327,14 @@ public final class ChainConveyorTileEntity extends KineticTileEntity {
                 if (route == null) continue;
                 if (route.hop() == null) {
                     TileEntity tile = world.isBlockLoaded(route.port()) ? world.getTileEntity(route.port()) : null;
-                    if (tile instanceof PackagePortTileEntity port && crossed(start, degrees, port.chainAngle()) && port.acceptFromChain(box.item)) {
+                    if (tile instanceof PackagePortTileEntity && crossed(start, degrees, ((PackagePortTileEntity) tile).chainAngle()) && ((PackagePortTileEntity) tile).acceptFromChain(box.item)) {
                         packages.remove(box); edited = true;
                     }
                 } else {
                     Geometry g = geometry(route.hop());
+                    TileEntity otherCandidate5;
                     if (crossed(start, degrees, g.angle()) && world.isBlockLoaded(route.hop())
-                            && world.getTileEntity(route.hop()) instanceof ChainConveyorTileEntity other && other.hasCapacity()) {
+                            && (otherCandidate5 = world.getTileEntity(route.hop())) instanceof ChainConveyorTileEntity && ((ChainConveyorTileEntity) otherCandidate5).hasCapacity()) {
                         box.target = route.hop(); box.position = box.previous = 0; box.reversed = backwards; edited = true;
                     }
                 }
@@ -253,7 +353,8 @@ public final class ChainConveyorTileEntity extends KineticTileEntity {
     private void validateConnections() {
         for (BlockPos target : new ArrayList<>(connections.keySet())) {
             if (!world.isBlockLoaded(target)) continue;
-            if (!(world.getTileEntity(target) instanceof ChainConveyorTileEntity other) || !other.connections.containsKey(pos)) {
+            TileEntity otherCandidate6 = world.getTileEntity(target);
+            if (!(otherCandidate6 instanceof ChainConveyorTileEntity) || !((ChainConveyorTileEntity) otherCandidate6).connections.containsKey(pos)) {
                 removeOneWay(target); topologyChanged();
             }
         }
@@ -270,8 +371,10 @@ public final class ChainConveyorTileEntity extends KineticTileEntity {
         while (!queue.isEmpty() && distances.size() <= 1024) {
             ChainConveyorTileEntity wheel = queue.remove(); int distance = distances.get(wheel.pos);
             for (BlockPos portPos : new ArrayList<>(wheel.ports)) {
-                if (!world.isBlockLoaded(portPos) || !(world.getTileEntity(portPos) instanceof PackagePortTileEntity port)
-                        || !wheel.pos.equals(port.chainTarget())) { wheel.ports.remove(portPos); continue; }
+                TileEntity portCandidate2;
+                if (!world.isBlockLoaded(portPos) || !((portCandidate2 = world.getTileEntity(portPos)) instanceof PackagePortTileEntity)
+                        || !wheel.pos.equals(((PackagePortTileEntity) portCandidate2).chainTarget())) { wheel.ports.remove(portPos); continue; }
+                PackagePortTileEntity port = (PackagePortTileEntity) portCandidate2;
                 if (!port.matchesIncoming(box)) continue;
                 boolean wildcard = "*".equals(port.address());
                 BlockPos hop = wheel == this && port.chainEnd() != null ? port.chainEnd() : hops.get(wheel.pos);
@@ -280,8 +383,10 @@ public final class ChainConveyorTileEntity extends KineticTileEntity {
                 if (best == null || best.wildcard() && !wildcard || best.wildcard() == wildcard && distance < best.distance()) best = candidate;
             }
             for (BlockPos next : wheel.connections.keySet()) {
+                TileEntity otherCandidate7;
                 if (distances.containsKey(next) || !world.isBlockLoaded(next)
-                        || !(world.getTileEntity(next) instanceof ChainConveyorTileEntity other) || !other.connections.containsKey(wheel.pos)) continue;
+                        || !((otherCandidate7 = world.getTileEntity(next)) instanceof ChainConveyorTileEntity) || !((ChainConveyorTileEntity) otherCandidate7).connections.containsKey(wheel.pos)) continue;
+                ChainConveyorTileEntity other = (ChainConveyorTileEntity) otherCandidate7;
                 distances.put(next, distance + 1); hops.put(next, wheel == this ? next : hops.get(wheel.pos)); queue.add(other);
             }
         }

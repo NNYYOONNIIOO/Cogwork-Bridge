@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.processing.millstone;
 
+import java.util.Objects;
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
 import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 
 import net.minecraft.block.BlockStone;
@@ -18,7 +20,7 @@ public final class MillstoneRecipes {
     @Nullable
     public static Recipe find(ItemStack input) {
         if (input.isEmpty()) return null;
-        var upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("milling", input);
+        UpstreamProcessingRecipes.Recipe upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("milling", input);
         if (upstream != null) return new Recipe(upstream.outputs().get(0).stack().copy(), upstream.duration());
         Recipe builtin = builtin(input);
         return builtin != null && RecipeControl.allow("milling", input, ItemStack.EMPTY, builtin.result()) ? builtin : null;
@@ -40,20 +42,50 @@ public final class MillstoneRecipes {
     }
 
     public static java.util.List<ItemStack> possible(ItemStack input) {
-        var upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("milling", input);
+        UpstreamProcessingRecipes.Recipe upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("milling", input);
         if (upstream == null) {
             Recipe recipe = find(input);
             return recipe == null ? java.util.Collections.emptyList() : java.util.Collections.singletonList(recipe.result().copy());
         }
         java.util.List<ItemStack> result = new java.util.ArrayList<>();
-        for (var output : upstream.outputs()) result.add(output.stack().copy());
+        for (UpstreamProcessingRecipes.Output output : upstream.outputs()) result.add(output.stack().copy());
         return result;
     }
     public static java.util.List<ItemStack> roll(ItemStack input, java.util.Random random) {
-        var upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("milling", input);
+        UpstreamProcessingRecipes.Recipe upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("milling", input);
         return upstream == null ? possible(input) : upstream.roll(random);
     }
 
-    public record Recipe(ItemStack result, int duration) {
+    public static final class Recipe {
+        private final ItemStack result;
+        private final int duration;
+
+        public Recipe(ItemStack result, int duration) {
+            this.result = result;
+            this.duration = duration;
+        }
+
+        public ItemStack result() { return result; }
+        public int duration() { return duration; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Recipe)) return false;
+            Recipe other = (Recipe) obj;
+            return Objects.equals(result, other.result)
+                    && duration == other.duration;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(this.result);
+            return 31 * result + duration;
+        }
+
+        @Override
+        public String toString() {
+            return "Recipe[result=" + result + ", duration=" + duration + "]";
+        }
     }
 }

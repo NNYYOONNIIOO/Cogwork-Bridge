@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.logistics.port;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
 import com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem;
 import com.cogwork.cogworkbridge.content.logistics.transport.ItemTransfer;
 import com.cogwork.cogworkbridge.content.equipment.clipboard.ClipboardData;
@@ -93,7 +95,8 @@ public final class PackagePortTileEntity extends TileEntity implements ITickable
         if (world == null || world.isRemote || animationTicks > 0 || !matchesIncoming(stack)
                 || !ItemHandlerHelper.insertItemStacked(inventory, stack.copy(), true).isEmpty()) return false;
         animatedPackage = stack.copy(); animatedPackage.setCount(1); sending = false; animationTicks = 10; changed();
-        if (world.getBlockState(pos).getBlock() instanceof PackagePortBlock block && block.isFrog())
+        Block blockCandidate = world.getBlockState(pos).getBlock();
+        if (blockCandidate instanceof PackagePortBlock && ((PackagePortBlock) blockCandidate).isFrog())
             com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "frogport");
         return true;
     }
@@ -101,10 +104,16 @@ public final class PackagePortTileEntity extends TileEntity implements ITickable
         bindChain(wheel, null, angle);
     }
     public void bindChain(BlockPos wheel, @Nullable BlockPos end, float position) {
+        TileEntity conveyorCandidate;
         if (world == null || world.isRemote || !world.isBlockLoaded(wheel)
-                || !(world.getTileEntity(wheel) instanceof ChainConveyorTileEntity conveyor)) return;
+                || !((conveyorCandidate = world.getTileEntity(wheel)) instanceof ChainConveyorTileEntity)) return;
+        ChainConveyorTileEntity conveyor = (ChainConveyorTileEntity) conveyorCandidate;
         if (end != null && !conveyor.connections().contains(end)) return;
-        if (chainTarget != null && world.isBlockLoaded(chainTarget) && world.getTileEntity(chainTarget) instanceof ChainConveyorTileEntity old) old.unregisterPort(pos);
+        TileEntity oldCandidate;
+        if (chainTarget != null && world.isBlockLoaded(chainTarget) && (oldCandidate = world.getTileEntity(chainTarget)) instanceof ChainConveyorTileEntity) {
+            ChainConveyorTileEntity old = (ChainConveyorTileEntity) oldCandidate;
+            old.unregisterPort(pos);
+        }
         chainTarget = wheel.toImmutable(); chainEnd = end == null ? null : end.toImmutable();
         chainAngle = end == null ? (position % 360F + 360F) % 360F : Math.max(0, Math.min(conveyor.geometry(end).length(), position));
         chainReversed = conveyor.getSpeed() < 0;
@@ -113,9 +122,11 @@ public final class PackagePortTileEntity extends TileEntity implements ITickable
     @Nullable public Vec3d chainPosition() {
         if (chainTarget == null) return null;
         if (chainEnd != null) {
+            TileEntity wheelCandidate;
             if (world == null || !world.isBlockLoaded(chainTarget)
-                    || !(world.getTileEntity(chainTarget) instanceof ChainConveyorTileEntity wheel)) return null;
-            var geometry = wheel.geometry(chainEnd);
+                    || !((wheelCandidate = world.getTileEntity(chainTarget)) instanceof ChainConveyorTileEntity)) return null;
+            ChainConveyorTileEntity wheel = (ChainConveyorTileEntity) wheelCandidate;
+            ChainConveyorTileEntity.Geometry geometry = wheel.geometry(chainEnd);
             return geometry.start().add(geometry.end().subtract(geometry.start()).scale(Math.min(1, chainAngle / Math.max(.001F, geometry.length()))));
         }
         double rad = Math.toRadians(chainAngle);
@@ -167,8 +178,8 @@ public final class PackagePortTileEntity extends TileEntity implements ITickable
             animationTicks--;
             if (sending && animationTicks == 5 && !animatedPackage.isEmpty()) {
                 TileEntity target = chainTarget != null && world.isBlockLoaded(chainTarget) ? world.getTileEntity(chainTarget) : null;
-                if (target instanceof ChainConveyorTileEntity wheel && wheel.getSpeed() != 0
-                        && (chainEnd == null ? wheel.addLoopPackage(animatedPackage, chainAngle) : wheel.addTravelPackage(animatedPackage, chainEnd, chainAngle))) animatedPackage = ItemStack.EMPTY;
+                if (target instanceof ChainConveyorTileEntity && ((ChainConveyorTileEntity) target).getSpeed() != 0
+                        && (chainEnd == null ? ((ChainConveyorTileEntity) target).addLoopPackage(animatedPackage, chainAngle) : ((ChainConveyorTileEntity) target).addTravelPackage(animatedPackage, chainEnd, chainAngle))) animatedPackage = ItemStack.EMPTY;
                 else { restoreAnimated(); animationTicks = 0; }
                 changed();
             }
@@ -178,14 +189,19 @@ public final class PackagePortTileEntity extends TileEntity implements ITickable
             }
             return;
         }
+        Block blockCandidate2;
         if (world.getTotalWorldTime() % 10 != 0
-                || !(world.getBlockState(pos).getBlock() instanceof PackagePortBlock block) || !block.isFrog()) return;
+                || !((blockCandidate2 = world.getBlockState(pos).getBlock()) instanceof PackagePortBlock) || !((PackagePortBlock) blockCandidate2).isFrog()) return;
         if (chainTarget != null && world.isBlockLoaded(chainTarget)
                 && !(world.getTileEntity(chainTarget) instanceof ChainConveyorTileEntity)) unbindChain();
-        if (chainTarget != null && world.isBlockLoaded(chainTarget) && world.getTileEntity(chainTarget) instanceof ChainConveyorTileEntity wheel) {
+        TileEntity wheelCandidate2;
+        if (chainTarget != null && world.isBlockLoaded(chainTarget) && (wheelCandidate2 = world.getTileEntity(chainTarget)) instanceof ChainConveyorTileEntity) {
+            ChainConveyorTileEntity wheel = (ChainConveyorTileEntity) wheelCandidate2;
             if (chainEnd != null && !wheel.connections().contains(chainEnd)) { unbindChain(); return; }
+            TileEntity otherCandidate;
             if (chainEnd != null && wheel.getSpeed() != 0 && (wheel.getSpeed() < 0) != chainReversed
-                    && world.isBlockLoaded(chainEnd) && world.getTileEntity(chainEnd) instanceof ChainConveyorTileEntity other) {
+                    && world.isBlockLoaded(chainEnd) && (otherCandidate = world.getTileEntity(chainEnd)) instanceof ChainConveyorTileEntity) {
+                        ChainConveyorTileEntity other = (ChainConveyorTileEntity) otherCandidate;
                 BlockPos oldTarget = chainTarget; float length = wheel.geometry(chainEnd).length();
                 wheel.unregisterPort(pos); chainTarget = chainEnd; chainEnd = oldTarget;
                 chainAngle = Math.max(0, length - chainAngle); chainReversed = !chainReversed; wheel = other; changed();
@@ -224,12 +240,20 @@ public final class PackagePortTileEntity extends TileEntity implements ITickable
         if (world == null || world.isRemote) return;
         MailboxNetwork.get(world).remove(pos);
         mailStation=null;
-        if (chainTarget != null && world.isBlockLoaded(chainTarget) && world.getTileEntity(chainTarget) instanceof ChainConveyorTileEntity wheel) wheel.unregisterPort(pos);
+        TileEntity wheelCandidate3;
+        if (chainTarget != null && world.isBlockLoaded(chainTarget) && (wheelCandidate3 = world.getTileEntity(chainTarget)) instanceof ChainConveyorTileEntity) {
+            ChainConveyorTileEntity wheel = (ChainConveyorTileEntity) wheelCandidate3;
+            wheel.unregisterPort(pos);
+        }
         if (!animatedPackage.isEmpty()) { ItemTransfer.drop(world, pos, animatedPackage); animatedPackage = ItemStack.EMPTY; }
     }
     public void unbindChain() {
         if (world == null || world.isRemote || chainTarget == null) return;
-        if (world.isBlockLoaded(chainTarget) && world.getTileEntity(chainTarget) instanceof ChainConveyorTileEntity wheel) wheel.unregisterPort(pos);
+        TileEntity wheelCandidate4;
+        if (world.isBlockLoaded(chainTarget) && (wheelCandidate4 = world.getTileEntity(chainTarget)) instanceof ChainConveyorTileEntity) {
+            ChainConveyorTileEntity wheel = (ChainConveyorTileEntity) wheelCandidate4;
+            wheel.unregisterPort(pos);
+        }
         chainTarget = null; chainEnd = null;
         if (!animatedPackage.isEmpty()) restoreAnimated();
         animationTicks = 0; changed();
@@ -242,7 +266,7 @@ public final class PackagePortTileEntity extends TileEntity implements ITickable
         markDirty();
         if (world != null && !world.isRemote) {
             if(mailStation!=null&&!applyingMail)MailboxNetwork.get(world).publish(this);
-            var state = world.getBlockState(pos);
+            IBlockState state = world.getBlockState(pos);
             world.notifyBlockUpdate(pos, state, state, 2); world.updateComparatorOutputLevel(pos, state.getBlock());
         }
     }

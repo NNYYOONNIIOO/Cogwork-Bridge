@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem;
 import com.cogwork.cogworkbridge.content.logistics.transport.ItemTransfer;
 import net.minecraft.item.ItemStack;
@@ -16,7 +17,38 @@ import java.util.UUID;
 
 /** Waits for every fragment in an order, then redistributes its contents into parcels. */
 public final class RepackagerTileEntity extends PackagerTileEntity {
-    private record Fragment(int slot, ItemStack stack) { }
+    private static final class Fragment {
+        private final int slot;
+        private final ItemStack stack;
+
+        private Fragment(int slot, ItemStack stack) {
+            this.slot = slot;
+            this.stack = stack;
+        }
+
+        public int slot() { return slot; }
+        public ItemStack stack() { return stack; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Fragment)) return false;
+            Fragment other = (Fragment) obj;
+            return slot == other.slot
+                    && Objects.equals(stack, other.stack);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = slot;
+            return 31 * result + Objects.hashCode(stack);
+        }
+
+        @Override
+        public String toString() {
+            return "Fragment[slot=" + slot + ", stack=" + stack + "]";
+        }
+    }
     @Override public boolean linked() { return false; }
 
     @Override public ItemStack acceptPackage(ItemStack parcel, boolean simulate) {

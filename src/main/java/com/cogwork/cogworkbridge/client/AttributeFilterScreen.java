@@ -24,6 +24,8 @@ import org.lwjgl.input.Mouse;
 public final class AttributeFilterScreen extends GuiContainer {
     private static final ResourceLocation FILTER = new ResourceLocation("create", "textures/gui/filters.png");
     private static final ResourceLocation INVENTORY = new ResourceLocation("create", "textures/gui/player_inventory.png");
+    private static final ResourceLocation WIDGETS = new ResourceLocation("create", "textures/gui/widgets.png");
+    private static final ResourceLocation ICONS = new ResourceLocation("create", "textures/gui/icons.png");
     private final AttributeFilterContainer filter;
     private int selection;
 
@@ -117,8 +119,6 @@ public final class AttributeFilterScreen extends GuiContainer {
     }
 
     private final class IconButton extends GuiButton {
-        private static final ResourceLocation WIDGETS = new ResourceLocation("create", "textures/gui/widgets.png");
-        private static final ResourceLocation ICONS = new ResourceLocation("create", "textures/gui/icons.png");
         private final int iconX;
         private final int iconY;
 

@@ -9,13 +9,14 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumFacing;
 
 public final class PlacardRenderer extends TileEntitySpecialRenderer<PlacardTileEntity> {
     @Override public void render(PlacardTileEntity tile, double x, double y, double z, float partial, int destroy, float alpha) {
         if (tile.getWorld() == null) return;
         ItemStack item = tile.getItem(); if (item.isEmpty()) return;
         IBlockState state = tile.getWorld().getBlockState(tile.getPos()); if (!(state.getBlock() instanceof PlacardBlock)) return;
-        var mount = state.getValue(PlacardBlock.MOUNT); var facing = state.getValue(PlacardBlock.FACING);
+        PlacardBlock.Mount mount = state.getValue(PlacardBlock.MOUNT); EnumFacing facing = state.getValue(PlacardBlock.FACING);
         Minecraft mc = Minecraft.getMinecraft(); boolean blockItem = mc.getRenderItem().getItemModelWithOverrides(item, tile.getWorld(), null).isGui3d();
         GlStateManager.pushMatrix(); GlStateManager.translate(x + .5, y + .5, z + .5);
         GlStateManager.rotate(180F + facing.getHorizontalAngle() + (mount == PlacardBlock.Mount.CEILING ? 180F : 0F), 0, 1, 0);

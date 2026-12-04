@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.redstone;
 
+import net.minecraft.tileentity.TileEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.EnumFacing;
@@ -19,9 +20,11 @@ public final class PulseDiodeConfigPacket implements IMessage {
         @Override public IMessage onMessage(PulseDiodeConfigPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
+                TileEntity diodeCandidate;
                 if (!player.world.isBlockLoaded(message.pos) || player.getDistanceSq(message.pos) > 64
                         || !player.canPlayerEdit(message.pos, EnumFacing.UP, player.getHeldItemMainhand())
-                        || !(player.world.getTileEntity(message.pos) instanceof PulseDiodeTileEntity diode)) return;
+                        || !((diodeCandidate = player.world.getTileEntity(message.pos)) instanceof PulseDiodeTileEntity)) return;
+                PulseDiodeTileEntity diode = (PulseDiodeTileEntity) diodeCandidate;
                 if (message.value == 0) diode.toggleInverted();
                 else diode.setDelay(message.value);
             });

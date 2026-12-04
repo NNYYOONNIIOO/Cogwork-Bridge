@@ -80,20 +80,25 @@ public final class ContraptionBreakOverlayRenderer {
                 drawBlockDamage(mc.getBlockRendererDispatcher(), world, pos, state, sprite);
             }
             TileEntity tile = chunk.getTileEntity(pos);
+            Object candidateBlock;
             if (state.getRenderType() == EnumBlockRenderType.ENTITYBLOCK_ANIMATED
-                    && state.getBlock() instanceof KineticBlock block
-                    && tile instanceof KineticTileEntity kinetic) {
+                    && (candidateBlock = state.getBlock()) instanceof KineticBlock
+                    && tile instanceof KineticTileEntity) {
+                        KineticBlock block = (KineticBlock) candidateBlock;
+                        KineticTileEntity kinetic = (KineticTileEntity) tile;
                 drawRotatedDamage(world, pos, state, sprite, block.getAxis(state),
                         RotatingModelRenderer.kineticAngle(kinetic, partialTicks));
             } else if (state.getBlock() instanceof CreativeMotorBlock
-                    && tile instanceof CreativeMotorTileEntity motor) {
+                    && tile instanceof CreativeMotorTileEntity) {
+                        CreativeMotorTileEntity motor = (CreativeMotorTileEntity) tile;
                 EnumFacing facing = state.getValue(CreativeMotorBlock.FACING);
                 IBlockState rotor = AllBlocks.CREATIVE_MOTOR_ROTOR.getDefaultState()
                         .withProperty(RenderPartBlock.FACING, facing);
                 drawRotatedDamage(world, pos, rotor, sprite, facing.getAxis(),
                         RotatingModelRenderer.kineticAngle(motor, partialTicks));
             } else if (state.getBlock() instanceof MechanicalBearingBlock
-                    && tile instanceof MechanicalBearingTileEntity bearing) {
+                    && tile instanceof MechanicalBearingTileEntity) {
+                        MechanicalBearingTileEntity bearing = (MechanicalBearingTileEntity) tile;
                 EnumFacing facing = state.getValue(MechanicalBearingBlock.FACING);
                 float angle = bearingAngle(bearing, partialTicks);
                 drawRotatedDamage(world, pos, AllBlocks.MECHANICAL_BEARING_ASSEMBLY
@@ -157,9 +162,9 @@ public final class ContraptionBreakOverlayRenderer {
         try {
             GlStateManager.translate(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
             switch (axis) {
-                case X -> GlStateManager.rotate(angle, 1.0F, 0.0F, 0.0F);
-                case Y -> GlStateManager.rotate(angle, 0.0F, 1.0F, 0.0F);
-                case Z -> GlStateManager.rotate(angle, 0.0F, 0.0F, 1.0F);
+                case X: GlStateManager.rotate(angle, 1.0F, 0.0F, 0.0F); break;
+                case Y: GlStateManager.rotate(angle, 0.0F, 1.0F, 0.0F); break;
+                case Z: GlStateManager.rotate(angle, 0.0F, 0.0F, 1.0F); break;
             }
             GlStateManager.translate(-0.5D, -0.5D, -0.5D);
             buffer.begin(7, DefaultVertexFormats.BLOCK);
@@ -211,8 +216,8 @@ public final class ContraptionBreakOverlayRenderer {
             return 0.0F;
         }
         Entity entity = bearing.getWorld().getEntityByID(bearing.getContraptionEntityId());
-        return entity instanceof BearingContraptionEntity contraption && contraption.hasContraptionData()
-                ? contraption.getRenderAngleFromBearing(partialTicks)
+        return entity instanceof BearingContraptionEntity && ((BearingContraptionEntity) entity).hasContraptionData()
+                ? ((BearingContraptionEntity) entity).getRenderAngleFromBearing(partialTicks)
                 : bearing.getRenderAngle(partialTicks);
     }
 }

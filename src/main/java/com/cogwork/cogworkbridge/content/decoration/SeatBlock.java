@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.decoration;
 
+import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -56,8 +57,9 @@ public final class SeatBlock extends Block {
     @Override public void onLanded(World world, Entity entity) {
         BlockPos pos = new BlockPos(entity.posX, entity.posY - .01D, entity.posZ);
         boolean occupied = !world.getEntitiesWithinAABB(SeatEntity.class, new AxisAlignedBB(pos)).isEmpty();
-        if (entity instanceof EntityLiving living && !(entity instanceof EntityShulker) && !occupied
+        if (entity instanceof EntityLiving && !(entity instanceof EntityShulker) && !occupied
                 && !entity.isRiding() && world.getBlockState(pos).getBlock() == this) {
+                    EntityLiving living = (EntityLiving) entity;
             if (!world.isRemote) {
                 SeatEntity seat = new SeatEntity(world);
                 seat.setPosition(pos.getX() + .5D, pos.getY(), pos.getZ() + .5D);
@@ -103,7 +105,10 @@ public final class SeatBlock extends Block {
 
     private static boolean mount(Entity passenger, SeatEntity seat) {
         boolean mounted = passenger.startRiding(seat, true);
-        if (mounted && passenger instanceof net.minecraft.entity.passive.EntityTameable tameable) tameable.setSitting(true);
+        if (mounted && passenger instanceof net.minecraft.entity.passive.EntityTameable) {
+            net.minecraft.entity.passive.EntityTameable tameable = (net.minecraft.entity.passive.EntityTameable) passenger;
+            tameable.setSitting(true);
+        }
         return mounted;
     }
 
@@ -141,7 +146,7 @@ public final class SeatBlock extends Block {
                                          com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption structure) {
         World world = parent.world;
         if (world.isRemote) return;
-        for (var snapshot : structure.blocks().values()) {
+        for (BearingContraption.Snapshot snapshot : structure.blocks().values()) {
             if (!(snapshot.state().getBlock() instanceof SeatBlock)) continue;
             BlockPos pos = snapshot.pos();
             BlockPos local = pos.subtract(structure.anchor());

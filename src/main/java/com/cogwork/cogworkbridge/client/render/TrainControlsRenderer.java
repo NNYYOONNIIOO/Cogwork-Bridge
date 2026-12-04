@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
@@ -60,7 +61,7 @@ public final class TrainControlsRenderer {
         for(ResourceLocation texture:openModel().getTextures())event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas=Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas=Minecraft.getMinecraft().getTextureMapBlocks();
         cover=model("cover").bake(ModelRotation.X0_Y0,DefaultVertexFormats.BLOCK,r->atlas.getAtlasSprite(r.toString()));
         lever=model("lever").bake(ModelRotation.X0_Y0,DefaultVertexFormats.BLOCK,r->atlas.getAtlasSprite(r.toString()));
         for(EnumFacing facing:EnumFacing.HORIZONTALS) {
@@ -79,22 +80,24 @@ public final class TrainControlsRenderer {
         private final IBakedModel open;
         private ControlsModel(IBakedModel closed,IBakedModel open){super(closed);this.open=open;}
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state,@Nullable EnumFacing side,long random) {
-            Boolean opened=state instanceof IExtendedBlockState extended?extended.getValue(TrainControlsBlock.OPEN):null;
+            Boolean opened=state instanceof IExtendedBlockState?((IExtendedBlockState) state).getValue(TrainControlsBlock.OPEN):null;
             return (Boolean.TRUE.equals(opened)?open:originalModel).getQuads(state,side,random);
         }
     }
 
     public void render(BearingContraptionEntity body,MobileChunkClient chunk,float partial) {
-        if(MinecraftForgeClient.getRenderPass()==1||!(body.getMountedCart() instanceof RailwayCarriageEntity carriage)
+        Object candidateCarriage;
+        if(MinecraftForgeClient.getRenderPass()==1||!((candidateCarriage = body.getMountedCart()) instanceof RailwayCarriageEntity)
                 ||body.getContraption()==null)return;
+        RailwayCarriageEntity carriage = (RailwayCarriageEntity) candidateCarriage;
         Controls cached=controls.computeIfAbsent(body,key->new Controls());
-        var structure=body.getContraption();
+        BearingContraption structure=body.getContraption();
         if(cached.structure!=structure||cached.version!=structure.contentVersion()||!body.getAnchor().equals(cached.anchor)) {
             cached.structure=structure;cached.version=structure.contentVersion();cached.anchor=body.getAnchor();
             Map<BlockPos,Part> previous=new HashMap<>();
             for(Part part:cached.parts)previous.put(part.pos,part);
             cached.parts.clear();
-            for(var snapshot:structure.blocks().values()) {
+            for(BearingContraption.Snapshot snapshot:structure.blocks().values()) {
                 BlockPos pos=body.localPos(snapshot);
                 if(chunk.getBlockState(pos).getBlock() instanceof TrainControlsBlock)
                     cached.parts.add(previous.getOrDefault(pos,new Part(pos)));

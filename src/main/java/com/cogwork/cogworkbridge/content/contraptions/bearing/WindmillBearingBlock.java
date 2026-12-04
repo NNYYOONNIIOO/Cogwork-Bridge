@@ -13,7 +13,9 @@ public final class WindmillBearingBlock extends MechanicalBearingBlock {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.isSneaking() || !player.getHeldItem(hand).isEmpty()) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof WindmillBearingTileEntity windmill) {
+        TileEntity windmillCandidate;
+        if (!world.isRemote && (windmillCandidate = world.getTileEntity(pos)) instanceof WindmillBearingTileEntity) {
+            WindmillBearingTileEntity windmill = (WindmillBearingTileEntity) windmillCandidate;
             if (windmill.isAssembled()) windmill.requestDisassemble(); else windmill.requestAssemble();
         }
         return true;

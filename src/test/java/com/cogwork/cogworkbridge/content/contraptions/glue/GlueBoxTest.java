@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.glue;
 
+import com.google.common.collect.ImmutableSet;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashSet;
@@ -17,7 +18,7 @@ class GlueBoxTest {
     void minimizedGlueBoxKeepsItsOuterRangeWhenCapturedBlocksAreDisconnected() {
         GlueBox glue = GlueBox.span(
                 new GridPos(0, 0, 0), new GridPos(2, 0, 0));
-        Set<GridPos> occupied = Set.of(
+        Set<GridPos> occupied = ImmutableSet.of(
                 new GridPos(0, 0, 0), new GridPos(2, 0, 0));
 
         GlueBox minimized = glue.minimizeTo(occupied);
@@ -29,7 +30,7 @@ class GlueBoxTest {
     void airCellsCannotBridgeDetachedBlocks() {
         GlueBox box = GlueBox.span(
                 new GridPos(0, 0, 0), new GridPos(2, 0, 0));
-        Set<GridPos> connected = Set.of(
+        Set<GridPos> connected = ImmutableSet.of(
                 new GridPos(0, 0, 0), new GridPos(2, 0, 0));
 
         Set<GridPos> selection = box.connectedGroup(
@@ -42,7 +43,7 @@ class GlueBoxTest {
     void minimizingAPersistedAirGapKeepsTheAirSlotForLaterPlacement() {
         GlueBox glue = GlueBox.span(
                 new GridPos(0, 0, 0), new GridPos(2, 0, 0));
-        Set<GridPos> occupied = Set.of(
+        Set<GridPos> occupied = ImmutableSet.of(
                 new GridPos(0, 0, 0), new GridPos(2, 0, 0));
 
         GlueBox minimized = glue.minimizeTo(occupied);
@@ -84,7 +85,7 @@ class GlueBoxTest {
     @Test
     void diagonalNeighboursAreNotPartOfTheSelectionGroup() {
         GlueBox box = GlueBox.span(new GridPos(0, 0, 0), new GridPos(1, 1, 1));
-        Set<GridPos> solid = Set.of(new GridPos(0, 0, 0), new GridPos(1, 1, 1));
+        Set<GridPos> solid = ImmutableSet.of(new GridPos(0, 0, 0), new GridPos(1, 1, 1));
 
         assertTrue(box.connectedGroup(new GridPos(0, 0, 0),
                 new GridPos(1, 1, 1), solid::contains).isEmpty());

@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityMinecart;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.decoration.SeatEntity;
 import com.cogwork.cogworkbridge.registry.ModCreativeTab;
@@ -28,9 +30,13 @@ public final class TrainScheduleItem extends Item {
         net.minecraft.client.Minecraft.getMinecraft().displayGuiScreen(new com.cogwork.cogworkbridge.client.TrainScheduleScreen());
     }
     @Override public boolean itemInteractionForEntity(ItemStack stack,EntityPlayer player,EntityLivingBase target,EnumHand hand) {
-        if(player.isSpectator()||player.getCooldownTracker().hasCooldown(this)||!(target.getRidingEntity() instanceof SeatEntity seat))return false;
+        Entity seatCandidate;
+        if(player.isSpectator()||player.getCooldownTracker().hasCooldown(this)||!((seatCandidate = target.getRidingEntity()) instanceof SeatEntity))return false;
+        SeatEntity seat = (SeatEntity) seatCandidate;
         BearingContraptionEntity body=seat.getBoundContraption();
-        if(body==null||!(body.getMountedCart() instanceof RailwayCarriageEntity carriage))return false;
+        EntityMinecart carriageCandidate;
+        if(body==null||!((carriageCandidate = body.getMountedCart()) instanceof RailwayCarriageEntity))return false;
+        RailwayCarriageEntity carriage = (RailwayCarriageEntity) carriageCandidate;
         if(player.world.isRemote)return true;
         if(!carriage.validConductorSeat(seat)) {
             if(!player.world.isRemote)player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation("cogworkbridge.schedule.non_controlling_seat"),true);

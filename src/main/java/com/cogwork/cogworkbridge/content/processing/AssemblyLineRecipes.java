@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.processing;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import net.minecraft.init.Items;
@@ -22,16 +23,170 @@ public final class AssemblyLineRecipes {
 
     public enum Kind { PRECISION, STURDY_SHEET, TRACK }
     public enum Operation { DEPLOY, FILL, PRESS }
-    public record Step(Operation operation, List<ItemStack> items, @Nullable FluidStack fluid) { }
-    public record Output(ItemStack stack, float chance) { }
-    public record Recipe(Kind kind, List<ItemStack> input, ItemStack transitional,
-                         List<Step> steps, int loops, List<Output> outputs) { }
-    public record Progress(Kind kind, int completed, int total) { }
+    public static final class Step {
+        private final Operation operation;
+        private final List<ItemStack> items;
+        private final @Nullable FluidStack fluid;
+
+        public Step(Operation operation, List<ItemStack> items, @Nullable FluidStack fluid) {
+            this.operation = operation;
+            this.items = items;
+            this.fluid = fluid;
+        }
+
+        public Operation operation() { return operation; }
+        public List<ItemStack> items() { return items; }
+        public @Nullable FluidStack fluid() { return fluid; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Step)) return false;
+            Step other = (Step) obj;
+            return Objects.equals(operation, other.operation)
+                    && Objects.equals(items, other.items)
+                    && Objects.equals(fluid, other.fluid);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(operation);
+            result = 31 * result + Objects.hashCode(items);
+            return 31 * result + Objects.hashCode(fluid);
+        }
+
+        @Override
+        public String toString() {
+            return "Step[operation=" + operation + ", items=" + items + ", fluid=" + fluid + "]";
+        }
+    }
+    public static final class Output {
+        private final ItemStack stack;
+        private final float chance;
+
+        public Output(ItemStack stack, float chance) {
+            this.stack = stack;
+            this.chance = chance;
+        }
+
+        public ItemStack stack() { return stack; }
+        public float chance() { return chance; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Output)) return false;
+            Output other = (Output) obj;
+            return Objects.equals(stack, other.stack)
+                    && Float.compare(chance, other.chance) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(stack);
+            return 31 * result + Float.hashCode(chance);
+        }
+
+        @Override
+        public String toString() {
+            return "Output[stack=" + stack + ", chance=" + chance + "]";
+        }
+    }
+    public static final class Recipe {
+        private final Kind kind;
+        private final List<ItemStack> input;
+        private final ItemStack transitional;
+        private final List<Step> steps;
+        private final int loops;
+        private final List<Output> outputs;
+
+        public Recipe(Kind kind, List<ItemStack> input, ItemStack transitional, List<Step> steps, int loops, List<Output> outputs) {
+            this.kind = kind;
+            this.input = input;
+            this.transitional = transitional;
+            this.steps = steps;
+            this.loops = loops;
+            this.outputs = outputs;
+        }
+
+        public Kind kind() { return kind; }
+        public List<ItemStack> input() { return input; }
+        public ItemStack transitional() { return transitional; }
+        public List<Step> steps() { return steps; }
+        public int loops() { return loops; }
+        public List<Output> outputs() { return outputs; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Recipe)) return false;
+            Recipe other = (Recipe) obj;
+            return Objects.equals(kind, other.kind)
+                    && Objects.equals(input, other.input)
+                    && Objects.equals(transitional, other.transitional)
+                    && Objects.equals(steps, other.steps)
+                    && loops == other.loops
+                    && Objects.equals(outputs, other.outputs);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(kind);
+            result = 31 * result + Objects.hashCode(input);
+            result = 31 * result + Objects.hashCode(transitional);
+            result = 31 * result + Objects.hashCode(steps);
+            result = 31 * result + loops;
+            return 31 * result + Objects.hashCode(outputs);
+        }
+
+        @Override
+        public String toString() {
+            return "Recipe[kind=" + kind + ", input=" + input + ", transitional=" + transitional + ", steps=" + steps
+                    + ", loops=" + loops + ", outputs=" + outputs + "]";
+        }
+    }
+    public static final class Progress {
+        private final Kind kind;
+        private final int completed;
+        private final int total;
+
+        public Progress(Kind kind, int completed, int total) {
+            this.kind = kind;
+            this.completed = completed;
+            this.total = total;
+        }
+
+        public Kind kind() { return kind; }
+        public int completed() { return completed; }
+        public int total() { return total; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Progress)) return false;
+            Progress other = (Progress) obj;
+            return Objects.equals(kind, other.kind)
+                    && completed == other.completed
+                    && total == other.total;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(kind);
+            result = 31 * result + completed;
+            return 31 * result + total;
+        }
+
+        @Override
+        public String toString() {
+            return "Progress[kind=" + kind + ", completed=" + completed + ", total=" + total + "]";
+        }
+    }
 
     public static List<Recipe> all() {
         List<Recipe> result = new ArrayList<>();
         for (Recipe recipe : builtins()) if (ScriptedAssemblyRecipes.allowBuiltin(recipe.kind())) result.add(recipe);
-        for (var line : ScriptedAssemblyRecipes.all()) result.add(line.display());
+        for (ScriptedAssemblyRecipes.Line line : ScriptedAssemblyRecipes.all()) result.add(line.display());
         return result;
     }
     public static List<Recipe> builtins() {

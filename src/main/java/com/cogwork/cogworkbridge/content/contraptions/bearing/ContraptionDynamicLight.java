@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import com.google.common.collect.ImmutableMap;
 import com.cogwork.cogworkbridge.Reference;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.EnumSkyBlock;
@@ -28,10 +29,12 @@ public final class ContraptionDynamicLight {
 
     public static int combineRawLight(int vanilla, Object world, Object pos,
                                       Object type) {
-        if (!(world instanceof World realWorld) || !(pos instanceof BlockPos blockPos)
+        if (!(world instanceof World) || !(pos instanceof BlockPos)
                 || type != EnumSkyBlock.BLOCK) {
             return vanilla;
         }
+        World realWorld = (World) world;
+        BlockPos blockPos = (BlockPos) pos;
         synchronized (WORLDS) {
             Sources sources = WORLDS.get(realWorld);
             return sources == null ? vanilla
@@ -145,7 +148,7 @@ public final class ContraptionDynamicLight {
                 }
             }
         }
-        for (BearingContraptionEntity owner : removed) update(owner, Map.of());
+        for (BearingContraptionEntity owner : removed) update(owner, ImmutableMap.of());
         flushPending(world, Integer.MAX_VALUE);
     }
 
@@ -158,7 +161,7 @@ public final class ContraptionDynamicLight {
             if (sources == null) return;
             owners = new HashSet<>(sources.owners.keySet());
         }
-        for (BearingContraptionEntity owner : owners) update(owner, Map.of());
+        for (BearingContraptionEntity owner : owners) update(owner, ImmutableMap.of());
         flushPending(world, Integer.MAX_VALUE);
         synchronized (WORLDS) {
             WORLDS.remove(world);

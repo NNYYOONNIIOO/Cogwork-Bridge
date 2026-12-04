@@ -33,7 +33,11 @@ public final class LargeWaterWheelBlock extends KineticBlock {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
         ItemStack stack = player.getHeldItem(hand);
         if (stack.getItem() != Item.getItemFromBlock(Blocks.PLANKS)) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof LargeWaterWheelTileEntity wheel) wheel.setWood(stack.getMetadata());
+        TileEntity wheelCandidate;
+        if (!world.isRemote && (wheelCandidate = world.getTileEntity(pos)) instanceof LargeWaterWheelTileEntity) {
+            LargeWaterWheelTileEntity wheel = (LargeWaterWheelTileEntity) wheelCandidate;
+            wheel.setWood(stack.getMetadata());
+        }
         return true;
     }
     @Override public void onBlockAdded(World world, BlockPos pos, IBlockState state) {
@@ -65,7 +69,16 @@ public final class LargeWaterWheelBlock extends KineticBlock {
         }
     }
     static BlockPos offset(EnumFacing.Axis axis, int a, int b) {
-        return switch (axis) { case X -> new BlockPos(0, a, b); case Y -> new BlockPos(a, 0, b); case Z -> new BlockPos(a, b, 0); };
+        switch (axis) {
+            case X:
+                return new BlockPos(0, a, b);
+            case Y:
+                return new BlockPos(a, 0, b);
+            case Z:
+                return new BlockPos(a, b, 0);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
         if (!world.isRemote) {

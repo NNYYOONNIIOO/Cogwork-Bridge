@@ -44,10 +44,11 @@ public final class ContraptionSnapshotPacket implements IMessage {
                     return;
                 }
                 net.minecraft.entity.Entity entity = world.getEntityByID(message.entityId);
-                if (!(entity instanceof BearingContraptionEntity bearingEntity)) {
+                if (!(entity instanceof BearingContraptionEntity)) {
                     BearingContraptionEntity.queueClientSnapshot(message.entityId, message.snapshot);
                     return;
                 }
+                BearingContraptionEntity bearingEntity = (BearingContraptionEntity) entity;
                 bearingEntity.acceptClientSnapshot(message.snapshot);
             });
             return null;

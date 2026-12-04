@@ -18,9 +18,11 @@ public final class GearboxRenderer extends TileEntitySpecialRenderer<GearboxTile
                        float partialTicks, int destroyStage, float alpha) {
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof GearboxBlock gearbox)) {
+        Object candidateGearbox = state.getBlock();
+        if (!(candidateGearbox instanceof GearboxBlock)) {
             return;
         }
+        GearboxBlock gearbox = (GearboxBlock) candidateGearbox;
         BlockPos renderPos = tile.getContraptionRenderPos() != null
                 ? tile.getContraptionRenderPos() : tile.getPos();
         float angle = RotatingModelRenderer.kineticAngle(tile, partialTicks);

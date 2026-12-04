@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.fluids.whistle;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity;
 import com.cogwork.cogworkbridge.core.CogworkTileEntity;
@@ -19,7 +20,11 @@ public final class SteamWhistleTileEntity extends CogworkTileEntity implements I
     public void cycleSize() { size=(size+1)%3;changed(); }
     public void extend() {
         for(int i=1;i<=6;i++) { BlockPos p=pos.up(i);
-            if(world.getTileEntity(p) instanceof WhistleExtensionTileEntity e) { if(!e.isDouble()){e.setDouble();changed();return;} continue; }
+            TileEntity eCandidate = world.getTileEntity(p);
+            if(eCandidate instanceof WhistleExtensionTileEntity) {
+                WhistleExtensionTileEntity e = (WhistleExtensionTileEntity) eCandidate;
+                if(!e.isDouble()){e.setDouble();changed();return;} continue;
+            }
             if(!world.getBlockState(p).getBlock().isReplaceable(world,p)) return;
             world.setBlockState(p,AllBlocks.STEAM_WHISTLE_EXTENSION.getDefaultState(),3);changed();return;
         }
@@ -31,10 +36,13 @@ public final class SteamWhistleTileEntity extends CogworkTileEntity implements I
         animation = sounding ? animation + (1F - animation) * .5F : Math.max(0F, animation - .4F);
         if(world.isRemote) { CogworkBridge.proxy.updateWhistleAudio(this); if(sounding && world.getTotalWorldTime()%8==0) world.spawnParticle(net.minecraft.util.EnumParticleTypes.CLOUD,pos.getX()+.5,pos.getY()+.8,pos.getZ()+.5,0,.05,0); return; }
         if(!(world.getBlockState(pos).getBlock() instanceof SteamWhistleBlock))return;
-        int p=0; for(int i=1;i<=6;i++) { if(!(world.getTileEntity(pos.up(i)) instanceof WhistleExtensionTileEntity e))break;p+=e.isDouble()?2:1;if(!e.isDouble())break; }
+        int p=0; for(int i=1;i<=6;i++) { TileEntity eCandidate2 = world.getTileEntity(pos.up(i));
+        if(!(eCandidate2 instanceof WhistleExtensionTileEntity))break;
+        WhistleExtensionTileEntity e = (WhistleExtensionTileEntity) eCandidate2;p+=e.isDouble()?2:1;if(!e.isDouble())break; }
         EnumFacing support=SteamWhistleBlock.attachedDirection(world.getBlockState(pos));
         boolean nextPower=world.isBlockPowered(pos);
-        boolean next=nextPower && world.getTileEntity(pos.offset(support)) instanceof FluidTankTileEntity tank && tank.isBoiler() && tank.hasBoilerHeat();
+        TileEntity tankCandidate;
+        boolean next=nextPower && (tankCandidate = world.getTileEntity(pos.offset(support))) instanceof FluidTankTileEntity && ((FluidTankTileEntity) tankCandidate).isBoiler() && ((FluidTankTileEntity) tankCandidate).hasBoilerHeat();
         boolean started = next && !sounding;
         if(next!=sounding || powered!=nextPower || pitch!=p) { sounding=next;powered=nextPower;pitch=p;changed(); }
         if (started)

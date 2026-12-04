@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
@@ -51,7 +52,8 @@ public class BacktankItem extends DivingGearItem {
         int previous = getAir(stack);
         int remaining = Math.max(0, previous - Math.max(0, amount));
         setAir(stack, remaining);
-        if (entity.world.isRemote || !(entity instanceof net.minecraft.entity.player.EntityPlayerMP player)) return;
+        if (entity.world.isRemote || !(entity instanceof net.minecraft.entity.player.EntityPlayerMP)) return;
+        net.minecraft.entity.player.EntityPlayerMP player = (net.minecraft.entity.player.EntityPlayerMP) entity;
         boolean low = previous > maxAir(stack) / 10 && remaining <= maxAir(stack) / 10;
         boolean depleted = previous > 1 && remaining <= 1;
         if (low || depleted) {
@@ -92,7 +94,11 @@ public class BacktankItem extends DivingGearItem {
         if (world.isRemote) return EnumActionResult.SUCCESS;
         IBlockState state = block.getStateForPlacement(world, target, facing, hitX, hitY, hitZ, 0, player);
         if (!world.setBlockState(target, state, 3)) return EnumActionResult.FAIL;
-        if (world.getTileEntity(target) instanceof BacktankTileEntity tank) tank.setFromItem(stack);
+        TileEntity tankCandidate = world.getTileEntity(target);
+        if (tankCandidate instanceof BacktankTileEntity) {
+            BacktankTileEntity tank = (BacktankTileEntity) tankCandidate;
+            tank.setFromItem(stack);
+        }
         if (!player.capabilities.isCreativeMode) stack.shrink(1);
         return EnumActionResult.SUCCESS;
     }

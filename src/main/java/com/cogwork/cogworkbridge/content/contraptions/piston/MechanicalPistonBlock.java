@@ -45,8 +45,13 @@ public final class MechanicalPistonBlock extends KineticBlock {
         return new ExtendedBlockState(this, new IProperty<?>[]{FACING, AXIS_ALONG_FIRST}, new IUnlistedProperty<?>[]{VISUAL_STATE});
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess access, BlockPos pos) {
-        if (state instanceof IExtendedBlockState extended && access.getTileEntity(pos) instanceof MechanicalPistonTileEntity piston)
-            return extended.withProperty(VISUAL_STATE, piston.visualState());
+        TileEntity pistonCandidate;
+        if (state instanceof IExtendedBlockState && (pistonCandidate = access.getTileEntity(pos)) instanceof MechanicalPistonTileEntity)
+            {
+                IExtendedBlockState extended = (IExtendedBlockState) state;
+                MechanicalPistonTileEntity piston = (MechanicalPistonTileEntity) pistonCandidate;
+                return extended.withProperty(VISUAL_STATE, piston.visualState());
+            }
         return state;
     }
     @Override public IBlockState getStateFromMeta(int meta) {
@@ -83,8 +88,10 @@ public final class MechanicalPistonBlock extends KineticBlock {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.isSneaking()) return false;
         net.minecraft.item.ItemStack held = player.getHeldItem(hand);
+        TileEntity pistonCandidate2;
         if (!sticky && held.getItem() == net.minecraft.init.Items.SLIME_BALL && side == state.getValue(FACING)
-                && world.getTileEntity(pos) instanceof MechanicalPistonTileEntity piston && piston.visualState() == 0) {
+                && (pistonCandidate2 = world.getTileEntity(pos)) instanceof MechanicalPistonTileEntity && ((MechanicalPistonTileEntity) pistonCandidate2).visualState() == 0) {
+                    MechanicalPistonTileEntity piston = (MechanicalPistonTileEntity) pistonCandidate2;
             if (!world.isRemote) {
                 net.minecraft.nbt.NBTTagCompound data = piston.writeToNBT(new net.minecraft.nbt.NBTTagCompound());
                 IBlockState replacement = com.cogwork.cogworkbridge.registry.AllBlocks.STICKY_MECHANICAL_PISTON.getDefaultState()
@@ -98,20 +105,33 @@ public final class MechanicalPistonBlock extends KineticBlock {
             return true;
         }
         if (!held.isEmpty()) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof MechanicalPistonTileEntity piston) piston.requestAssembly();
+        TileEntity pistonCandidate3;
+        if (!world.isRemote && (pistonCandidate3 = world.getTileEntity(pos)) instanceof MechanicalPistonTileEntity) {
+            MechanicalPistonTileEntity piston = (MechanicalPistonTileEntity) pistonCandidate3;
+            piston.requestAssembly();
+        }
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof MechanicalPistonTileEntity piston) piston.disassemble(true);
+        TileEntity pistonCandidate4;
+        if (!world.isRemote && (pistonCandidate4 = world.getTileEntity(pos)) instanceof MechanicalPistonTileEntity) {
+            MechanicalPistonTileEntity piston = (MechanicalPistonTileEntity) pistonCandidate4;
+            piston.disassemble(true);
+        }
         super.breakBlock(world, pos, state);
     }
     @Override public void onBlockHarvested(World world, BlockPos pos, IBlockState state, EntityPlayer player) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof MechanicalPistonTileEntity piston
-                && piston.disassemble(true)) PistonPoleBlock.dismantleFromBase(world, pos, state, player);
+        TileEntity pistonCandidate5;
+        if (!world.isRemote && (pistonCandidate5 = world.getTileEntity(pos)) instanceof MechanicalPistonTileEntity
+                && ((MechanicalPistonTileEntity) pistonCandidate5).disassemble(true)) PistonPoleBlock.dismantleFromBase(world, pos, state, player);
         super.onBlockHarvested(world, pos, state, player);
     }
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, net.minecraft.block.Block block, BlockPos fromPos) {
         super.neighborChanged(state, world, pos, block, fromPos);
-        if (!world.isRemote && world.getTileEntity(pos) instanceof MechanicalPistonTileEntity piston) piston.requestAssembly();
+        TileEntity pistonCandidate6;
+        if (!world.isRemote && (pistonCandidate6 = world.getTileEntity(pos)) instanceof MechanicalPistonTileEntity) {
+            MechanicalPistonTileEntity piston = (MechanicalPistonTileEntity) pistonCandidate6;
+            piston.requestAssembly();
+        }
     }
 }

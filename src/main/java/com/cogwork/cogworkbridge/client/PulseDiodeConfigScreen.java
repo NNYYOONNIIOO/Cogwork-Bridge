@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.input.Keyboard;
@@ -15,13 +14,13 @@ import java.io.IOException;
 
 /** Three upstream units: ticks, seconds and minutes; release to confirm. */
 public final class PulseDiodeConfigScreen extends GuiScreen {
-    private static final ResourceLocation SETTINGS = new ResourceLocation("create", "textures/gui/value_settings.png");
     private final BlockPos pos;
     private int row, value, initialX, initialY;
     private boolean moved, finished;
     public PulseDiodeConfigScreen(BlockPos pos) {
         this.pos = pos.toImmutable();
-        int delay = Minecraft.getMinecraft().world.getTileEntity(pos) instanceof PulseDiodeTileEntity tile ? tile.getDelay() : 2;
+        Object candidateTile = Minecraft.getMinecraft().world.getTileEntity(pos);
+        int delay = candidateTile instanceof PulseDiodeTileEntity ? ((PulseDiodeTileEntity) candidateTile).getDelay() : 2;
         row = delay > 1200 ? 2 : delay > 60 ? 1 : 0;
         value = Math.max(1, Math.min(60, delay / multiplier(row)));
     }
@@ -36,8 +35,9 @@ public final class PulseDiodeConfigScreen extends GuiScreen {
     @Override public void initGui() {
         int x = coordinate(value);
         int y = top() + 23 + row * 11 + 5;
-        Mouse.setCursorPosition(x * mc.displayWidth / Math.max(1, width), y * mc.displayHeight / Math.max(1, height));
-        Mouse.poll(); initialX = Mouse.getX() * width / Math.max(1, mc.displayWidth); initialY = height - 1 - Mouse.getY() * height / Math.max(1, mc.displayHeight);
+        ValueSettingsRender.warpCursor(mc, width, height, x, y);
+        initialX = Mouse.getX() * width / Math.max(1, mc.displayWidth);
+        initialY = height - 1 - Mouse.getY() * height / Math.max(1, mc.displayHeight);
     }
     private void select(int x, int y) {
         if (!moved && x == initialX && y == initialY) return;
@@ -72,39 +72,38 @@ public final class PulseDiodeConfigScreen extends GuiScreen {
         int wheel = Mouse.getEventDWheel();
         if (wheel == 0) return;
         value = Math.max(0, Math.min(60, value + (wheel > 0 ? 1 : -1) * (isShiftKeyDown() ? 10 : 1)));
-        Mouse.setCursorPosition(coordinate(value) * mc.displayWidth / Math.max(1, width),
-                (top() + 28 + row * 11) * mc.displayHeight / Math.max(1, height));
+        ValueSettingsRender.warpCursor(mc, width, height, coordinate(value), top() + 28 + row * 11);
         moved = true;
     }
     @Override public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         select(mouseX, mouseY);
-        GlStateManager.color(1, 1, 1, 1); GlStateManager.enableBlend();
-        mc.getTextureManager().bindTexture(SETTINGS);
+        ValueSettingsRender.begin(mc);
         drawScaledCustomSizeModalRect(left(), top(), 80, 9, 1, 1, 238, 88, 256, 256);
         String title = I18n.format("gui.cogworkbridge.pulse.interval");
         fontRenderer.drawString(title, left() + (238 - fontRenderer.getStringWidth(title)) / 2, top() + 7, 0xdddddd);
         String hint = I18n.format("gui.cogworkbridge.kinetic.release_to_confirm", mc.gameSettings.keyBindUseItem.getDisplayName());
         fontRenderer.drawString(hint, left() + (238 - fontRenderer.getStringWidth(hint)) / 2, top() + 68, 0xdddddd);
+        ValueSettingsRender.bind(mc);
         frame(left() + 1, top() + 20, 69, 38);
         frame(left() + 70, top() + 20, 159, 38);
         String[] labels = {I18n.format("gui.cogworkbridge.pulse.ticks"), I18n.format("gui.cogworkbridge.pulse.seconds"), I18n.format("gui.cogworkbridge.pulse.minutes")};
         for (int i = 0; i < 3; i++) {
             int y = top() + 23 + i * 11;
-            mc.getTextureManager().bindTexture(SETTINGS);
             drawScaledCustomSizeModalRect(left() + 4, y, 0, 31, 161, 11, 64, 11, 256, 256);
             drawScaledCustomSizeModalRect(left() + 74, y + 1, 7, 0, 249, 8, 150, 8, 256, 256);
             for (int milestone = 0; milestone <= 60; milestone += 10)
                 drawTexturedModalRect(coordinate(milestone) - 3, y + 1, 0, 0, 7, 8);
             fontRenderer.drawString(labels[i], left() + 7, y + 1, 0x442000);
+            ValueSettingsRender.bind(mc);
         }
         int x = coordinate(value);
         String text = row == 0 ? Math.max(2, value) + "t" : row == 1 ? "0:" + (value < 10 ? "0" : "") + Math.max(1, value) : Math.max(1, value) + ":00";
         int cursorWidth = fontRenderer.getStringWidth(text) + 4, cursorLeft = x - cursorWidth / 2, cursorTop = top() + 21 + row * 11;
-        mc.getTextureManager().bindTexture(SETTINGS);
         drawTexturedModalRect(cursorLeft - 3, cursorTop, 0, 9, 3, 14);
         drawScaledCustomSizeModalRect(cursorLeft, cursorTop, 4, 9, 56, 14, cursorWidth, 14, 256, 256);
         drawTexturedModalRect(cursorLeft + cursorWidth, cursorTop, 61, 9, 3, 14);
         fontRenderer.drawString(text, cursorLeft + 2, cursorTop + 3, 0x442000);
+        GlStateManager.color(1, 1, 1, 1);
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
     private void frame(int x, int y, int w, int h) {

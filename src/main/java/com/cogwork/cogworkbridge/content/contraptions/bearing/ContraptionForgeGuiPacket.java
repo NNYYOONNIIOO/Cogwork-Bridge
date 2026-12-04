@@ -42,7 +42,8 @@ public final class ContraptionForgeGuiPacket implements IMessage {
                 if (mc.world == null || mc.player == null) return;
                 Entity candidate = mc.world.getEntityByID(message.entityId);
                 ModContainer owner = Loader.instance().getIndexedModList().get(message.modId);
-                if (!(candidate instanceof BearingContraptionEntity entity) || owner == null) return;
+                if (!(candidate instanceof BearingContraptionEntity) || owner == null) return;
+                BearingContraptionEntity entity = (BearingContraptionEntity) candidate;
                 World local = entity.getInteractionWorld();
                 World previous = mc.player.world;
                 Object gui;
@@ -53,7 +54,8 @@ public final class ContraptionForgeGuiPacket implements IMessage {
                 } finally {
                     mc.player.setWorld(previous);
                 }
-                if (!(gui instanceof GuiScreen screen)) return;
+                if (!(gui instanceof GuiScreen)) return;
+                GuiScreen screen = (GuiScreen) gui;
                 mc.displayGuiScreen(screen);
                 if (mc.player.openContainer != null) mc.player.openContainer.windowId = message.windowId;
             });

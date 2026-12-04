@@ -17,7 +17,7 @@ public final class ContraptionLightTransformer implements IClassTransformer {
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
         boolean[] found = {false};
-        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+        reader.accept(new ClassVisitor(Opcodes.ASM5, writer) {
             @Override
             public MethodVisitor visitMethod(int access, String methodName,
                                              String descriptor, String signature,
@@ -33,7 +33,7 @@ public final class ContraptionLightTransformer implements IClassTransformer {
                     return method;
                 }
                 found[0] = true;
-                return new MethodVisitor(Opcodes.ASM9, method) {
+                return new MethodVisitor(Opcodes.ASM5, method) {
                     @Override
                     public void visitInsn(int opcode) {
                         if (opcode == Opcodes.IRETURN) {

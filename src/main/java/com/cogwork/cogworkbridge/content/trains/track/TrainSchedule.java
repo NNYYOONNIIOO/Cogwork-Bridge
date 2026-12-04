@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import com.google.common.collect.ImmutableList;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -43,7 +44,7 @@ public final class TrainSchedule {
         public final List<List<Wait>> groups=new ArrayList<>();
         public Entry(String destination,int wait,Condition condition) {
             text=destination==null?"":destination.substring(0,Math.min(MAX_NAME,destination.length()));
-            groups.add(new ArrayList<>(List.of(new Wait(condition,Math.max(0,Math.min(MAX_WAIT,wait))))));
+            groups.add(new ArrayList<>(ImmutableList.of(new Wait(condition,Math.max(0,Math.min(MAX_WAIT,wait))))));
         }
         public String destination() { return text; }
         public int waitTicks() { return first().type==Condition.DELAY?first().value:0; }

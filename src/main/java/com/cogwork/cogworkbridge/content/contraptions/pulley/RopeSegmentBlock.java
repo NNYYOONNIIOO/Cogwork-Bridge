@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.pulley;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -34,7 +35,11 @@ public final class RopeSegmentBlock extends Block {
         if (!world.isRemote && !INTERNAL_CHANGE.get()) {
             BlockPos cursor = pos.up();
             while (cursor.getY() < world.getHeight() && world.isBlockLoaded(cursor) && isSegment(world.getBlockState(cursor))) cursor = cursor.up();
-            if (world.getTileEntity(cursor) instanceof RopePulleyTileEntity pulley) pulley.onRopeBroken(pos);
+            TileEntity pulleyCandidate = world.getTileEntity(cursor);
+            if (pulleyCandidate instanceof RopePulleyTileEntity) {
+                RopePulleyTileEntity pulley = (RopePulleyTileEntity) pulleyCandidate;
+                pulley.onRopeBroken(pos);
+            }
         }
         super.breakBlock(world, pos, state);
     }

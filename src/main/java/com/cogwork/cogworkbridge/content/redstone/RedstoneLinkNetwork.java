@@ -33,14 +33,14 @@ public final class RedstoneLinkNetwork {
         if (stack.isEmpty() || stack.getItem().getRegistryName() == null) return "";
         Item item = stack.getItem();
         int variant = item.isDamageable() ? 0 : stack.getMetadata();
-        int color = item instanceof ItemArmor armor && armor.hasColor(stack) ? armor.getColor(stack) : -1;
+        int color = item instanceof ItemArmor && ((ItemArmor) item).hasColor(stack) ? ((ItemArmor) item).getColor(stack) : -1;
         return item.getRegistryName() + "/" + variant + "/" + color;
     }
     public static final class Key {
         public final String first, second;
         public Key(String first, String second) { this.first = first; this.second = second; }
         @Override public int hashCode() { return 31 * first.hashCode() + second.hashCode(); }
-        @Override public boolean equals(Object o) { return o instanceof Key key && key.first.equals(first) && key.second.equals(second); }
+        @Override public boolean equals(Object o) { return o instanceof Key && ((Key) o).first.equals(first) && ((Key) o).second.equals(second); }
     }
     private static final class Remote { final BlockPos pos; final Key[] keys; final int mask; final long expires; Remote(BlockPos pos, Key[] keys, int mask, long expires) { this.pos = pos; this.keys = keys; this.mask = mask; this.expires = expires; } }
     public static void add(RedstoneLinkTileEntity tile) {
@@ -56,9 +56,9 @@ public final class RedstoneLinkNetwork {
     /** Schedule conditions query all loaded senders, without the receiver's local range limit. */
     public static boolean hasAnyLoadedPower(ItemStack first,ItemStack second) {
         Key wanted=key(first,second);
-        for(var entry:NETWORKS.entrySet())if(!entry.getKey().isRemote)for(var sender:entry.getValue().getOrDefault(wanted,Collections.emptySet()))
+        for(Map.Entry<World, Map<Key, Set<RedstoneLinkTileEntity>>> entry:NETWORKS.entrySet())if(!entry.getKey().isRemote)for(RedstoneLinkTileEntity sender:entry.getValue().getOrDefault(wanted,Collections.emptySet()))
             if(!sender.isReceiver()&&!sender.isInvalid()&&sender.getTransmittedPower()>0)return true;
-        for(var entry:REMOTES.entrySet())if(!entry.getKey().isRemote)for(var remote:entry.getValue().values())if(remote.expires>entry.getKey().getTotalWorldTime())
+        for(Map.Entry<World, Map<UUID, Remote>> entry:REMOTES.entrySet())if(!entry.getKey().isRemote)for(Remote remote:entry.getValue().values())if(remote.expires>entry.getKey().getTotalWorldTime())
             for(int i=0;i<remote.keys.length;i++)if((remote.mask&1<<i)!=0&&wanted.equals(remote.keys[i]))return true;
         return false;
     }

@@ -35,7 +35,11 @@ public final class SteamWhistleBlock extends BlockContainer {
     @Override public void neighborChanged(IBlockState s,World w,BlockPos p,Block b,BlockPos from) { if(!w.isRemote && !(w.getBlockState(p.offset(attachedDirection(s))).getBlock() instanceof FluidTankBlock)) w.destroyBlock(p,true); }
     @Override public boolean onBlockActivated(World w,BlockPos p,IBlockState s,EntityPlayer player,EnumHand hand,EnumFacing face,float x,float y,float z) {
         if(player.getHeldItem(hand).getItem()!=Item.getItemFromBlock(AllBlocks.STEAM_WHISTLE)) return false;
-        if(!w.isRemote && w.getTileEntity(p) instanceof SteamWhistleTileEntity t) t.extend();return true;
+        TileEntity tCandidate;
+        if(!w.isRemote && (tCandidate = w.getTileEntity(p)) instanceof SteamWhistleTileEntity) {
+            SteamWhistleTileEntity t = (SteamWhistleTileEntity) tCandidate;
+            t.extend();
+        }return true;
     }
     @Override public TileEntity createNewTileEntity(World w,int meta) { return new SteamWhistleTileEntity(); }
     @Override public EnumBlockRenderType getRenderType(IBlockState s) { return EnumBlockRenderType.ENTITYBLOCK_ANIMATED; }

@@ -144,7 +144,8 @@ public final class AirFlow {
             }
             int segment = MathHelper.clamp((int) flowDistance, 0, media.length - 1);
             EncasedFanTileEntity.Medium medium = media[segment];
-            if (entity instanceof EntityItem item) {
+            if (entity instanceof EntityItem) {
+                EntityItem item = (EntityItem) entity;
                 if (FanItemProcessing.applyToEntity(item, medium))
                     com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, source, "fan_processing");
             } else affectWithMedium(entity, medium);
@@ -156,18 +157,25 @@ public final class AirFlow {
                 BlockPos target = flow.down(below);
                 if (!world.isBlockLoaded(target)) continue;
                 TileEntity tile = world.getTileEntity(target);
-                if (tile instanceof FanProcessingHolder holder) holder.applyFanProcessing(media[i], source);
+                if (tile instanceof FanProcessingHolder) {
+                    FanProcessingHolder holder = (FanProcessingHolder) tile;
+                    holder.applyFanProcessing(media[i], source);
+                }
             }
         }
     }
 
     private static void affectWithMedium(Entity entity, EncasedFanTileEntity.Medium medium) {
         if (medium == EncasedFanTileEntity.Medium.HAUNTING) {
-            if (entity instanceof EntityLivingBase living) {
+            if (entity instanceof EntityLivingBase) {
+                EntityLivingBase living = (EntityLivingBase) entity;
                 living.addPotionEffect(new PotionEffect(MobEffects.BLINDNESS, 30, 0, false, false));
                 living.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 20, 1, false, false));
             }
-            if (entity instanceof EntityHorse horse) hauntHorse(horse);
+            if (entity instanceof EntityHorse) {
+                EntityHorse horse = (EntityHorse) entity;
+                hauntHorse(horse);
+            }
             return;
         }
         if (medium == EncasedFanTileEntity.Medium.NONE || entity.isImmuneToFire()) {
@@ -213,6 +221,6 @@ public final class AirFlow {
 
     static boolean affected(Entity entity) {
         return entity.isEntityAlive() && !(entity instanceof BearingContraptionEntity)
-                && !(entity instanceof EntityPlayer player && player.isCreative() && player.capabilities.isFlying);
+                && !(entity instanceof EntityPlayer && ((EntityPlayer) entity).isCreative() && ((EntityPlayer) entity).capabilities.isFlying);
     }
 }

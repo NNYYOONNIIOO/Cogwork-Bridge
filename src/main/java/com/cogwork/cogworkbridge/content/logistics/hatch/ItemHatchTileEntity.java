@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.hatch;
 
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.content.fluids.ListFilterItem;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
 import net.minecraft.entity.player.EntityPlayer;
@@ -39,7 +40,11 @@ public final class ItemHatchTileEntity extends CogworkTileEntity implements ITic
     private void changed() {
         markDirty();
         if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().markTileDirty(pos);
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
+            fake.getMobileChunk().markTileDirty(pos);
+        }
         else world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 3);
     }
     @Override public void update() {

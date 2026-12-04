@@ -17,7 +17,9 @@ public final class MechanicalPressRenderer extends TileEntitySpecialRenderer<Mec
                        float partialTicks, int destroyStage, float alpha) {
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof MechanicalPressBlock press)) return;
+        Object candidatePress = state.getBlock();
+        if (!(candidatePress instanceof MechanicalPressBlock)) return;
+        MechanicalPressBlock press = (MechanicalPressBlock) candidatePress;
         EnumFacing.Axis axis = press.getAxis(state);
         BlockPos renderPos = tile.getContraptionRenderPos() == null ? tile.getPos() : tile.getContraptionRenderPos();
         IBlockState shaft = AllBlocks.SHAFT.getDefaultState().withProperty(KineticBlock.AXIS, axis);

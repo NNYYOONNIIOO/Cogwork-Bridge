@@ -44,8 +44,12 @@ public final class WaterWheelBlock extends KineticBlock {
                                                EnumHand hand, EnumFacing side, float x, float y, float z) {
         ItemStack stack = player.getHeldItem(hand);
         if (stack.getItem() != Item.getItemFromBlock(Blocks.PLANKS)) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof WaterWheelTileEntity wheel)
-            wheel.setWood(stack.getMetadata());
+        TileEntity wheelCandidate;
+        if (!world.isRemote && (wheelCandidate = world.getTileEntity(pos)) instanceof WaterWheelTileEntity)
+            {
+                WaterWheelTileEntity wheel = (WaterWheelTileEntity) wheelCandidate;
+                wheel.setWood(stack.getMetadata());
+            }
         return true;
     }
 
@@ -55,15 +59,24 @@ public final class WaterWheelBlock extends KineticBlock {
     }
 
     @Override public void updateTick(World world, BlockPos pos, IBlockState state, Random random) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof WaterWheelTileEntity wheel)
-            wheel.updateFlow();
+        TileEntity wheelCandidate2;
+        if (!world.isRemote && (wheelCandidate2 = world.getTileEntity(pos)) instanceof WaterWheelTileEntity)
+            {
+                WaterWheelTileEntity wheel = (WaterWheelTileEntity) wheelCandidate2;
+                wheel.updateFlow();
+            }
     }
 
     static BlockPos offset(EnumFacing.Axis axis, int a, int b) {
-        return switch (axis) {
-            case X -> new BlockPos(0, a, b);
-            case Y -> new BlockPos(a, 0, b);
-            case Z -> new BlockPos(a, b, 0);
-        };
+        switch (axis) {
+            case X:
+                return new BlockPos(0, a, b);
+            case Y:
+                return new BlockPos(a, 0, b);
+            case Z:
+                return new BlockPos(a, b, 0);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 }

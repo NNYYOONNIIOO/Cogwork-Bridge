@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.factory;
 
+import java.util.Objects;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.InventoryCrafting;
@@ -16,7 +17,43 @@ import javax.annotation.Nullable;
 
 /** Finds a vanilla-size crafting arrangement from the connected panel filters. */
 final class FactoryPanelRecipes {
-    record Match(List<ItemStack> pattern, int output, int[] amounts) { }
+    static final class Match {
+        private final List<ItemStack> pattern;
+        private final int output;
+        private final int[] amounts;
+
+        Match(List<ItemStack> pattern, int output, int[] amounts) {
+            this.pattern = pattern;
+            this.output = output;
+            this.amounts = amounts;
+        }
+
+        public List<ItemStack> pattern() { return pattern; }
+        public int output() { return output; }
+        public int[] amounts() { return amounts; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Match)) return false;
+            Match other = (Match) obj;
+            return Objects.equals(pattern, other.pattern)
+                    && output == other.output
+                    && Objects.equals(amounts, other.amounts);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pattern);
+            result = 31 * result + output;
+            return 31 * result + Objects.hashCode(amounts);
+        }
+
+        @Override
+        public String toString() {
+            return "Match[pattern=" + pattern + ", output=" + output + ", amounts=" + amounts + "]";
+        }
+    }
     private FactoryPanelRecipes() { }
 
     @Nullable static Match find(World world, List<ItemStack> inputs, ItemStack output) {
@@ -26,8 +63,8 @@ final class FactoryPanelRecipes {
                     || !ItemStack.areItemsEqual(recipe.getRecipeOutput(), output)) continue;
             List<Ingredient> ingredients = recipe.getIngredients();
             if (ingredients.isEmpty() || ingredients.size() > 9) continue;
-            int width = recipe instanceof IShapedRecipe shaped ? shaped.getRecipeWidth() : Math.min(3, ingredients.size());
-            int height = recipe instanceof IShapedRecipe shaped ? shaped.getRecipeHeight() : (ingredients.size() + width - 1) / width;
+            int width = recipe instanceof IShapedRecipe ? ((IShapedRecipe) recipe).getRecipeWidth() : Math.min(3, ingredients.size());
+            int height = recipe instanceof IShapedRecipe ? ((IShapedRecipe) recipe).getRecipeHeight() : (ingredients.size() + width - 1) / width;
             if (width < 1 || width > 3 || height < 1 || height > 3 || ingredients.size() > width * height) continue;
             List<ItemStack> pattern = new ArrayList<>(Collections.nCopies(9, ItemStack.EMPTY));
             int[] amounts = new int[inputs.size()];

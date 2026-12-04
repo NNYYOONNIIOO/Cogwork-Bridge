@@ -36,14 +36,16 @@ public final class ScaffoldingClientEvents {
 
         BlockPos feet = new BlockPos(player.posX, player.getEntityBoundingBox().minY + 1.0E-5D, player.posZ);
         IBlockState state = player.world.getBlockState(feet);
-        boolean inside = state.getBlock() instanceof MetalScaffoldingBlock scaffold
-                && !scaffold.getActualState(state, player.world, feet).getValue(MetalScaffoldingBlock.BOTTOM);
+        Object candidateScaffold = state.getBlock();
+        boolean inside = candidateScaffold instanceof MetalScaffoldingBlock
+                && !((MetalScaffoldingBlock) candidateScaffold).getActualState(state, player.world, feet).getValue(MetalScaffoldingBlock.BOTTOM);
         boolean descending = player.movementInput.sneak;
         if (!inside && descending && player.onGround) {
             BlockPos below = feet.down();
             IBlockState support = player.world.getBlockState(below);
-            inside = support.getBlock() instanceof MetalScaffoldingBlock scaffold
-                    && !scaffold.getActualState(support, player.world, below).getValue(MetalScaffoldingBlock.BOTTOM)
+            Object candidateScaffold2;
+            inside = (candidateScaffold2 = support.getBlock()) instanceof MetalScaffoldingBlock
+                    && !((MetalScaffoldingBlock) candidateScaffold2).getActualState(support, player.world, below).getValue(MetalScaffoldingBlock.BOTTOM)
                     && Math.abs(player.getEntityBoundingBox().minY - (below.getY() + 1D)) < .05D;
         }
         if (!inside) return;

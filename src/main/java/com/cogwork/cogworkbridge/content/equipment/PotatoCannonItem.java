@@ -17,7 +17,54 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
 public final class PotatoCannonItem extends net.minecraft.item.ItemBow {
-    public record Ammo(float damage, int reload, float velocity, float knockback, int split) { }
+    public static final class Ammo {
+        private final float damage;
+        private final int reload;
+        private final float velocity;
+        private final float knockback;
+        private final int split;
+
+        public Ammo(float damage, int reload, float velocity, float knockback, int split) {
+            this.damage = damage;
+            this.reload = reload;
+            this.velocity = velocity;
+            this.knockback = knockback;
+            this.split = split;
+        }
+
+        public float damage() { return damage; }
+        public int reload() { return reload; }
+        public float velocity() { return velocity; }
+        public float knockback() { return knockback; }
+        public int split() { return split; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Ammo)) return false;
+            Ammo other = (Ammo) obj;
+            return Float.compare(damage, other.damage) == 0
+                    && reload == other.reload
+                    && Float.compare(velocity, other.velocity) == 0
+                    && Float.compare(knockback, other.knockback) == 0
+                    && split == other.split;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Float.hashCode(damage);
+            result = 31 * result + reload;
+            result = 31 * result + Float.hashCode(velocity);
+            result = 31 * result + Float.hashCode(knockback);
+            return 31 * result + split;
+        }
+
+        @Override
+        public String toString() {
+            return "Ammo[damage=" + damage + ", reload=" + reload + ", velocity=" + velocity + ", knockback=" + knockback
+                    + ", split=" + split + "]";
+        }
+    }
 
     public PotatoCannonItem() {
         setCreativeTab(ModCreativeTab.INSTANCE);

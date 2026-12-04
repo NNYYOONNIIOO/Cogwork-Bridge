@@ -56,17 +56,23 @@ public final class ItemDrainBlock extends BlockContainer {
     @Override
     public void onLanded(World world, Entity entity) {
         super.onLanded(world, entity);
-        if (world.isRemote || !(entity instanceof net.minecraft.entity.item.EntityItem item)) return;
+        if (world.isRemote || !(entity instanceof net.minecraft.entity.item.EntityItem)) return;
+        net.minecraft.entity.item.EntityItem item = (net.minecraft.entity.item.EntityItem) entity;
         BlockPos landed = entity.getPosition();
         if (world.getBlockState(landed).getBlock() != this) landed = landed.down();
-        if (world.getTileEntity(landed) instanceof ItemDrainTileEntity drain) drain.tryInsertItemEntity(item);
+        TileEntity drainCandidate = world.getTileEntity(landed);
+        if (drainCandidate instanceof ItemDrainTileEntity) {
+            ItemDrainTileEntity drain = (ItemDrainTileEntity) drainCandidate;
+            drain.tryInsertItemEntity(item);
+        }
     }
 
     @Override
     public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                     EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof ItemDrainTileEntity drain)) return false;
+        if (!(tile instanceof ItemDrainTileEntity)) return false;
+        ItemDrainTileEntity drain = (ItemDrainTileEntity) tile;
         ItemStack held = player.getHeldItem(hand);
         if (FluidContainerHelper.contents(held) != null) {
             if (!world.isRemote) drain.tryDrainHeldItem(player, hand);
@@ -81,7 +87,10 @@ public final class ItemDrainBlock extends BlockContainer {
     @Override
     public void breakBlock(World world, BlockPos pos, IBlockState state) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!world.isRemote && tile instanceof ItemDrainTileEntity drain) drain.dropHeldItem();
+        if (!world.isRemote && tile instanceof ItemDrainTileEntity) {
+            ItemDrainTileEntity drain = (ItemDrainTileEntity) tile;
+            drain.dropHeldItem();
+        }
         super.breakBlock(world, pos, state);
     }
 
@@ -91,6 +100,6 @@ public final class ItemDrainBlock extends BlockContainer {
     @Override
     public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        return tile instanceof ItemDrainTileEntity drain ? drain.comparatorLevel() : 0;
+        return tile instanceof ItemDrainTileEntity ? ((ItemDrainTileEntity) tile).comparatorLevel() : 0;
     }
 }

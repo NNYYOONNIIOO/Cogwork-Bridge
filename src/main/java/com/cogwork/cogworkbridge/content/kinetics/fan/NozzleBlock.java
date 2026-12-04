@@ -62,13 +62,21 @@ public final class NozzleBlock extends BlockContainer {
 
     @Override
     public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING)) {
-            case UP -> new AxisAlignedBB(0.0625D, 0, 0.0625D, 0.9375D, 0.9375D, 0.9375D);
-            case DOWN -> new AxisAlignedBB(0.0625D, 0.0625D, 0.0625D, 0.9375D, 1, 0.9375D);
-            case NORTH -> new AxisAlignedBB(0.0625D, 0.0625D, 0.0625D, 0.9375D, 0.9375D, 1);
-            case SOUTH -> new AxisAlignedBB(0.0625D, 0.0625D, 0, 0.9375D, 0.9375D, 0.9375D);
-            case WEST -> new AxisAlignedBB(0.0625D, 0.0625D, 0.0625D, 1, 0.9375D, 0.9375D);
-            case EAST -> new AxisAlignedBB(0, 0.0625D, 0.0625D, 0.9375D, 0.9375D, 0.9375D);
-        };
+        switch (state.getValue(FACING)) {
+            case UP:
+                return new AxisAlignedBB(0.0625D, 0, 0.0625D, 0.9375D, 0.9375D, 0.9375D);
+            case DOWN:
+                return new AxisAlignedBB(0.0625D, 0.0625D, 0.0625D, 0.9375D, 1, 0.9375D);
+            case NORTH:
+                return new AxisAlignedBB(0.0625D, 0.0625D, 0.0625D, 0.9375D, 0.9375D, 1);
+            case SOUTH:
+                return new AxisAlignedBB(0.0625D, 0.0625D, 0, 0.9375D, 0.9375D, 0.9375D);
+            case WEST:
+                return new AxisAlignedBB(0.0625D, 0.0625D, 0.0625D, 1, 0.9375D, 0.9375D);
+            case EAST:
+                return new AxisAlignedBB(0, 0.0625D, 0.0625D, 0.9375D, 0.9375D, 0.9375D);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 }

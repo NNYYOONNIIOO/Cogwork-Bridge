@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.decoration;
 
+import java.util.Objects;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
@@ -15,7 +16,43 @@ import net.minecraft.world.World;
 import javax.annotation.Nullable;
 
 public final class MetalScaffoldingItem extends ItemBlock {
-    public record Placement(BlockPos target, EnumFacing direction, IBlockState state) { }
+    public static final class Placement {
+        private final BlockPos target;
+        private final EnumFacing direction;
+        private final IBlockState state;
+
+        public Placement(BlockPos target, EnumFacing direction, IBlockState state) {
+            this.target = target;
+            this.direction = direction;
+            this.state = state;
+        }
+
+        public BlockPos target() { return target; }
+        public EnumFacing direction() { return direction; }
+        public IBlockState state() { return state; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Placement)) return false;
+            Placement other = (Placement) obj;
+            return Objects.equals(target, other.target)
+                    && Objects.equals(direction, other.direction)
+                    && Objects.equals(state, other.state);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(target);
+            result = 31 * result + Objects.hashCode(direction);
+            return 31 * result + Objects.hashCode(state);
+        }
+
+        @Override
+        public String toString() {
+            return "Placement[target=" + target + ", direction=" + direction + ", state=" + state + "]";
+        }
+    }
 
     public MetalScaffoldingItem(Block block) { super(block); }
 

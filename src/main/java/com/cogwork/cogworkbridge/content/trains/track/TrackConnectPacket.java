@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import net.minecraft.item.Item;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -34,8 +35,12 @@ public final class TrackConnectPacket implements IMessage {
                 double reach = player.getEntityAttribute(EntityPlayer.REACH_DISTANCE).getAttributeValue() + 1;
                 Vec3d target = new Vec3d(message.clicked).add(message.x, message.y, message.z);
                 if (player.getPositionEyes(1).squareDistanceTo(target) > reach * reach) return;
-                if (player.getHeldItemMainhand().getItem() instanceof TrackItem item)
-                    item.connect(player, player.world, message.clicked, EnumFacing.byIndex(message.face), message.x, message.y, message.z, message.maximise);
+                Item itemCandidate = player.getHeldItemMainhand().getItem();
+                if (itemCandidate instanceof TrackItem)
+                    {
+                        TrackItem item = (TrackItem) itemCandidate;
+                        item.connect(player, player.world, message.clicked, EnumFacing.byIndex(message.face), message.x, message.y, message.z, message.maximise);
+                    }
             });
             return null;
         }

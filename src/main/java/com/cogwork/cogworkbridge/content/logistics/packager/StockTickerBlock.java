@@ -29,12 +29,17 @@ public final class StockTickerBlock extends BlockContainer {
         return getDefaultState().withProperty(FACING, placer.isSneaking() ? placer.getHorizontalFacing() : placer.getHorizontalFacing().getOpposite());
     }
     @Override public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack stack) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof StockTickerTileEntity ticker) {
+        TileEntity tickerCandidate;
+        if (!world.isRemote && (tickerCandidate = world.getTileEntity(pos)) instanceof StockTickerTileEntity) {
+            StockTickerTileEntity ticker = (StockTickerTileEntity) tickerCandidate;
             if (stack.hasTagCompound() && stack.getTagCompound().hasUniqueId("LogisticsFrequency")) {
                 java.util.UUID frequency = stack.getTagCompound().getUniqueId("LogisticsFrequency");
-                if (!(placer instanceof EntityPlayer player) || LogisticsNetworkSecurity.mayInteract(world, frequency, player)) ticker.setNetwork(frequency);
+                if (!(placer instanceof EntityPlayer) || LogisticsNetworkSecurity.mayInteract(world, frequency, ((EntityPlayer) placer))) ticker.setNetwork(frequency);
             }
-            if (placer instanceof EntityPlayer player) LogisticsNetworkSecurity.claim(world, ticker.getNetwork(), player);
+            if (placer instanceof EntityPlayer) {
+                EntityPlayer player = (EntityPlayer) placer;
+                LogisticsNetworkSecurity.claim(world, ticker.getNetwork(), player);
+            }
         }
     }
     @Override public TileEntity createNewTileEntity(World world, int meta) { return new StockTickerTileEntity(); }
@@ -46,15 +51,22 @@ public final class StockTickerBlock extends BlockContainer {
             EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.getHeldItem(hand).getItem() == AllItems.WRENCH || player.getHeldItem(hand).getItem() instanceof StockLinkItem) return false;
         if (player.getHeldItem(hand).getItem() == AllItems.SHOPPING_LIST) {
-            if (!world.isRemote && world.getTileEntity(pos) instanceof StockTickerTileEntity ticker)
-                com.cogwork.cogworkbridge.content.logistics.table.ShoppingListItem.checkout(ticker, player, hand);
+            TileEntity tickerCandidate2;
+            if (!world.isRemote && (tickerCandidate2 = world.getTileEntity(pos)) instanceof StockTickerTileEntity)
+                {
+                    StockTickerTileEntity ticker = (StockTickerTileEntity) tickerCandidate2;
+                    com.cogwork.cogworkbridge.content.logistics.table.ShoppingListItem.checkout(ticker, player, hand);
+                }
             return true;
         }
-        if (!world.isRemote && world.getTileEntity(pos) instanceof StockTickerTileEntity ticker
-                && !LogisticsNetworkSecurity.mayInteract(world, ticker.getNetwork(), player)) {
+        TileEntity tickerCandidate3;
+        if (!world.isRemote && (tickerCandidate3 = world.getTileEntity(pos)) instanceof StockTickerTileEntity
+                && !LogisticsNetworkSecurity.mayInteract(world, ((StockTickerTileEntity) tickerCandidate3).getNetwork(), player)) {
             player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation("cogworkbridge.stock_ticker.locked"), true); return true;
         }
-        if (!world.isRemote && world.getTileEntity(pos) instanceof StockTickerTileEntity ticker) {
+        TileEntity tickerCandidate4;
+        if (!world.isRemote && (tickerCandidate4 = world.getTileEntity(pos)) instanceof StockTickerTileEntity) {
+            StockTickerTileEntity ticker = (StockTickerTileEntity) tickerCandidate4;
             boolean hadPayments = false;
             for (int i = 0; LogisticsNetworkSecurity.mayAdminister(world, ticker.getNetwork(), player) && i < ticker.payments().getSlots(); i++) {
                 ItemStack payment = ticker.payments().extractItem(i, 64, false);
@@ -68,15 +80,23 @@ public final class StockTickerBlock extends BlockContainer {
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof StockTickerTileEntity ticker)
-            for (int i = 0; i < ticker.payments().getSlots(); i++) {
+        TileEntity tickerCandidate5;
+        if (!world.isRemote && (tickerCandidate5 = world.getTileEntity(pos)) instanceof StockTickerTileEntity)
+            {
+                StockTickerTileEntity ticker = (StockTickerTileEntity) tickerCandidate5;
+                for (int i = 0; i < ticker.payments().getSlots(); i++) {
                 ItemStack payment = ticker.payments().extractItem(i, 64, false);
                 if (!payment.isEmpty()) com.cogwork.cogworkbridge.content.logistics.transport.ItemTransfer.drop(world, pos, payment);
             }
-        if (!world.isRemote && world.getTileEntity(pos) instanceof StockTickerTileEntity ticker)
-            for (int i = ticker.categories().size() - 1; i >= 0; i--) {
+            }
+        TileEntity tickerCandidate6;
+        if (!world.isRemote && (tickerCandidate6 = world.getTileEntity(pos)) instanceof StockTickerTileEntity)
+            {
+                StockTickerTileEntity ticker = (StockTickerTileEntity) tickerCandidate6;
+                for (int i = ticker.categories().size() - 1; i >= 0; i--) {
                 ItemStack filter = ticker.removeCategory(i);
                 if (!filter.isEmpty()) com.cogwork.cogworkbridge.content.logistics.transport.ItemTransfer.drop(world, pos, filter);
+            }
             }
         super.breakBlock(world, pos, state);
     }

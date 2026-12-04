@@ -64,9 +64,10 @@ public final class BeltBlock extends KineticBlock {
         return new ExtendedBlockState(this, new IProperty<?>[]{AXIS}, new IUnlistedProperty<?>[]{MODEL});
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        if (!(state instanceof IExtendedBlockState extended)) return state;
+        if (!(state instanceof IExtendedBlockState)) return state;
+        IExtendedBlockState extended = (IExtendedBlockState) state;
         TileEntity tile = world.getTileEntity(pos);
-        return extended.withProperty(MODEL, tile instanceof BeltTileEntity belt ? belt.modelKey() : "middle_flat_north");
+        return extended.withProperty(MODEL, tile instanceof BeltTileEntity ? ((BeltTileEntity) tile).modelKey() : "middle_flat_north");
     }
     @Override public TileEntity createNewTileEntity(World world, int meta) { return new BeltTileEntity(); }
     @Override public boolean isOpaqueCube(IBlockState state) { return false; }
@@ -95,7 +96,9 @@ public final class BeltBlock extends KineticBlock {
     }
 
     List<AxisAlignedBB> shapes(IBlockState state, IBlockAccess world, BlockPos pos) {
-        if (!(world.getTileEntity(pos) instanceof BeltTileEntity belt)) return Collections.singletonList(SHAPE);
+        TileEntity beltCandidate = world.getTileEntity(pos);
+        if (!(beltCandidate instanceof BeltTileEntity)) return Collections.singletonList(SHAPE);
+        BeltTileEntity belt = (BeltTileEntity) beltCandidate;
         BlockPos step = belt.step();
         if (step.equals(BlockPos.ORIGIN)) return Collections.singletonList(SHAPE);
         int part = belt.length() < 2 ? 0 : belt.index() == 0 ? -1 : belt.index() == belt.length() - 1 ? 1 : 0;
@@ -156,23 +159,29 @@ public final class BeltBlock extends KineticBlock {
     }
 
     private static AxisAlignedBB rotateFromSouth(AxisAlignedBB box, EnumFacing direction) {
-        return switch (direction) {
-            case NORTH -> new AxisAlignedBB(1 - box.maxX, box.minY, 1 - box.maxZ,
-                    1 - box.minX, box.maxY, 1 - box.minZ);
-            case EAST -> new AxisAlignedBB(box.minZ, box.minY, 1 - box.maxX,
-                    box.maxZ, box.maxY, 1 - box.minX);
-            case WEST -> new AxisAlignedBB(1 - box.maxZ, box.minY, box.minX,
-                    1 - box.minZ, box.maxY, box.maxX);
-            default -> box;
-        };
+        switch (direction) {
+            case NORTH:
+                return new AxisAlignedBB(1 - box.maxX, box.minY, 1 - box.maxZ,
+                        1 - box.minX, box.maxY, 1 - box.minZ);
+            case EAST:
+                return new AxisAlignedBB(box.minZ, box.minY, 1 - box.maxX,
+                        box.maxZ, box.maxY, 1 - box.minX);
+            case WEST:
+                return new AxisAlignedBB(1 - box.maxZ, box.minY, box.minX,
+                        1 - box.minZ, box.maxY, box.maxX);
+            default:
+                return box;
+        }
     }
     @Override public boolean hasShaftTowards(World world, BlockPos pos, IBlockState state, EnumFacing side) {
-        return side.getAxis() == getAxis(state) && world.getTileEntity(pos) instanceof BeltTileEntity belt && belt.hasPulley();
+        TileEntity beltCandidate2;
+        return side.getAxis() == getAxis(state) && (beltCandidate2 = world.getTileEntity(pos)) instanceof BeltTileEntity && ((BeltTileEntity) beltCandidate2).hasPulley();
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof BeltTileEntity belt)) return false;
+        if (!(tile instanceof BeltTileEntity)) return false;
+        BeltTileEntity belt = (BeltTileEntity) tile;
         ItemStack held = player.getHeldItem(hand);
         if (!player.isSneaking() && held.getItem() == AllItems.BELT_CONNECTOR) {
             BeltSlicer.extendOrJoin(world, pos, player, hand, side, hitX, hitY, hitZ);
@@ -232,7 +241,9 @@ public final class BeltBlock extends KineticBlock {
         return null;
     }
     @Override public void onEntityCollision(World world, BlockPos pos, IBlockState state, Entity entity) {
-        if (world.getTileEntity(pos) instanceof BeltTileEntity belt) {
+        TileEntity beltCandidate3 = world.getTileEntity(pos);
+        if (beltCandidate3 instanceof BeltTileEntity) {
+            BeltTileEntity belt = (BeltTileEntity) beltCandidate3;
             belt.trackPassenger(entity);
         }
     }
@@ -245,15 +256,18 @@ public final class BeltBlock extends KineticBlock {
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!world.isRemote && tile instanceof BeltTileEntity belt && DISASSEMBLING.add(world)) {
+        if (!world.isRemote && tile instanceof BeltTileEntity && DISASSEMBLING.add(world)) {
+            BeltTileEntity belt = (BeltTileEntity) tile;
             try {
                 BlockPos origin = belt.origin();
                 BlockPos step = belt.step();
                 int length = belt.length();
                 for (int i = 0; i < length; i++) {
                     BlockPos member = origin.add(step.getX() * i, step.getY() * i, step.getZ() * i);
-                    if (!world.isBlockLoaded(member) || !(world.getTileEntity(member) instanceof BeltTileEntity other)
-                            || !other.sameChain(belt)) continue;
+                    TileEntity otherCandidate;
+                    if (!world.isBlockLoaded(member) || !((otherCandidate = world.getTileEntity(member)) instanceof BeltTileEntity)
+                            || !((BeltTileEntity) otherCandidate).sameChain(belt)) continue;
+                    BeltTileEntity other = (BeltTileEntity) otherCandidate;
                     ItemTransfer.drop(world, member, other.takeAll());
                     for (ItemStack output : other.takeProcessingOutputs()) ItemTransfer.drop(world, member, output);
                     if (member.equals(pos)) {

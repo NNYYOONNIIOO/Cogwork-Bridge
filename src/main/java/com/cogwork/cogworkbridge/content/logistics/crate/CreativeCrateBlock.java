@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.crate;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
 import com.cogwork.cogworkbridge.content.fluids.ListFilterItem;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
@@ -68,7 +69,9 @@ public final class CreativeCrateBlock extends BlockContainer {
             EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
         if (side != EnumFacing.UP || hitX < 0.2F || hitX > 0.8F || hitZ < 0.2F || hitZ > 0.8F
                 || player.getHeldItem(hand).getItem() == AllItems.WRENCH) return false;
-        if (!(world.getTileEntity(pos) instanceof CreativeCrateTileEntity crate)) return false;
+        TileEntity crateCandidate = world.getTileEntity(pos);
+        if (!(crateCandidate instanceof CreativeCrateTileEntity)) return false;
+        CreativeCrateTileEntity crate = (CreativeCrateTileEntity) crateCandidate;
         if (world.isRemote) return true;
         ItemStack held = player.getHeldItem(hand);
         ItemStack old = crate.getSelection();
@@ -88,15 +91,26 @@ public final class CreativeCrateBlock extends BlockContainer {
     }
 
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof CreativeCrateTileEntity crate) {
+        TileEntity crateCandidate2;
+        if (!world.isRemote && (crateCandidate2 = world.getTileEntity(pos)) instanceof CreativeCrateTileEntity) {
+            CreativeCrateTileEntity crate = (CreativeCrateTileEntity) crateCandidate2;
             ItemStack selected = crate.getSelection();
             if (ListFilterItem.isFilterItem(selected)) {
-                if (world instanceof ContraptionWorld local) local.spawnCapturedDrop(pos, selected);
-                else if (world instanceof FakeWorld fake
-                        && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity entity)
-                    entity.spawnDrop(pos, Collections.singletonList(selected));
+                if (world instanceof ContraptionWorld) {
+                    ContraptionWorld local = (ContraptionWorld) world;
+                    local.spawnCapturedDrop(pos, selected);
+                }
+                else {
+                    EntityMovingWorld entityCandidate;
+                    if (world instanceof FakeWorld
+                        && (entityCandidate = ((FakeWorld) world).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity)
+                    {
+                        BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate;
+                        entity.spawnDrop(pos, Collections.singletonList(selected));
+                    }
                 else if (!(world instanceof FakeWorld))
                     InventoryHelper.spawnItemStack(world, pos.getX(), pos.getY(), pos.getZ(), selected);
+                }
             }
         }
         super.breakBlock(world, pos, state);

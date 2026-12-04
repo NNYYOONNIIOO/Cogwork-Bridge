@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.redstone;
 
+import net.minecraft.world.World;
+import net.minecraft.block.state.IBlockState;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
@@ -32,10 +34,14 @@ public final class LatchTileEntity extends TileEntity {
     private void changed(boolean notify) {
         markDirty();
         if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().markTileDirty(pos);
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
+            fake.getMobileChunk().markTileDirty(pos);
+        }
         else world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 2);
         if (notify) {
-            var state = world.getBlockState(pos);
+            IBlockState state = world.getBlockState(pos);
             world.notifyNeighborsOfStateChange(pos, state.getBlock(), false);
             world.notifyNeighborsOfStateChange(pos.offset(state.getValue(LatchBlock.FACING).getOpposite()), state.getBlock(), false);
         }

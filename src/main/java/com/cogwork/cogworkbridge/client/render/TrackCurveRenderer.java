@@ -23,7 +23,10 @@ import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.entity.Entity;
 import net.minecraft.world.World;
 import java.lang.ref.WeakReference;
+import com.google.common.collect.ImmutableList;
+
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -39,7 +42,7 @@ import net.minecraftforge.fml.relauncher.Side;
 @Mod.EventBusSubscriber(modid=Reference.MOD_ID,value=Side.CLIENT)
 public final class TrackCurveRenderer extends TileEntitySpecialRenderer<TrackTileEntity> {
     private static final Map<TrackCurve, CurveMesh> MESHES = new WeakHashMap<>();
-    private static List<BakedQuad> leftQuads = List.of(), rightQuads = List.of(), tieQuads = List.of();
+    private static List<BakedQuad> leftQuads = Collections.emptyList(), rightQuads = Collections.emptyList(), tieQuads = Collections.emptyList();
     private static IModel model(String name) {
         return ModelLoaderRegistry.getModelOrLogError(new ResourceLocation("create","block/track/"+name),
                 "Missing railway track " + name);
@@ -49,7 +52,7 @@ public final class TrackCurveRenderer extends TileEntitySpecialRenderer<TrackTil
             for(ResourceLocation texture:model(part).getTextures())event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas=Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas=Minecraft.getMinecraft().getTextureMapBlocks();
         IBakedModel left=model("segment_left").bake(ModelRotation.X0_Y0,DefaultVertexFormats.BLOCK,s->atlas.getAtlasSprite(s.toString()));
         IBakedModel right=model("segment_right").bake(ModelRotation.X0_Y0,DefaultVertexFormats.BLOCK,s->atlas.getAtlasSprite(s.toString()));
         IBakedModel tie=model("tie").bake(ModelRotation.X0_Y0,DefaultVertexFormats.BLOCK,s->atlas.getAtlasSprite(s.toString()));
@@ -93,12 +96,14 @@ public final class TrackCurveRenderer extends TileEntitySpecialRenderer<TrackTil
 
     /** Draw once from whichever loaded endpoint is on screen. */
     private static boolean renderFrom(TrackTileEntity tile,TrackCurve curve,Frustum frustum) {
+        Object candidateFirst;
         boolean firstLoaded=tile.getWorld().isBlockLoaded(curve.first)
-                && tile.getWorld().getTileEntity(curve.first) instanceof TrackTileEntity first
-                && first.has(curve.second);
+                && (candidateFirst = tile.getWorld().getTileEntity(curve.first)) instanceof TrackTileEntity
+                && ((TrackTileEntity) candidateFirst).has(curve.second);
+        Object candidateSecond;
         boolean secondLoaded=tile.getWorld().isBlockLoaded(curve.second)
-                && tile.getWorld().getTileEntity(curve.second) instanceof TrackTileEntity second
-                && second.has(curve.first);
+                && (candidateSecond = tile.getWorld().getTileEntity(curve.second)) instanceof TrackTileEntity
+                && ((TrackTileEntity) candidateSecond).has(curve.first);
         if(!firstLoaded)return tile.getPos().equals(curve.second);
         if(!secondLoaded)return tile.getPos().equals(curve.first);
         if (frustum == null) return tile.getPos().equals(curve.first);
@@ -116,7 +121,7 @@ public final class TrackCurveRenderer extends TileEntitySpecialRenderer<TrackTil
         List<BakedQuad> result = new ArrayList<>();
         for (EnumFacing side : EnumFacing.VALUES) result.addAll(model.getQuads(Blocks.AIR.getDefaultState(), side, 0L));
         result.addAll(model.getQuads(Blocks.AIR.getDefaultState(), null, 0L));
-        return List.copyOf(result);
+        return ImmutableList.copyOf(result);
     }
 
     /** One immutable transformed mesh per connection; only light and alpha change while rendering. */

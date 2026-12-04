@@ -1,5 +1,9 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import net.minecraft.block.Block;
+import net.minecraft.item.Item;
+import java.util.Objects;
+import com.google.common.base.Optional;
 import com.cogwork.cogworkbridge.content.decoration.palette.GirderBlock;
 import com.cogwork.cogworkbridge.content.decoration.palette.PaletteBlocks;
 import net.minecraft.block.*;
@@ -15,14 +19,47 @@ import java.util.*;
 
 /** Paving footprint adapted from upstream TrackPaver, without modifying occupied blocks. */
 final class TrackPavement {
-    record Placement(IBlockState state, int cost) { }
+    static final class Placement {
+        private final IBlockState state;
+        private final int cost;
+
+        Placement(IBlockState state, int cost) {
+            this.state = state;
+            this.cost = cost;
+        }
+
+        public IBlockState state() { return state; }
+        public int cost() { return cost; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Placement)) return false;
+            Placement other = (Placement) obj;
+            return Objects.equals(state, other.state)
+                    && cost == other.cost;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(state);
+            return 31 * result + cost;
+        }
+
+        @Override
+        public String toString() {
+            return "Placement[state=" + state + ", cost=" + cost + "]";
+        }
+    }
     private static final Map<IBlockState, IBlockState> DOUBLE_SLABS = Collections.synchronizedMap(new IdentityHashMap<>());
     private static final Vec3d UP = new Vec3d(0, 1, 0);
     private TrackPavement() { }
 
     static Map<BlockPos, Placement> plan(World world, Map<BlockPos, TrackShape> tracks, TrackCurve curve, ItemStack material) {
         Map<BlockPos, Placement> result = new LinkedHashMap<>();
-        if (material.isEmpty() || !(material.getItem() instanceof ItemBlock item)) return result;
+        Item itemCandidate;
+        if (material.isEmpty() || !((itemCandidate = material.getItem()) instanceof ItemBlock)) return result;
+        ItemBlock item = (ItemBlock) itemCandidate;
         Block block = item.getBlock();
         IBlockState single = block.getStateFromMeta(item.getMetadata(material.getMetadata()));
         BlockPos sample = tracks.keySet().iterator().next().down();
@@ -78,7 +115,38 @@ final class TrackPavement {
         if (curve != null) TrackCurveSupport.positions(curve).forEach(result::remove);
         return result;
     }
-    private record Column(int x, int z) { }
+    private static final class Column {
+        private final int x;
+        private final int z;
+
+        private Column(int x, int z) {
+            this.x = x;
+            this.z = z;
+        }
+
+        public int x() { return x; }
+        public int z() { return z; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Column)) return false;
+            Column other = (Column) obj;
+            return x == other.x
+                    && z == other.z;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = x;
+            return 31 * result + z;
+        }
+
+        @Override
+        public String toString() {
+            return "Column[x=" + x + ", z=" + z + "]";
+        }
+    }
     private static void add(World world, Map<BlockPos, Placement> result, BlockPos pos, IBlockState state, int cost) {
         if (!world.isBlockLoaded(pos)) { result.putIfAbsent(pos, new Placement(state, cost)); return; }
         IBlockState existing = world.getBlockState(pos);
@@ -88,23 +156,28 @@ final class TrackPavement {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static IBlockState half(IBlockState state, boolean top) {
         for (IProperty property : state.getPropertyKeys()) if (property.getName().equals("half") || property.getName().equals("type")) {
-            var value = property.parseValue(top ? "top" : "bottom");
+            Optional value = property.parseValue(top ? "top" : "bottom");
             if (value.isPresent()) return state.withProperty(property, (Comparable) value.get());
         }
         return state;
     }
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static IBlockState doubleSlab(IBlockState single, ItemStack material) {
-        if (single.getBlock() instanceof PaletteBlocks.Slab slab && slab.getDoubleSlab() != null)
-            return slab.getDoubleSlab().getDefaultState();
+        Block slabCandidate = single.getBlock();
+        if (slabCandidate instanceof PaletteBlocks.Slab && ((PaletteBlocks.Slab) slabCandidate).getDoubleSlab() != null)
+            {
+                PaletteBlocks.Slab slab = (PaletteBlocks.Slab) slabCandidate;
+                return slab.getDoubleSlab().getDefaultState();
+            }
         for (IProperty property : single.getPropertyKeys()) if (property.getName().equals("type")) {
-            var value = property.parseValue("double");
+            Optional value = property.parseValue("double");
             if (value.isPresent()) return single.withProperty(property, (Comparable) value.get());
         }
-        if (!(single.getBlock() instanceof BlockSlab slab) || slab.isDouble()) return single;
+        Block slabCandidate2 = single.getBlock();
+        if (!(slabCandidate2 instanceof BlockSlab) || ((BlockSlab) slabCandidate2).isDouble()) return single;
         if (DOUBLE_SLABS.containsKey(single)) return DOUBLE_SLABS.get(single);
         Random random = new Random(0);
-        for (Block block : ForgeRegistries.BLOCKS) if (block instanceof BlockSlab candidate && candidate.isDouble()) {
+        for (Block block : ForgeRegistries.BLOCKS) if (block instanceof BlockSlab && ((BlockSlab) block).isDouble()) {
             for (IBlockState state : block.getBlockState().getValidStates()) {
                 if (block.getItemDropped(state, random, 0) == material.getItem() && block.damageDropped(state) == material.getMetadata()) {
                     DOUBLE_SLABS.put(single, state); return state;

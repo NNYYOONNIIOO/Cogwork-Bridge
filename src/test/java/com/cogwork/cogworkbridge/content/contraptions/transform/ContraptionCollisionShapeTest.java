@@ -10,11 +10,10 @@ class ContraptionCollisionShapeTest {
     void localAndWorldBoxesShareTheSameRotationPivot() {
         ContraptionTransform.Point pivot = new ContraptionTransform.Point(
                 4.5D, 64.5D, -2.5D);
+        ContraptionTransform.Box local = new ContraptionTransform.Box(5D, 64D, -2D, 6D, 65D, -1D);
         ContraptionCollisionShape shape = ContraptionCollisionShape.of(
-                new ContraptionTransform.Box(5D, 64D, -2D, 6D, 65D, -1D),
-                pivot, ContraptionTransform.Axis.Y, 90D);
-        assertEquals(5D, shape.local().minX(), 1e-9D);
-        assertEquals(3D, shape.world().minX(), 1e-9D);
-        assertEquals(-2D, shape.world().minZ(), 1e-9D);
+                local, pivot, ContraptionTransform.Axis.Y, 90D);
+        assertEquals(local, shape.local());
+        assertEquals(new ContraptionTransform.Box(5D, 64D, -4D, 6D, 65D, -3D), shape.world());
     }
 }

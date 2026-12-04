@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import net.minecraft.entity.item.EntityMinecart;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.decoration.SeatEntity;
@@ -15,13 +16,17 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 public final class TrainScheduleEvents {
     @SubscribeEvent public static void interact(PlayerInteractEvent.EntityInteract event) {
         EntityPlayer player=event.getEntityPlayer();Entity target=event.getTarget();
+        Entity seatCandidate;
         if(player.isSpectator()||event.getHand()!=net.minecraft.util.EnumHand.MAIN_HAND||player.getCooldownTracker().hasCooldown(com.cogwork.cogworkbridge.registry.AllItems.SCHEDULE)
-                ||!(target.getRidingEntity() instanceof SeatEntity seat))return;
+                ||!((seatCandidate = target.getRidingEntity()) instanceof SeatEntity))return;
+        SeatEntity seat = (SeatEntity) seatCandidate;
         BearingContraptionEntity body=seat.getBoundContraption();
-        if(body==null||!(body.getMountedCart() instanceof RailwayCarriageEntity carriage))return;
+        EntityMinecart carriageCandidate;
+        if(body==null||!((carriageCandidate = body.getMountedCart()) instanceof RailwayCarriageEntity))return;
+        RailwayCarriageEntity carriage = (RailwayCarriageEntity) carriageCandidate;
         if(player.world.isRemote){event.setCancellationResult(EnumActionResult.SUCCESS);event.setCanceled(true);return;}
         if(!carriage.validConductorSeat(seat))return;
-        var leader=carriage.trainController();if(leader==null)return;
+        RailwayCarriageEntity leader=carriage.trainController();if(leader==null)return;
         if(!leader.hasSchedule()||player.getHeldItem(event.getHand()).getItem()==com.cogwork.cogworkbridge.registry.AllItems.SCHEDULE)return;
         if(leader.resumeSchedule()) {
             player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation("cogworkbridge.schedule.continued"),true);

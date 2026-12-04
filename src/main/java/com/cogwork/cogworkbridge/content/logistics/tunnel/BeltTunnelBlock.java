@@ -52,14 +52,16 @@ public final class BeltTunnelBlock extends BlockContainer {
         return new ExtendedBlockState(this, new IProperty<?>[]{AXIS}, new IUnlistedProperty<?>[]{MODEL, ConnectedTextureData.CONTEXT});
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        if (!(state instanceof IExtendedBlockState extended)) return state;
+        if (!(state instanceof IExtendedBlockState)) return state;
+        IExtendedBlockState extended = (IExtendedBlockState) state;
         EnumFacing forward = EnumFacing.getFacingFromAxis(EnumFacing.AxisDirection.POSITIVE, state.getValue(AXIS));
         EnumFacing left = forward.rotateY();
         boolean l = hasExit(world, pos.down(), left), r = hasExit(world, pos.down(), left.getOpposite());
         String shape = l && r ? "cross" : l ? "t_left" : r ? "t_right" : "straight";
         if (shape.equals("straight") && world.getBlockState(pos.offset(forward)).getBlock() instanceof BeltTunnelBlock
                 && world.getBlockState(pos.offset(forward.getOpposite())).getBlock() instanceof BeltTunnelBlock) {
-            shape = world.getTileEntity(pos) instanceof BeltTunnelTileEntity tunnel && tunnel.windowClosed()
+            TileEntity tunnelCandidate;
+            shape = (tunnelCandidate = world.getTileEntity(pos)) instanceof BeltTunnelTileEntity && ((BeltTunnelTileEntity) tunnelCandidate).windowClosed()
                     ? "straight" : "window";
         }
         return extended.withProperty(MODEL, shape)
@@ -67,19 +69,27 @@ public final class BeltTunnelBlock extends BlockContainer {
     }
     public static boolean hasExit(IBlockAccess world, BlockPos beltPos, EnumFacing side) {
         TileEntity tile = world.getTileEntity(beltPos.offset(side));
-        if (tile instanceof BeltTileEntity belt) return (belt.step().getX() != 0 ? EnumFacing.Axis.X : EnumFacing.Axis.Z) == side.getAxis();
+        if (tile instanceof BeltTileEntity) {
+            BeltTileEntity belt = (BeltTileEntity) tile;
+            return (belt.step().getX() != 0 ? EnumFacing.Axis.X : EnumFacing.Axis.Z) == side.getAxis();
+        }
         return tile != null && tile.hasCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side.getOpposite());
     }
     @Override public IBlockState getStateFromMeta(int meta) { return getDefaultState().withProperty(AXIS, (meta & 1) == 0 ? EnumFacing.Axis.X : EnumFacing.Axis.Z); }
     @Override public int getMetaFromState(IBlockState state) { return state.getValue(AXIS) == EnumFacing.Axis.X ? 0 : 1; }
     @Override public IBlockState getStateForPlacement(World world, BlockPos pos, EnumFacing side, float x, float y, float z,
             int meta, EntityLivingBase placer) {
-        if (world.getTileEntity(pos.down()) instanceof BeltTileEntity belt)
-            return getDefaultState().withProperty(AXIS, belt.step().getX() == 0 ? EnumFacing.Axis.Z : EnumFacing.Axis.X);
+        TileEntity beltCandidate = world.getTileEntity(pos.down());
+        if (beltCandidate instanceof BeltTileEntity)
+            {
+                BeltTileEntity belt = (BeltTileEntity) beltCandidate;
+                return getDefaultState().withProperty(AXIS, belt.step().getX() == 0 ? EnumFacing.Axis.Z : EnumFacing.Axis.X);
+            }
         return getDefaultState();
     }
     @Override public boolean canPlaceBlockAt(World world, BlockPos pos) {
-        return super.canPlaceBlockAt(world, pos) && world.getTileEntity(pos.down()) instanceof BeltTileEntity belt && belt.step().getY() == 0;
+        TileEntity beltCandidate2;
+        return super.canPlaceBlockAt(world, pos) && (beltCandidate2 = world.getTileEntity(pos.down())) instanceof BeltTileEntity && ((BeltTileEntity) beltCandidate2).step().getY() == 0;
     }
     @Override public IBlockState withRotation(IBlockState state, Rotation rotation) {
         return state.withProperty(AXIS, rotation.rotate(EnumFacing.getFacingFromAxis(EnumFacing.AxisDirection.POSITIVE, state.getValue(AXIS))).getAxis());
@@ -121,7 +131,9 @@ public final class BeltTunnelBlock extends BlockContainer {
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float x, float y, float z) {
-        if (!brass || !(world.getTileEntity(pos) instanceof BrassTunnelTileEntity tunnel) || player.getHeldItem(hand).getItem() == AllItems.WRENCH) return false;
+        TileEntity tunnelCandidate2;
+        if (!brass || !((tunnelCandidate2 = world.getTileEntity(pos)) instanceof BrassTunnelTileEntity) || player.getHeldItem(hand).getItem() == AllItems.WRENCH) return false;
+        BrassTunnelTileEntity tunnel = (BrassTunnelTileEntity) tunnelCandidate2;
         if (side.getAxis().isHorizontal()) {
             if (!world.isRemote && (!player.getHeldItem(hand).isEmpty() || player.isSneaking()))
                 tunnel.selectFilter(player, hand, side);
@@ -130,8 +142,12 @@ public final class BeltTunnelBlock extends BlockContainer {
         return false;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof BrassTunnelTileEntity tunnel)
-            for (ItemStack filter : tunnel.filters()) if (ListFilterItem.isFilterItem(filter)) ItemTransfer.drop(world, pos, filter);
+        TileEntity tunnelCandidate3;
+        if (!world.isRemote && (tunnelCandidate3 = world.getTileEntity(pos)) instanceof BrassTunnelTileEntity)
+            {
+                BrassTunnelTileEntity tunnel = (BrassTunnelTileEntity) tunnelCandidate3;
+                for (ItemStack filter : tunnel.filters()) if (ListFilterItem.isFilterItem(filter)) ItemTransfer.drop(world, pos, filter);
+            }
         super.breakBlock(world, pos, state);
     }
 }

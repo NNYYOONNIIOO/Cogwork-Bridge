@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import java.util.Objects;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -15,7 +16,38 @@ import javax.annotation.Nullable;
 /** World-persistent ownership for networks shared by multiple links and dimensions. */
 public final class LogisticsNetworkSecurity extends WorldSavedData {
     private static final String NAME = "cogworkbridge_logistics_security";
-    private record Policy(UUID owner, boolean locked) { }
+    private static final class Policy {
+        private final UUID owner;
+        private final boolean locked;
+
+        private Policy(UUID owner, boolean locked) {
+            this.owner = owner;
+            this.locked = locked;
+        }
+
+        public UUID owner() { return owner; }
+        public boolean locked() { return locked; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Policy)) return false;
+            Policy other = (Policy) obj;
+            return Objects.equals(owner, other.owner)
+                    && locked == other.locked;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(owner);
+            return 31 * result + Boolean.hashCode(locked);
+        }
+
+        @Override
+        public String toString() {
+            return "Policy[owner=" + owner + ", locked=" + locked + "]";
+        }
+    }
     private final Map<UUID, Policy> policies = new HashMap<>();
     public LogisticsNetworkSecurity() { super(NAME); }
     public LogisticsNetworkSecurity(String name) { super(name); }

@@ -1,5 +1,13 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import com.google.common.collect.ImmutableList;
+import java.util.Objects;
+import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.ResourceLocation;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.decoration.SeatEntity;
@@ -32,7 +40,8 @@ public final class TrainDimensionTransfer {
     /** Registered railway entities only; UUID lookups also discard unloaded carriage instances. */
     static List<RailwayCarriageEntity> loaded(World world) {
         Map<UUID,WeakReference<RailwayCarriageEntity>> carriages=LOADED.get(world);
-        if(carriages==null||!(world instanceof WorldServer level))return List.of();
+        if(carriages==null||!(world instanceof WorldServer))return ImmutableList.of();
+        WorldServer level = (WorldServer) world;
         carriages.values().removeIf(reference->{
             RailwayCarriageEntity carriage=reference.get();
             return carriage==null||carriage.isDead||level.getEntityFromUuid(carriage.getUniqueID())!=carriage;
@@ -45,9 +54,10 @@ public final class TrainDimensionTransfer {
     }
 
     @Nullable static RailwayCarriageEntity loaded(World world,UUID id) {
-        if(!(world instanceof WorldServer level))return null;
+        if(!(world instanceof WorldServer))return null;
+        WorldServer level = (WorldServer) world;
         Entity entity=level.getEntityFromUuid(id);
-        return entity instanceof RailwayCarriageEntity found&&!found.isDead?found:null;
+        return entity instanceof RailwayCarriageEntity&&!((RailwayCarriageEntity) entity).isDead?((RailwayCarriageEntity) entity):null;
     }
 
     static void removed(RailwayCarriageEntity carriage) {
@@ -66,7 +76,9 @@ public final class TrainDimensionTransfer {
     }
 
     @SubscribeEvent public static void entityJoined(EntityJoinWorldEvent event) {
-        if(!event.getWorld().isRemote&&event.getEntity() instanceof RailwayCarriageEntity carriage) {
+        Entity carriageCandidate;
+        if(!event.getWorld().isRemote&&(carriageCandidate = event.getEntity()) instanceof RailwayCarriageEntity) {
+            RailwayCarriageEntity carriage = (RailwayCarriageEntity) carriageCandidate;
             LOADED.computeIfAbsent(event.getWorld(),ignored->new LinkedHashMap<>())
                     .put(carriage.getUniqueID(),new WeakReference<>(carriage));
             updateRegistration(carriage);
@@ -84,19 +96,20 @@ public final class TrainDimensionTransfer {
         List<RailwayCarriageEntity> owners=new ArrayList<>();
         Iterator<Map.Entry<UUID,RailwayCarriageEntity>> iterator=PENDING.entrySet().iterator();
         while(iterator.hasNext()) {
-            var entry=iterator.next();RailwayCarriageEntity carriage=entry.getValue();
+            Map.Entry<UUID, RailwayCarriageEntity> entry=iterator.next();RailwayCarriageEntity carriage=entry.getValue();
+            World levelCandidate;
             if(carriage.isDead||carriage.isPortalProxy()||carriage.portalPassage==null
-                    ||!(carriage.world instanceof WorldServer level)
-                    ||level.getEntityFromUuid(entry.getKey())!=carriage)iterator.remove();
+                    ||!((levelCandidate = carriage.world) instanceof WorldServer)
+                    ||((WorldServer) levelCandidate).getEntityFromUuid(entry.getKey())!=carriage)iterator.remove();
             else owners.add(carriage);
         }
         Set<UUID> transferred=new HashSet<>();
-        for(var owner:owners)update(owner,transferred);
+        for(RailwayCarriageEntity owner:owners)update(owner,transferred);
     }
     private static void update(RailwayCarriageEntity owner,Set<UUID> transferred) {
-        var passage=owner.portalPassage;var body=owner.body();
+        RailwayPortals.Passage passage=owner.portalPassage;BearingContraptionEntity body=owner.body();
         if(body==null||body.getContraption()==null)return;
-        var server=owner.world.getMinecraftServer();
+        MinecraftServer server=owner.world.getMinecraftServer();
         WorldServer target=server==null?null:server.getWorld(passage.targetDimension());
         Vec3d at=passage.map(owner.getPositionVector());
         if(target==null||!target.isBlockLoaded(new BlockPos(at))){owner.portalFailed();return;}
@@ -127,12 +140,12 @@ public final class TrainDimensionTransfer {
             other.moveRailwayPortalCopy();
             if(other.isStalled()){body.setStalled(true);owner.portalFailed();return;}
         }
-        var parts=other.synchronizeRailwayPortalChildren(body);
-        for(var part:parts)if(part.copy()==null){owner.portalFailed();return;}
-        for(var part:parts)if(!moveSide(owner,copy,part.source(),part.copy(),passage,transferred)
+        List<BearingContraptionEntity.RailwayPortalPart> parts=other.synchronizeRailwayPortalChildren(body);
+        for(BearingContraptionEntity.RailwayPortalPart part:parts)if(part.copy()==null){owner.portalFailed();return;}
+        for(BearingContraptionEntity.RailwayPortalPart part:parts)if(!moveSide(owner,copy,part.source(),part.copy(),passage,transferred)
                 ||!moveSide(copy,owner,part.copy(),part.source(),passage.reverse(),transferred)){owner.portalFailed();return;}
         boolean sourceWhole=true,targetWhole=true;
-        for(var part:parts)for(var snapshot:part.source().getContraption().blocks().values()) {
+        for(BearingContraptionEntity.RailwayPortalPart part:parts)for(BearingContraption.Snapshot snapshot:part.source().getContraption().blocks().values()) {
             BlockPos local=part.source().localPos(snapshot);sourceWhole&=part.source().isRailwayBlockVisible(local);targetWhole&=part.copy().isRailwayBlockVisible(local);
         }
         if(targetWhole&&owner.bogeysInDimension(passage.targetDimension()))promote(owner,copy,body,other);
@@ -163,7 +176,10 @@ public final class TrainDimensionTransfer {
             BearingContraptionEntity body,BearingContraptionEntity other,RailwayPortals.Passage passage,Set<UUID> transferred) {
         List<SeatEntity> seats=new ArrayList<>();List<Entity> standing=new ArrayList<>();
         for(Entity entity:new ArrayList<>(body.world.loadedEntityList)) {
-            if(entity instanceof SeatEntity seat&&!seat.isDead&&seat.belongsTo(body))seats.add(seat);
+            if(entity instanceof SeatEntity&&!((SeatEntity) entity).isDead&&((SeatEntity) entity).belongsTo(body)){
+                SeatEntity seat = (SeatEntity) entity;
+                seats.add(seat);
+            }
             else if(entity instanceof EntityLivingBase&&entity.isEntityAlive()&&!entity.isRiding()&&body.wasRailwayPassenger(entity))standing.add(entity);
         }
         for(SeatEntity seat:seats) {
@@ -188,11 +204,14 @@ public final class TrainDimensionTransfer {
         return true;
     }
     private static SeatEntity findSeat(BearingContraptionEntity body,BlockPos local) {
-        for(Entity entity:body.world.loadedEntityList)if(entity instanceof SeatEntity seat&&!seat.isDead&&seat.belongsTo(body,local))return seat;
+        for(Entity entity:body.world.loadedEntityList)if(entity instanceof SeatEntity&&!((SeatEntity) entity).isDead&&((SeatEntity) entity).belongsTo(body,local)){
+            SeatEntity seat = (SeatEntity) entity;
+            return seat;
+        }
         return null;
     }
     private static boolean hasSeatPassengers(BearingContraptionEntity body) {
-        for(Entity entity:body.world.loadedEntityList)if(entity instanceof SeatEntity seat&&seat.belongsTo(body)&&!seat.getPassengers().isEmpty())return true;
+        for(Entity entity:body.world.loadedEntityList)if(entity instanceof SeatEntity&&((SeatEntity) entity).belongsTo(body)&&!((SeatEntity) entity).getPassengers().isEmpty())return true;
         return false;
     }
     private static void promote(RailwayCarriageEntity owner,RailwayCarriageEntity copy,BearingContraptionEntity body,BearingContraptionEntity other) {
@@ -204,7 +223,59 @@ public final class TrainDimensionTransfer {
         RailwayNetworkData.get(copy.world).updateOccupation(copy);copy.resumeDriverAfterTransfer();
     }
     private static Entity transferPassenger(Entity entity,WorldServer target,Vec3d at,RailwayPortals.Passage passage) {
-        record Passenger(Entity original,Entity moved,int parent,Vec3d position,float yaw,Vec3d velocity) { }
+        final class Passenger {
+            private final Entity original;
+            private final Entity moved;
+            private final int parent;
+            private final Vec3d position;
+            private final float yaw;
+            private final Vec3d velocity;
+
+            Passenger(Entity original, Entity moved, int parent, Vec3d position, float yaw, Vec3d velocity) {
+                this.original = original;
+                this.moved = moved;
+                this.parent = parent;
+                this.position = position;
+                this.yaw = yaw;
+                this.velocity = velocity;
+            }
+
+            public Entity original() { return original; }
+            public Entity moved() { return moved; }
+            public int parent() { return parent; }
+            public Vec3d position() { return position; }
+            public float yaw() { return yaw; }
+            public Vec3d velocity() { return velocity; }
+
+            @Override
+            public boolean equals(Object obj) {
+                if (this == obj) return true;
+                if (!(obj instanceof Passenger)) return false;
+                Passenger other = (Passenger) obj;
+                return Objects.equals(original, other.original)
+                        && Objects.equals(moved, other.moved)
+                        && parent == other.parent
+                        && Objects.equals(position, other.position)
+                        && Float.compare(yaw, other.yaw) == 0
+                        && Objects.equals(velocity, other.velocity);
+            }
+
+            @Override
+            public int hashCode() {
+                int result = Objects.hashCode(original);
+                result = 31 * result + Objects.hashCode(moved);
+                result = 31 * result + parent;
+                result = 31 * result + Objects.hashCode(position);
+                result = 31 * result + Float.hashCode(yaw);
+                return 31 * result + Objects.hashCode(velocity);
+            }
+
+            @Override
+            public String toString() {
+                return "Passenger[original=" + original + ", moved=" + moved + ", parent=" + parent + ", position=" + position
+                        + ", yaw=" + yaw + ", velocity=" + velocity + "]";
+            }
+        }
         List<Entity> originals=new ArrayList<>();List<Integer> parents=new ArrayList<>();
         List<Passenger> plans=new ArrayList<>();originals.add(entity);parents.add(-1);
         for(int index=0;index<originals.size();index++) {
@@ -213,7 +284,7 @@ public final class TrainDimensionTransfer {
             if(!ForgeHooks.onTravelToDimension(original,target.provider.getDimension()))return null;
             Entity moved=original;
             if(!(original instanceof EntityPlayerMP)) {
-                var type=net.minecraft.entity.EntityList.getKey(original);if(type==null)return null;
+                ResourceLocation type=net.minecraft.entity.EntityList.getKey(original);if(type==null)return null;
                 moved=net.minecraft.entity.EntityList.createEntityByIDFromName(type,target);if(moved==null)return null;
                 NBTTagCompound snapshot=original.writeToNBT(new NBTTagCompound());snapshot.removeTag("Passengers");moved.readFromNBT(snapshot);
             }
@@ -225,25 +296,31 @@ public final class TrainDimensionTransfer {
             for(Entity child:new ArrayList<>(original.getPassengers())){originals.add(child);parents.add(index);}
         }
         List<Entity> spawned=new ArrayList<>();
-        for(var plan:plans)if(!(plan.original instanceof EntityPlayerMP)) {
+        for(Passenger plan:plans)if(!(plan.original instanceof EntityPlayerMP)) {
             Entity moved=plan.moved;Vec3d position=plan.position;
             moved.dimension=target.provider.getDimension();moved.setLocationAndAngles(position.x,position.y,position.z,plan.yaw,plan.original.rotationPitch);
             if(!target.spawnEntity(moved)){spawned.forEach(Entity::setDead);return null;}
             spawned.add(moved);
         }
         // All replacement entities are accepted before detaching any original passenger.
-        for(var plan:plans) {
+        for(Passenger plan:plans) {
             plan.original.dismountRidingEntity();Vec3d position=plan.position;
-            if(plan.original instanceof EntityPlayerMP player) {
+            Entity playerCandidate = plan.original;
+            if(playerCandidate instanceof EntityPlayerMP) {
+                EntityPlayerMP player = (EntityPlayerMP) playerCandidate;
                 player.getServer().getPlayerList().transferPlayerToDimension(player,target.provider.getDimension(),
                         (world,moved,oldYaw)->moved.setLocationAndAngles(position.x,position.y,position.z,plan.yaw,moved.rotationPitch));
                 player.connection.setPlayerLocation(position.x,position.y,position.z,plan.yaw,player.rotationPitch);
             } else {plan.original.world.removeEntity(plan.original);plan.original.setDead();}
-            if (plan.moved instanceof EntityPlayerMP player) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, "train_portal");
+            Entity playerCandidate2 = plan.moved;
+            if (playerCandidate2 instanceof EntityPlayerMP) {
+                EntityPlayerMP player = (EntityPlayerMP) playerCandidate2;
+                com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, "train_portal");
+            }
             plan.moved.fallDistance=0;plan.moved.timeUntilPortal=plan.moved.getPortalCooldown();
             plan.moved.motionX=plan.velocity.x;plan.moved.motionY=plan.velocity.y;plan.moved.motionZ=plan.velocity.z;
         }
-        for(var plan:plans)if(plan.parent>=0)plan.moved.startRiding(plans.get(plan.parent).moved,true);
+        for(Passenger plan:plans)if(plan.parent>=0)plan.moved.startRiding(plans.get(plan.parent).moved,true);
         return plans.get(0).moved;
     }
 }

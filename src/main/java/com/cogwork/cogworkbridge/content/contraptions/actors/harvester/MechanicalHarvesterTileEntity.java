@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.actors.harvester;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionItemCollector;
 import net.minecraft.block.Block;
@@ -97,7 +98,8 @@ public final class MechanicalHarvesterTileEntity extends TileEntity {
         if (block instanceof BlockReed) {
             return new HarvestTarget(null, false);
         }
-        if (block instanceof BlockCrops crop) {
+        if (block instanceof BlockCrops) {
+            BlockCrops crop = (BlockCrops) block;
             if (!crop.isMaxAge(state)) {
                 return null;
             }
@@ -117,10 +119,10 @@ public final class MechanicalHarvesterTileEntity extends TileEntity {
                 return null;
             }
             IBlockState young = stateWithZeroAge(state);
-            if (young != null && block instanceof BlockBush bush && !bush.canBlockStay(world, pos, young)) {
+            if (young != null && block instanceof BlockBush && !((BlockBush) block).canBlockStay(world, pos, young)) {
                 young = null;
-            } else if (young != null && block instanceof BlockCocoa cocoa
-                    && !cocoa.canBlockStay(world, pos, young)) {
+            } else if (young != null && block instanceof BlockCocoa
+                    && !((BlockCocoa) block).canBlockStay(world, pos, young)) {
                 young = null;
             }
             return new HarvestTarget(young, false);
@@ -138,7 +140,8 @@ public final class MechanicalHarvesterTileEntity extends TileEntity {
     @Nullable
     private static PropertyInteger ageProperty(IBlockState state) {
         for (IProperty<?> property : state.getPropertyKeys()) {
-            if (property instanceof PropertyInteger age && "age".equals(age.getName())) {
+            if (property instanceof PropertyInteger && "age".equals(((PropertyInteger) property).getName())) {
+                PropertyInteger age = (PropertyInteger) property;
                 return age;
             }
         }
@@ -191,6 +194,36 @@ public final class MechanicalHarvesterTileEntity extends TileEntity {
         visitedPos = null;
     }
 
-    private record HarvestTarget(@Nullable IBlockState replant, boolean shear) {
+    private static final class HarvestTarget {
+        private final @Nullable IBlockState replant;
+        private final boolean shear;
+
+        private HarvestTarget(@Nullable IBlockState replant, boolean shear) {
+            this.replant = replant;
+            this.shear = shear;
+        }
+
+        public @Nullable IBlockState replant() { return replant; }
+        public boolean shear() { return shear; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof HarvestTarget)) return false;
+            HarvestTarget other = (HarvestTarget) obj;
+            return Objects.equals(replant, other.replant)
+                    && shear == other.shear;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(replant);
+            return 31 * result + Boolean.hashCode(shear);
+        }
+
+        @Override
+        public String toString() {
+            return "HarvestTarget[replant=" + replant + ", shear=" + shear + "]";
+        }
     }
 }

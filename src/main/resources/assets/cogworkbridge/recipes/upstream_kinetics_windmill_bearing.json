@@ -11,7 +11,8 @@
       "ore": "slabWood"
     },
     "C": {
-      "item": "minecraft:stone"
+      "item": "minecraft:stone",
+      "data": 0
     },
     "I": {
       "item": "cogworkbridge:shaft"

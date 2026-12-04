@@ -3,6 +3,7 @@ package com.cogwork.cogworkbridge.client;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity;
 import com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorRidePacket;
+import com.cogwork.cogworkbridge.content.kinetics.chainconveyor.ChainConveyorTileEntity.Geometry;
 import com.cogwork.cogworkbridge.network.ModNetwork;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import net.minecraft.client.Minecraft;
@@ -34,19 +35,23 @@ public final class ChainConveyorRideClient {
         if (e.phase != TickEvent.Phase.END || wheel==null) return;
         Minecraft mc=Minecraft.getMinecraft(); if(mc.player==null || mc.world==null) { wheel=null; end=null; return; }
         if(mc.isGamePaused()) return;
+        Object candidateSource;
         if(mc.player.isSneaking() || mc.player.getHeldItemMainhand().getItem()!=AllItems.WRENCH && mc.player.getHeldItemOffhand().getItem()!=AllItems.WRENCH
-                || !mc.world.isBlockLoaded(wheel) || !(mc.world.getTileEntity(wheel) instanceof ChainConveyorTileEntity source)) { stop(); return; }
+                || !mc.world.isBlockLoaded(wheel) || !((candidateSource = mc.world.getTileEntity(wheel)) instanceof ChainConveyorTileEntity)) { stop(); return; }
+        ChainConveyorTileEntity source = (ChainConveyorTileEntity) candidateSource;
         float speed=source.getSpeed();
         if(end!=null) {
             if(!source.connections().contains(end)) { stop(); return; }
-            var geometry=source.geometry(end);
+            Geometry geometry=source.geometry(end);
             if(speed!=0 && reversed!=(speed<0)) {
                 BlockPos old=wheel; wheel=end; end=old; position=Math.max(0,geometry.length()-position); reversed=speed<0;
                 if(!mc.world.isBlockLoaded(wheel) || !(mc.world.getTileEntity(wheel) instanceof ChainConveyorTileEntity)) { stop(); return; }
                 source=(ChainConveyorTileEntity)mc.world.getTileEntity(wheel); geometry=source.geometry(end);
             }
             position=Math.min(geometry.length(),position+Math.abs(speed)/360F);
-            if(position>=geometry.length() && mc.world.isBlockLoaded(end) && mc.world.getTileEntity(end) instanceof ChainConveyorTileEntity next) {
+            Object candidateNext;
+            if(position>=geometry.length() && mc.world.isBlockLoaded(end) && (candidateNext = mc.world.getTileEntity(end)) instanceof ChainConveyorTileEntity) {
+                ChainConveyorTileEntity next = (ChainConveyorTileEntity) candidateNext;
                 wheel=end; end=null; position=geometry.endAngle(); source=next;
             }
         } else {
@@ -59,7 +64,7 @@ public final class ChainConveyorRideClient {
             if(chosen!=null && crossed(previous,delta,source.geometry(chosen).angle())) {end=chosen; position=0; reversed=speed<0;}
         }
         Vec3d target;
-        if(end!=null) { var g=source.geometry(end); target=g.start().add(g.end().subtract(g.start()).scale(Math.min(1,position/Math.max(.001F,g.length())))); }
+        if(end!=null) { Geometry g=source.geometry(end); target=g.start().add(g.end().subtract(g.start()).scale(Math.min(1,position/Math.max(.001F,g.length())))); }
         else { double angle=Math.toRadians(position); target=new Vec3d(wheel.getX()+.5+Math.sin(angle),wheel.getY()+.25,wheel.getZ()+.5+Math.cos(angle)); }
         Vec3d playerTop=new Vec3d(mc.player.posX,mc.player.posY+mc.player.height+.5,mc.player.posZ), diff=target.subtract(playerTop);
         if(catchup>0) catchup--; else if(diff.length()>3 || diff.y < -1) { stop(); return; }

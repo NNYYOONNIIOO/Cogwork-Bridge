@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.waterwheel;
 
+import java.util.Objects;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.properties.PropertyDirection;
@@ -18,7 +19,43 @@ public final class WaterWheelStructuralBlock extends Block {
     public static final PropertyDirection FACING = PropertyDirection.create("facing");
     private static final ThreadLocal<RemovedPart> REMOVED_PART = new ThreadLocal<>();
     private static final ThreadLocal<Boolean> DROP_CENTRE = ThreadLocal.withInitial(() -> true);
-    private record RemovedPart(IBlockAccess world, BlockPos pos, IBlockState state) { }
+    private static final class RemovedPart {
+        private final IBlockAccess world;
+        private final BlockPos pos;
+        private final IBlockState state;
+
+        private RemovedPart(IBlockAccess world, BlockPos pos, IBlockState state) {
+            this.world = world;
+            this.pos = pos;
+            this.state = state;
+        }
+
+        public IBlockAccess world() { return world; }
+        public BlockPos pos() { return pos; }
+        public IBlockState state() { return state; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof RemovedPart)) return false;
+            RemovedPart other = (RemovedPart) obj;
+            return Objects.equals(world, other.world)
+                    && Objects.equals(pos, other.pos)
+                    && Objects.equals(state, other.state);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(world);
+            result = 31 * result + Objects.hashCode(pos);
+            return 31 * result + Objects.hashCode(state);
+        }
+
+        @Override
+        public String toString() {
+            return "RemovedPart[world=" + world + ", pos=" + pos + ", state=" + state + "]";
+        }
+    }
     public WaterWheelStructuralBlock() { super(Material.WOOD); setHardness(2F); setDefaultState(getDefaultState().withProperty(FACING, EnumFacing.NORTH)); }
     @Override protected BlockStateContainer createBlockState() { return new BlockStateContainer(this, FACING); }
     @Override public IBlockState getStateFromMeta(int meta) { return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta)); }

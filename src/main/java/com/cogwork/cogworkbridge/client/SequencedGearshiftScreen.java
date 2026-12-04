@@ -84,12 +84,13 @@ public final class SequencedGearshiftScreen extends GuiScreen {
             }
         } else if (x >= 88 && x < 116 && current.type().maxValue > 0) {
             boolean shifted = isShiftKeyDown();
-            int shiftStep = switch (current.type()) {
-                case TURN_ANGLE -> 45;
-                case TURN_DISTANCE -> 5;
-                case DELAY -> 20;
-                default -> 1;
-            };
+            int shiftStep;
+            switch (current.type()) {
+                case TURN_ANGLE: shiftStep = 45; break;
+                case TURN_DISTANCE: shiftStep = 5; break;
+                case DELAY: shiftStep = 20; break;
+                default: shiftStep = 1; break;
+            }
             int step = shifted ? shiftStep : 1;
             if (current.type() == SequencerInstruction.Type.DELAY) {
                 int thresholdValue = current.value() - (direction < 0 ? 1 : 0);
@@ -114,18 +115,24 @@ public final class SequencedGearshiftScreen extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        mc.getTextureManager().bindTexture(BACKGROUND);
+        bindUntinted(BACKGROUND);
         drawTexturedModalRect(left, top, 0, 0, 173, 161);
         for (int row = 0; row < SequencerInstruction.MAX_STEPS; row++) {
             int y = top + 16 + row * 22;
             SequencerInstruction instruction = row < instructions.size() ? instructions.get(row) : null;
-            int textureY = instruction == null ? 104 : switch (instruction.type()) {
-                case TURN_ANGLE, TURN_DISTANCE -> 16;
-                case DELAY -> 60;
-                case AWAIT -> 162;
-                case END -> 82;
-            };
+            int textureY = 104;
+            if (instruction != null) {
+                switch (instruction.type()) {
+                    case TURN_ANGLE:
+                    case TURN_DISTANCE: textureY = 16; break;
+                    case DELAY: textureY = 60; break;
+                    case AWAIT: textureY = 162; break;
+                    case END: textureY = 82; break;
+                    default: throw new IncompatibleClassChangeError();
+                }
+            }
+            // The previous row's labels may leave a font texture bound.
+            bindUntinted(BACKGROUND);
             drawTexturedModalRect(left, y, 0, textureY, 162, 22);
             if (instruction == null) {
                 continue;
@@ -137,12 +144,13 @@ public final class SequencedGearshiftScreen extends GuiScreen {
                 fontRenderer.drawString(value, left + 102 - fontRenderer.getStringWidth(value) / 2, y + 9, 0xFFFFFF);
             }
             if (instruction.type().moves()) {
-                String speed = switch (instruction.speed()) {
-                    case 2 -> ">>";
-                    case -1 -> "<-";
-                    case -2 -> "<<";
-                    default -> "->";
-                };
+                String speed;
+                switch (instruction.speed()) {
+                    case 2: speed = ">>"; break;
+                    case -1: speed = "<-"; break;
+                    case -2: speed = "<<"; break;
+                    default: speed = "->"; break;
+                }
                 fontRenderer.drawString(speed, left + 126, y + 9, 0xFFFFFF);
             }
         }
@@ -150,18 +158,25 @@ public final class SequencedGearshiftScreen extends GuiScreen {
         fontRenderer.drawString(title, left + 82 - fontRenderer.getStringWidth(title) / 2, top + 5, 0x592424);
         drawConfirm(mouseX, mouseY);
         drawPreview();
+        bindUntinted(BACKGROUND);
         super.drawScreen(mouseX, mouseY, partialTicks);
         drawFieldTooltip(mouseX, mouseY);
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private void bindUntinted(ResourceLocation texture) {
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        mc.getTextureManager().bindTexture(texture);
     }
 
     private static String formatValue(SequencerInstruction instruction) {
         int value = instruction.value();
-        return switch (instruction.type()) {
-            case TURN_ANGLE -> value + "\u00b0";
-            case TURN_DISTANCE -> value + "m";
-            case DELAY -> value >= 20 ? (value / 20) + "s" : value + "t";
-            default -> Integer.toString(value);
-        };
+        switch (instruction.type()) {
+            case TURN_ANGLE: return value + "\u00b0";
+            case TURN_DISTANCE: return value + "m";
+            case DELAY: return value >= 20 ? (value / 20) + "s" : value + "t";
+            default: return Integer.toString(value);
+        }
     }
 
     private boolean onConfirm(int mouseX, int mouseY) {
@@ -172,21 +187,23 @@ public final class SequencedGearshiftScreen extends GuiScreen {
     private void drawConfirm(int mouseX, int mouseY) {
         int x = left + 140;
         int y = top + 137;
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        mc.getTextureManager().bindTexture(WIDGETS);
+        bindUntinted(WIDGETS);
         drawTexturedModalRect(x, y, onConfirm(mouseX, mouseY) ? 18 : 0, 0, 18, 18);
-        mc.getTextureManager().bindTexture(ICONS);
+        bindUntinted(ICONS);
         drawTexturedModalRect(x + 1, y + 1, 0, 16, 16, 16);
     }
 
     private void drawPreview() {
         GlStateManager.pushMatrix();
-        GlStateManager.translate(left + 179, top + 105, 100.0D);
-        GlStateManager.scale(5.0F, 5.0F, 1.0F);
-        RenderHelper.enableGUIStandardItemLighting();
-        mc.getRenderItem().renderItemAndEffectIntoGUI(preview, 0, 0);
-        RenderHelper.disableStandardItemLighting();
-        GlStateManager.popMatrix();
+        try {
+            GlStateManager.translate(left + 179, top + 105, 100.0D);
+            GlStateManager.scale(5.0F, 5.0F, 1.0F);
+            RenderHelper.enableGUIStandardItemLighting();
+            mc.getRenderItem().renderItemAndEffectIntoGUI(preview, 0, 0);
+        } finally {
+            RenderHelper.disableStandardItemLighting();
+            GlStateManager.popMatrix();
+        }
     }
 
     private void drawFieldTooltip(int mouseX, int mouseY) {
@@ -209,12 +226,13 @@ public final class SequencedGearshiftScreen extends GuiScreen {
             detail = I18n.format("gui.cogworkbridge.sequencer.shift_scroll");
         } else if (x >= 118 && x < 146 && instruction.type().moves()) {
             title = I18n.format("gui.cogworkbridge.sequencer.speed");
-            String speed = switch (instruction.speed()) {
-                case 2 -> "forward_fast";
-                case -1 -> "back";
-                case -2 -> "back_fast";
-                default -> "forward";
-            };
+            String speed;
+            switch (instruction.speed()) {
+                case 2: speed = "forward_fast"; break;
+                case -1: speed = "back"; break;
+                case -2: speed = "back_fast"; break;
+                default: speed = "forward"; break;
+            }
             detail = I18n.format("gui.cogworkbridge.sequencer.speed." + speed);
         } else return;
         drawHoveringText(java.util.Arrays.asList(title, detail,

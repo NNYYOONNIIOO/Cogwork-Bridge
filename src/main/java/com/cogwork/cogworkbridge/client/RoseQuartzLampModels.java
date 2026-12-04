@@ -41,7 +41,7 @@ public final class RoseQuartzLampModels {
                 sprite -> Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(sprite.toString()));
         event.getModelRegistry().putObject(key, new BakedModelWrapper<IBakedModel>(base) {
             @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long rand) {
-                return (state instanceof IExtendedBlockState extended && Boolean.TRUE.equals(extended.getValue(RoseQuartzLampBlock.LIT))
+                return (state instanceof IExtendedBlockState && Boolean.TRUE.equals(((IExtendedBlockState) state).getValue(RoseQuartzLampBlock.LIT))
                         ? lit : originalModel).getQuads(state, side, rand);
             }
         });

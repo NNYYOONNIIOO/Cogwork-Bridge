@@ -46,8 +46,12 @@ public final class ConnectedTextureModels {
         for (String name : TEXTURES) event.getMap().registerSprite(new ResourceLocation("create", "block/" + name + "_connected"));
         for (String name : new String[]{"framed_glass", "horizontal_framed_glass", "vertical_framed_glass", "ornate_iron_window", "industrial_iron_window", "weathered_iron_window_1", "weathered_iron_window_2", "weathered_iron_window_3", "weathered_iron_window_4"})
             event.getMap().registerSprite(new ResourceLocation("create", "block/palettes/" + name + "_connected"));
-        for (String wood : com.cogwork.cogworkbridge.registry.BuildingPalette.WINDOWS)
-            event.getMap().registerSprite(new ResourceLocation("create", "block/palettes/" + wood + "_window_connected"));
+        for (String wood : com.cogwork.cogworkbridge.registry.BuildingPalette.WINDOWS) {
+            // The weathered iron sprite has four numbered variants already registered above.
+            if (!"weathered_iron".equals(wood)) {
+                event.getMap().registerSprite(new ResourceLocation("create", "block/palettes/" + wood + "_window_connected"));
+            }
+        }
         for (String stone : com.cogwork.cogworkbridge.registry.BuildingPalette.STONES)
             for (String kind : new String[]{"layered", "pillar", "cap"})
                 event.getMap().registerSprite(new ResourceLocation("create", "block/palettes/stone_types/" + kind + "/" + stone + "_cut_" + kind + "_connected"));
@@ -78,8 +82,9 @@ public final class ConnectedTextureModels {
             for (String roof : new String[]{"tile", "shingle"})
                 blocks.add(com.cogwork.cogworkbridge.registry.BlockFamily.get(stage + "copper_" + roof + "_slab_double").getRegistryName());
         for (ResourceLocation key : new ArrayList<>(event.getModelRegistry().getKeys())) {
-            if (!(key instanceof ModelResourceLocation location) || location.getVariant().equals("inventory")
-                    || !blocks.contains(new ResourceLocation(location.getNamespace(), location.getPath()))) continue;
+            if (!(key instanceof ModelResourceLocation) || ((ModelResourceLocation) key).getVariant().equals("inventory")
+                    || !blocks.contains(new ResourceLocation(((ModelResourceLocation) key).getNamespace(), ((ModelResourceLocation) key).getPath()))) continue;
+            ModelResourceLocation location = (ModelResourceLocation) key;
             IBakedModel model = event.getModelRegistry().getObject(location);
             if (model != null) event.getModelRegistry().putObject(location, new Model(model));
         }
@@ -92,7 +97,8 @@ public final class ConnectedTextureModels {
 
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
             List<BakedQuad> quads = originalModel.getQuads(state, side, random);
-            if (!(state instanceof IExtendedBlockState extended)) return quads;
+            if (!(state instanceof IExtendedBlockState)) return quads;
+            IExtendedBlockState extended = (IExtendedBlockState) state;
             Long context = extended.getValue(ConnectedTextureData.CONTEXT);
             if (context == null || quads.isEmpty()) return quads;
             TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
@@ -189,7 +195,7 @@ public final class ConnectedTextureModels {
             if (id.contains("_window") && texture.endsWith("_window")) return Type.VERTICAL;
             return null;
         }
-        if (block instanceof ChassisBlock chassis && !chassis.isRadial()) {
+        if (block instanceof ChassisBlock && !((ChassisBlock) block).isRadial()) {
             if (texture.equals("linear_chassis_side") || texture.equals("secondary_linear_chassis_side")
                     || texture.equals("linear_chassis_end") || texture.equals("linear_chassis_end_sticky")) return Type.OMNI;
             return null;
@@ -202,7 +208,7 @@ public final class ConnectedTextureModels {
             if (!texture.equals("crafter_side")) return null;
             return face.getAxis().isVertical() && facingAxis != EnumFacing.Axis.X ? Type.HORIZONTAL : Type.VERTICAL;
         }
-        if (block instanceof EncasedCogwheelBlock cog && !cog.isLarge() && face.getAxis() != state.getValue(KineticBlock.AXIS)) {
+        if (block instanceof EncasedCogwheelBlock && !((EncasedCogwheelBlock) block).isLarge() && face.getAxis() != state.getValue(KineticBlock.AXIS)) {
             if (!texture.equals("andesite_encased_cogwheel_side") && !texture.equals("brass_encased_cogwheel_side")) return null;
             EnumFacing.Axis axis = state.getValue(KineticBlock.AXIS);
             return axis == EnumFacing.Axis.X || axis == EnumFacing.Axis.Z && face.getAxis() == EnumFacing.Axis.X

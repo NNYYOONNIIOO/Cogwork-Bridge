@@ -3,7 +3,9 @@ package com.cogwork.cogworkbridge.client.render;
 import com.cogwork.cogworkbridge.client.ContraptionControlsModels;
 import com.cogwork.cogworkbridge.content.contraptions.controls.ContraptionControlsBlock;
 import com.cogwork.cogworkbridge.content.contraptions.controls.ContraptionControlsTileEntity;
+import com.cogwork.cogworkbridge.content.contraptions.elevator.RedstoneContactTileEntity;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.block.model.IBakedModel;
@@ -41,11 +43,15 @@ public final class ContraptionControlsRenderer extends TileEntitySpecialRenderer
             RenderHelper.disableStandardItemLighting();
             GlStateManager.popMatrix();
         }
-        if (tile.getWorld() instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fake
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity entity
-                && entity.isElevator()
-                && fake.getParentWorld().getTileEntity(entity.getElevatorController()) instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.ElevatorPulleyTileEntity pulley) {
-            var floor = pulley.getSelectedFloor();
+        Object candidateFake = tile.getWorld();
+        Object candidateEntity;
+        Object candidatePulley;
+        if (candidateFake instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld
+                && (candidateEntity = ((com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) candidateFake).getMobileChunk().getEntityMovingWorld()) instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity
+                && ((com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) candidateEntity).isElevator()
+                && (candidatePulley = ((com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) candidateFake).getParentWorld().getTileEntity(((com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) candidateEntity).getElevatorController())) instanceof com.cogwork.cogworkbridge.content.contraptions.elevator.ElevatorPulleyTileEntity) {
+                    com.cogwork.cogworkbridge.content.contraptions.elevator.ElevatorPulleyTileEntity pulley = (com.cogwork.cogworkbridge.content.contraptions.elevator.ElevatorPulleyTileEntity) candidatePulley;
+            RedstoneContactTileEntity floor = pulley.getSelectedFloor();
             if (floor != null) {
                 GlStateManager.pushMatrix();
                 // The button partial faces north, while the upstream floor
@@ -65,7 +71,7 @@ public final class ContraptionControlsRenderer extends TileEntitySpecialRenderer
 
     private static void drawFloorText(String text, float x, float y, float z, float minimumWidth) {
         if (text == null || text.trim().isEmpty()) return;
-        var font = net.minecraft.client.Minecraft.getMinecraft().fontRenderer;
+        FontRenderer font = net.minecraft.client.Minecraft.getMinecraft().fontRenderer;
         int actualWidth = font.getStringWidth(text);
         float width = Math.max(actualWidth, minimumWidth);
         float scale = 1F / ((minimumWidth == 12F ? 5F : 3F) * (width - .5F));

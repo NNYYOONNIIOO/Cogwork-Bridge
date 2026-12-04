@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.factory;
 
+import net.minecraft.tileentity.TileEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.EnumFacing;
@@ -19,10 +20,12 @@ public final class FactoryPanelConfigPacket implements IMessage {
         @Override public IMessage onMessage(FactoryPanelConfigPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
+                TileEntity panelCandidate;
                 if (message.slot > 3 || message.count < 0 || message.count > 4096 || message.output < 1 || message.output > 64 || message.address.length() > 25
                         || !player.world.isBlockLoaded(message.pos) || player.getDistanceSq(message.pos) > 64
                         || !player.canPlayerEdit(message.pos, EnumFacing.UP, player.getHeldItemMainhand())
-                        || !(player.world.getTileEntity(message.pos) instanceof FactoryPanelTileEntity panel)) return;
+                        || !((panelCandidate = player.world.getTileEntity(message.pos)) instanceof FactoryPanelTileEntity)) return;
+                FactoryPanelTileEntity panel = (FactoryPanelTileEntity) panelCandidate;
                 if (panel.network(message.slot) == null || !com.cogwork.cogworkbridge.content.logistics.packager.LogisticsNetworkSecurity.mayInteract(player.world, panel.network(message.slot), player)) return;
                 panel.configure(message.slot, message.count, message.address, message.output, message.crafting);
                 if (message.clearPromises) panel.clearPromises(message.slot);

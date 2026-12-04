@@ -1,5 +1,11 @@
 package com.cogwork.cogworkbridge.compat.jei;
 
+import com.cogwork.cogworkbridge.content.fluids.ItemDrainRecipes;
+import com.cogwork.cogworkbridge.content.fluids.PotionMixingRecipes;
+import com.cogwork.cogworkbridge.content.fluids.SpoutRecipes;
+import java.util.Map;
+import net.minecraft.item.crafting.Ingredient;
+import net.minecraft.util.NonNullList;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.content.kinetics.saw.SawRecipes;
 import com.cogwork.cogworkbridge.content.kinetics.deployer.DeployerTransportRecipes;
@@ -162,7 +168,7 @@ public final class ProcessingJEI {
                 if (!output.isEmpty()) deploying.add(new Recipe(Arrays.asList(input, plank.copy()), output, false));
             }
         }
-        for (var upstream : UpstreamProcessingRecipes.all("deploying")) {
+        for (UpstreamProcessingRecipes.Recipe upstream : UpstreamProcessingRecipes.all("deploying")) {
             if (upstream.outputs().size() != 1 || upstream.outputs().get(0).chance() < 1F) continue;
             ItemStack input = upstream.inputs().get(0), held = upstream.heldItems().get(0);
             if (!(upstream.inputs() instanceof RecipeControl.Choices) && (UpstreamProcessingRecipes.find("deploying", input, held) != upstream
@@ -192,7 +198,7 @@ public final class ProcessingJEI {
             crushing.add(gravel);
         }
         List<Recipe> smoking = new ArrayList<>(), blasting = new ArrayList<>();
-        for (var smelting : net.minecraft.item.crafting.FurnaceRecipes.instance().getSmeltingList().entrySet()) {
+        for (Map.Entry<ItemStack, ItemStack> smelting : net.minecraft.item.crafting.FurnaceRecipes.instance().getSmeltingList().entrySet()) {
             Recipe recipe = new Recipe(Collections.singletonList(smelting.getKey().copy()), smelting.getValue().copy(), false);
             (smelting.getKey().getItem() instanceof net.minecraft.item.ItemFood || smelting.getValue().getItem() instanceof net.minecraft.item.ItemFood ? smoking : blasting).add(recipe);
         }
@@ -212,7 +218,7 @@ public final class ProcessingJEI {
             Recipe milkBucket = new Recipe(Collections.singletonList(new ItemStack(Items.BUCKET)), new ItemStack(Items.MILK_BUCKET), false);
             milkBucket.fluid = new FluidStack(FluidRegistry.getFluid("milk"), 1000); filling.add(milkBucket);
         }
-        for (var upstream : UpstreamProcessingRecipes.mixing()) {
+        for (UpstreamProcessingRecipes.MixingRecipe upstream : UpstreamProcessingRecipes.mixing()) {
             List<ItemStack> inputsForRecipe = new ArrayList<>();
             for (List<ItemStack> group : upstream.items()) inputsForRecipe.add(group.get(0).copy());
             Recipe recipe = new Recipe(inputsForRecipe, upstream.itemOutput().copy(), upstream.heat() > 0);
@@ -221,13 +227,13 @@ public final class ProcessingJEI {
             recipe.superheated = upstream.heat() >= 2; recipe.registered = true;
             mixing.removeIf(old -> sameResult(old, recipe) && groupsOverlap(old, recipe)); mixing.add(recipe);
         }
-        for (var brewing : com.cogwork.cogworkbridge.content.fluids.PotionMixingRecipes.previews(brewingIngredients, potionInputs)) {
+        for (PotionMixingRecipes.Preview brewing : com.cogwork.cogworkbridge.content.fluids.PotionMixingRecipes.previews(brewingIngredients, potionInputs)) {
             Recipe recipe = new Recipe(Collections.singletonList(brewing.ingredient()), ItemStack.EMPTY, true);
             recipe.fluid = brewing.input();
             recipe.fluidOutput = brewing.output();
             mixing.add(recipe);
         }
-        for (var upstream : UpstreamProcessingRecipes.all("filling")) {
+        for (UpstreamProcessingRecipes.Recipe upstream : UpstreamProcessingRecipes.all("filling")) {
             if (upstream.outputs().size() != 1 || upstream.outputs().get(0).chance() < 1F) continue;
             ItemStack input = upstream.inputs().get(0), output = upstream.outputs().get(0).stack();
             filling.removeIf(old -> old.fluid != null && old.fluid.isFluidEqual(upstream.fluid())
@@ -241,7 +247,7 @@ public final class ProcessingJEI {
         for (ItemStack potion : potionInputs) {
             FluidStack fluid = com.cogwork.cogworkbridge.content.fluids.PotionFluid.fromPotion(potion, 250);
             ItemStack bottleItem = new ItemStack(Items.GLASS_BOTTLE);
-            var filled = com.cogwork.cogworkbridge.content.fluids.SpoutRecipes.preview(bottleItem, fluid);
+            SpoutRecipes.Result filled = com.cogwork.cogworkbridge.content.fluids.SpoutRecipes.preview(bottleItem, fluid);
             if (filled == null || !containerRecipes.add(containerKey(bottleItem, filled.fluid()))) continue;
             Recipe recipe = new Recipe(Collections.singletonList(bottleItem), filled.item(), false);
             recipe.fluid = filled.fluid();
@@ -251,7 +257,7 @@ public final class ProcessingJEI {
             try {
                 if (!com.cogwork.cogworkbridge.content.fluids.SpoutRecipes.isContainer(input)) continue;
                 for (FluidStack fluid : registry.getIngredientRegistry().getAllIngredients(VanillaTypes.FLUID)) {
-                    var filled = com.cogwork.cogworkbridge.content.fluids.SpoutRecipes.preview(input, fluid);
+                    SpoutRecipes.Result filled = com.cogwork.cogworkbridge.content.fluids.SpoutRecipes.preview(input, fluid);
                     if (filled == null || !containerRecipes.add(containerKey(input, filled.fluid()))) continue;
                     ItemStack one = input.copy(); one.setCount(1);
                     Recipe recipe = new Recipe(Collections.singletonList(one), filled.item(), false);
@@ -263,7 +269,7 @@ public final class ProcessingJEI {
         List<Recipe> emptying = new ArrayList<>();
         for (ItemStack stack : registry.getIngredientRegistry().getAllIngredients(VanillaTypes.ITEM)) {
             try {
-                var drained = com.cogwork.cogworkbridge.content.fluids.ItemDrainRecipes.preview(stack);
+                ItemDrainRecipes.Result drained = com.cogwork.cogworkbridge.content.fluids.ItemDrainRecipes.preview(stack);
                 if (drained == null) continue;
                 ItemStack input = stack.copy(); input.setCount(1);
                 Recipe recipe = new Recipe(Collections.singletonList(input), drained.container(), false);
@@ -271,14 +277,14 @@ public final class ProcessingJEI {
             } catch (RuntimeException ignored) { /* An incompatible container must not break JEI registration. */ }
         }
         for (ItemStack potion : potionInputs) {
-            var drained = com.cogwork.cogworkbridge.content.fluids.ItemDrainRecipes.preview(potion);
+            ItemDrainRecipes.Result drained = com.cogwork.cogworkbridge.content.fluids.ItemDrainRecipes.preview(potion);
             if (drained == null) continue;
             Recipe recipe = new Recipe(Collections.singletonList(potion.copy()), drained.container(), false);
             recipe.fluidOutput = drained.fluid();
             emptying.add(recipe);
         }
         List<Recipe> compacting = compactingRecipes();
-        for (var upstream : UpstreamProcessingRecipes.compacting()) {
+        for (UpstreamProcessingRecipes.MixingRecipe upstream : UpstreamProcessingRecipes.compacting()) {
             List<ItemStack> compactInputs = new ArrayList<>();
             for (List<ItemStack> group : upstream.items()) compactInputs.add(group.get(0).copy());
             Recipe recipe = new Recipe(compactInputs, upstream.itemOutput().copy(), upstream.heat() > 0);
@@ -286,13 +292,13 @@ public final class ProcessingJEI {
             recipe.fluidOutput = upstream.fluidOutput() == null ? null : upstream.fluidOutput().copy();
             recipe.superheated = upstream.heat() >= 2; recipe.mixing = true; recipe.registered = true; compacting.add(recipe);
         }
-        for (var upstream : UpstreamProcessingRecipes.all("item_application")) {
+        for (UpstreamProcessingRecipes.Recipe upstream : UpstreamProcessingRecipes.all("item_application")) {
             Recipe recipe = new Recipe(Arrays.asList(upstream.inputs().get(0).copy(), upstream.heldItems().get(0).copy()), upstream.outputs().get(0).stack().copy(), false);
             recipe.application = true; recipe.alternatives = upstream.inputs(); recipe.heldAlternatives = upstream.heldItems();
             recipe.keepHeld = upstream.keepHeld(); recipe.registered = true;
             casing.removeIf(old -> sameResult(old, recipe) && groupsOverlap(old, recipe)); casing.add(recipe);
         }
-        for (var upstream : UpstreamProcessingRecipes.all("emptying")) {
+        for (UpstreamProcessingRecipes.Recipe upstream : UpstreamProcessingRecipes.all("emptying")) {
             Recipe recipe = new Recipe(Collections.singletonList(upstream.inputs().get(0).copy()), upstream.outputs().get(0).stack().copy(), false);
             recipe.alternatives = upstream.inputs(); recipe.fluidOutput = upstream.fluidOutput().copy(); recipe.registered = true;
             emptying.removeIf(old -> sameResult(old, recipe) && groupsOverlap(old, recipe)); emptying.add(recipe);
@@ -362,7 +368,7 @@ public final class ProcessingJEI {
                 : second.fluidOutput != null && first.fluidOutput.isFluidEqual(second.fluidOutput) && first.fluidOutput.amount == second.fluidOutput.amount;
     }
     private static boolean groupsOverlap(Recipe first, Recipe second) {
-        var a = inputGroups(first); var b = inputGroups(second);
+        List<List<ItemStack>> a = inputGroups(first); List<List<ItemStack>> b = inputGroups(second);
         if (a.isEmpty() || b.isEmpty()) return a.isEmpty() && b.isEmpty();
         return a.get(0).stream().anyMatch(stack -> RecipeControl.matches(b.get(0), stack));
     }
@@ -374,20 +380,20 @@ public final class ProcessingJEI {
             if ((type.equals("item_application") || type.equals("deploying")) && groups.size() > 1) held = groups.remove(1);
             List<FluidStack> fluids = new ArrayList<>(recipe.fluids); if (recipe.fluid != null) fluids.add(recipe.fluid);
             return !RecipeControl.allowed(new RecipeControl.View(type, recipe.recipeName, groups, held,
-                    recipe.outputs.stream().map(UpstreamProcessingRecipes.Output::stack).toList(), fluids, recipe.fluidOutput));
+                    recipe.outputs.stream().map(UpstreamProcessingRecipes.Output::stack).collect(java.util.stream.Collectors.toList()), fluids, recipe.fluidOutput));
         });
     }
     private static List<Recipe> compactingRecipes() {
         List<Recipe> result = new ArrayList<>();
         for (net.minecraft.item.crafting.IRecipe recipe : net.minecraft.item.crafting.CraftingManager.REGISTRY) {
             if (!(recipe instanceof net.minecraft.item.crafting.ShapedRecipes) && !(recipe instanceof net.minecraft.item.crafting.ShapelessRecipes)) continue;
-            var ingredients = recipe.getIngredients();
+            NonNullList<Ingredient> ingredients = recipe.getIngredients();
             int count = ingredients.size(), size = count == 4 ? 2 : count == 9 ? 3 : 0;
             if (size == 0 || ingredients.get(0).getMatchingStacks().length == 0) continue;
             for (ItemStack sample : ingredients.get(0).getMatchingStacks()) {
                 if (sample.isEmpty() || sample.getMetadata() == OreDictionary.WILDCARD_VALUE || sample.getItem().hasContainerItem(sample)) continue;
                 boolean uniform = true;
-                for (var ingredient : ingredients) if (!ingredient.apply(sample)) { uniform = false; break; }
+                for (Ingredient ingredient : ingredients) if (!ingredient.apply(sample)) { uniform = false; break; }
                 if (!uniform) continue;
                 net.minecraft.inventory.Container container = new net.minecraft.inventory.Container() {
                     @Override public boolean canInteractWith(net.minecraft.entity.player.EntityPlayer player) { return false; }
@@ -409,7 +415,7 @@ public final class ProcessingJEI {
         return result;
     }
     private static void addUpstream(List<Recipe> destination, String type) {
-        for (var upstream : UpstreamProcessingRecipes.all(type)) {
+        for (UpstreamProcessingRecipes.Recipe upstream : UpstreamProcessingRecipes.all(type)) {
             List<ItemStack> options = new ArrayList<>();
             for (ItemStack input : upstream.inputs()) if (upstream.inputs() instanceof RecipeControl.Choices || UpstreamProcessingRecipes.find(type, input) == upstream) options.add(input);
             if (options.isEmpty()) continue;
@@ -429,7 +435,7 @@ public final class ProcessingJEI {
             StringBuilder key = new StringBuilder().append(other.inputs.size()).append(':').append(other.heated)
                     .append(':').append(other.superheated).append(':').append(other.keepHeld)
                     .append(':').append(other.application).append(':').append(other.mixing);
-            for (var output : other.outputs) key.append('|').append(output.chance()).append(':')
+            for (UpstreamProcessingRecipes.Output output : other.outputs) key.append('|').append(output.chance()).append(':')
                     .append(output.stack().writeToNBT(new net.minecraft.nbt.NBTTagCompound()));
             key.append('|').append(fluidKey(other.fluid)).append('|').append(fluidKey(other.fluidOutput));
             for (FluidStack fluid : other.fluids) key.append('|').append(fluidKey(fluid));
@@ -530,7 +536,7 @@ public final class ProcessingJEI {
                     : i == 1 && !heldAlternatives.isEmpty() ? heldAlternatives : Collections.singletonList(inputs.get(i)));
             if (!groups.isEmpty()) ingredients.setInputLists(VanillaTypes.ITEM, groups);
             List<ItemStack> allOutputs = new ArrayList<>();
-            for (var output : outputs) allOutputs.add(output.stack());
+            for (UpstreamProcessingRecipes.Output output : outputs) allOutputs.add(output.stack());
             if (!allOutputs.isEmpty()) ingredients.setOutputs(VanillaTypes.ITEM, allOutputs);
             List<FluidStack> fluidInputs = new ArrayList<>(fluids);
             if (fluid != null) fluidInputs.add(fluid);
@@ -546,7 +552,9 @@ public final class ProcessingJEI {
                 mezz.jei.api.gui.IGuiIngredient<ItemStack> ingredient = layout == null ? null : layout.getItemStacks().getGuiIngredients().get(0);
                 ItemStack shown = ingredient == null ? null : ingredient.getDisplayedIngredient();
                 if (shown != null && !shown.isEmpty()) {
-                    if (shown.getItem() instanceof net.minecraft.item.ItemBlock item) {
+                    Item itemCandidate = shown.getItem();
+                    if (itemCandidate instanceof net.minecraft.item.ItemBlock) {
+                        net.minecraft.item.ItemBlock item = (net.minecraft.item.ItemBlock) itemCandidate;
                         net.minecraft.block.Block block = item.getBlock();
                         try (GuiLightingState ignored = new GuiLightingState()) {
                             GlStateManager.pushMatrix();
@@ -642,13 +650,24 @@ public final class ProcessingJEI {
             this.id = id;
             background = helper.createBlankDrawable(isFanCategory(id) ? 178 : 177,
                     isFanCategory(id) ? 72 : id.equals(POLISH) ? 55 : id.equals(DEPLOY) ? 120 : id.equals(CRUSH) ? 110 : id.equals(MIX) || id.equals(COMPACT) ? 100 : 80);
-            ItemStack iconOverlay = switch (id) {
-                case SPLASH -> new ItemStack(Items.WATER_BUCKET);
-                case SMOKE -> new ItemStack(FFDBlocks.CAMPFIRE);
-                case BLAST -> new ItemStack(Items.LAVA_BUCKET);
-                case HAUNT -> new ItemStack(FFDBlocks.SOUL_CAMPFIRE);
-                default -> ItemStack.EMPTY;
-            };
+            ItemStack iconOverlay;
+            switch (id) {
+                case SPLASH:
+                    iconOverlay = new ItemStack(Items.WATER_BUCKET);
+                    break;
+                case SMOKE:
+                    iconOverlay = new ItemStack(FFDBlocks.CAMPFIRE);
+                    break;
+                case BLAST:
+                    iconOverlay = new ItemStack(Items.LAVA_BUCKET);
+                    break;
+                case HAUNT:
+                    iconOverlay = new ItemStack(FFDBlocks.SOUL_CAMPFIRE);
+                    break;
+                default:
+                    iconOverlay = ItemStack.EMPTY;
+                    break;
+            }
             icon = iconOverlay.isEmpty() ? null : new DoubleItemIcon(helper, new ItemStack(AllItems.PROPELLER), iconOverlay);
             fanFluid = id.equals(SPLASH) ? new FluidStack(FluidRegistry.WATER, 1000)
                     : id.equals(BLAST) ? new FluidStack(FluidRegistry.LAVA, 1000) : null;
@@ -732,7 +751,7 @@ public final class ProcessingJEI {
                         y += -(i / 3) * 19 + (recipe.outputs.size() > 9 ? 8 : 0);
                     }
                 }
-                var output = recipe.outputs.get(i);
+                UpstreamProcessingRecipes.Output output = recipe.outputs.get(i);
                 layout.getItemStacks().init(10 + i, false, x, y);
                 layout.getItemStacks().setBackground(10 + i, output.chance() < 1F ? chanceSlot : slot);
                 layout.getItemStacks().set(10 + i, output.stack());

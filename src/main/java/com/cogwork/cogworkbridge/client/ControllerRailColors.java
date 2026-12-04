@@ -17,7 +17,7 @@ public final class ControllerRailColors {
         event.getBlockColors().registerBlockColorHandler((state, access, pos, tint) -> {
             if (tint != 0) return 0xffffff;
             TileEntity tile = access == null || pos == null ? null : access.getTileEntity(pos);
-            int power = tile instanceof ControllerRailTileEntity rail ? rail.signalLevel() : 0;
+            int power = tile instanceof ControllerRailTileEntity ? ((ControllerRailTileEntity) tile).signalLevel() : 0;
             return BlockRedstoneWire.colorMultiplier(power);
         }, AllBlocks.CONTROLLER_RAIL);
     }

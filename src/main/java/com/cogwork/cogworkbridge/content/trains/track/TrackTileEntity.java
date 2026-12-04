@@ -60,7 +60,8 @@ public final class TrackTileEntity extends TileEntity implements ITickable {
         if(world==null || world.isRemote || (world.getTotalWorldTime()+pos.hashCode())%200!=0) return;
         for(BlockPos other:new ArrayList<>(connections.keySet())) {
             if(!world.isBlockLoaded(other)) continue;
-            if(!(world.getTileEntity(other) instanceof TrackTileEntity peer) || !peer.has(pos)) {
+            TileEntity peerCandidate = world.getTileEntity(other);
+            if(!(peerCandidate instanceof TrackTileEntity) || !((TrackTileEntity) peerCandidate).has(pos)) {
                 TrackCurve curve=connections.get(other);
                 if(curve!=null)TrackCurveSupport.remove(world,curve,false,null);
             }

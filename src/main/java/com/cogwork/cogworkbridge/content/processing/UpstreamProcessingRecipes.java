@@ -1,5 +1,10 @@
 package com.cogwork.cogworkbridge.content.processing;
 
+import com.cogwork.cogworkbridge.util.MoreCollectors;
+import java.util.Objects;
+import com.cogwork.cogworkbridge.core.TargetJar;
+import java.io.InputStream;
+import java.util.Enumeration;
 import com.cogwork.cogworkbridge.Reference;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -28,14 +33,149 @@ import xy177.farmersfuturedelight.common.registry.FFDItems;
 
 /** Reads recipes from the same user-supplied Create jar that provides the models. */
 public final class UpstreamProcessingRecipes {
-    public record Output(ItemStack stack, float chance) { }
-    public record MixingRecipe(String id, List<List<ItemStack>> items, List<net.minecraftforge.fluids.FluidStack> fluids,
-                               ItemStack itemOutput, net.minecraftforge.fluids.FluidStack fluidOutput, int heat) {
-        public MixingRecipe { items = items.stream().map(MetalIngotIngredients::expand).toList(); }
+    public static final class Output {
+        private final ItemStack stack;
+        private final float chance;
+
+        public Output(ItemStack stack, float chance) {
+            this.stack = stack;
+            this.chance = chance;
+        }
+
+        public ItemStack stack() { return stack; }
+        public float chance() { return chance; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Output)) return false;
+            Output other = (Output) obj;
+            return Objects.equals(stack, other.stack)
+                    && Float.compare(chance, other.chance) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(stack);
+            return 31 * result + Float.hashCode(chance);
+        }
+
+        @Override
+        public String toString() {
+            return "Output[stack=" + stack + ", chance=" + chance + "]";
+        }
     }
-    public record MechanicalRecipe(String id, int width, int height, List<List<ItemStack>> ingredients,
-                                   ItemStack result, boolean mirrored) {
-        public MechanicalRecipe { ingredients = ingredients.stream().map(MetalIngotIngredients::expand).toList(); }
+    public static final class MixingRecipe {
+        private final String id;
+        private final List<List<ItemStack>> items;
+        private final List<net.minecraftforge.fluids.FluidStack> fluids;
+        private final ItemStack itemOutput;
+        private final net.minecraftforge.fluids.FluidStack fluidOutput;
+        private final int heat;
+
+        public String id() { return id; }
+        public List<List<ItemStack>> items() { return items; }
+        public List<net.minecraftforge.fluids.FluidStack> fluids() { return fluids; }
+        public ItemStack itemOutput() { return itemOutput; }
+        public net.minecraftforge.fluids.FluidStack fluidOutput() { return fluidOutput; }
+        public int heat() { return heat; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof MixingRecipe)) return false;
+            MixingRecipe other = (MixingRecipe) obj;
+            return Objects.equals(id, other.id)
+                    && Objects.equals(items, other.items)
+                    && Objects.equals(fluids, other.fluids)
+                    && Objects.equals(itemOutput, other.itemOutput)
+                    && Objects.equals(fluidOutput, other.fluidOutput)
+                    && heat == other.heat;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(id);
+            result = 31 * result + Objects.hashCode(items);
+            result = 31 * result + Objects.hashCode(fluids);
+            result = 31 * result + Objects.hashCode(itemOutput);
+            result = 31 * result + Objects.hashCode(fluidOutput);
+            return 31 * result + heat;
+        }
+
+        @Override
+        public String toString() {
+            return "MixingRecipe[id=" + id + ", items=" + items + ", fluids=" + fluids + ", itemOutput=" + itemOutput
+                    + ", fluidOutput=" + fluidOutput + ", heat=" + heat + "]";
+        }
+
+        public MixingRecipe(
+            String id,
+            List<List<ItemStack>> items,
+            List<net.minecraftforge.fluids.FluidStack> fluids,
+            ItemStack itemOutput,
+            net.minecraftforge.fluids.FluidStack fluidOutput,
+            int heat) { items = items.stream().map(MetalIngotIngredients::expand).collect(MoreCollectors.toUnmodifiableList());
+            this.id = id;
+            this.items = items;
+            this.fluids = fluids;
+            this.itemOutput = itemOutput;
+            this.fluidOutput = fluidOutput;
+            this.heat = heat;
+        }
+    }
+    public static final class MechanicalRecipe {
+        private final String id;
+        private final int width;
+        private final int height;
+        private final List<List<ItemStack>> ingredients;
+        private final ItemStack result;
+        private final boolean mirrored;
+
+        public String id() { return id; }
+        public int width() { return width; }
+        public int height() { return height; }
+        public List<List<ItemStack>> ingredients() { return ingredients; }
+        public ItemStack result() { return result; }
+        public boolean mirrored() { return mirrored; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof MechanicalRecipe)) return false;
+            MechanicalRecipe other = (MechanicalRecipe) obj;
+            return Objects.equals(id, other.id)
+                    && width == other.width
+                    && height == other.height
+                    && Objects.equals(ingredients, other.ingredients)
+                    && Objects.equals(result, other.result)
+                    && mirrored == other.mirrored;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(id);
+            result = 31 * result + width;
+            result = 31 * result + height;
+            result = 31 * result + Objects.hashCode(ingredients);
+            result = 31 * result + Objects.hashCode(this.result);
+            return 31 * result + Boolean.hashCode(mirrored);
+        }
+
+        @Override
+        public String toString() {
+            return "MechanicalRecipe[id=" + id + ", width=" + width + ", height=" + height + ", ingredients=" + ingredients
+                    + ", result=" + result + ", mirrored=" + mirrored + "]";
+        }
+
+        public MechanicalRecipe(String id, int width, int height, List<List<ItemStack>> ingredients, ItemStack result, boolean mirrored) { ingredients = ingredients.stream().map(MetalIngotIngredients::expand).collect(MoreCollectors.toUnmodifiableList());
+            this.id = id;
+            this.width = width;
+            this.height = height;
+            this.ingredients = ingredients;
+            this.result = result;
+            this.mirrored = mirrored;
+        }
         public boolean matches(net.minecraft.inventory.InventoryCrafting inventory) {
             for (int y = 0; y <= inventory.getHeight() - height; y++)
                 for (int x = 0; x <= inventory.getWidth() - width; x++)
@@ -57,12 +197,84 @@ public final class UpstreamProcessingRecipes {
             return true;
         }
     }
-    public record Recipe(String type, List<ItemStack> inputs, List<ItemStack> heldItems, List<Output> outputs,
-                         int duration, boolean keepHeld, net.minecraftforge.fluids.FluidStack fluid,
-                         String id, net.minecraftforge.fluids.FluidStack fluidOutput) {
-        public Recipe {
+    public static final class Recipe {
+        private final String type;
+        private final List<ItemStack> inputs;
+        private final List<ItemStack> heldItems;
+        private final List<Output> outputs;
+        private final int duration;
+        private final boolean keepHeld;
+        private final net.minecraftforge.fluids.FluidStack fluid;
+        private final String id;
+        private final net.minecraftforge.fluids.FluidStack fluidOutput;
+
+        public String type() { return type; }
+        public List<ItemStack> inputs() { return inputs; }
+        public List<ItemStack> heldItems() { return heldItems; }
+        public List<Output> outputs() { return outputs; }
+        public int duration() { return duration; }
+        public boolean keepHeld() { return keepHeld; }
+        public net.minecraftforge.fluids.FluidStack fluid() { return fluid; }
+        public String id() { return id; }
+        public net.minecraftforge.fluids.FluidStack fluidOutput() { return fluidOutput; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Recipe)) return false;
+            Recipe other = (Recipe) obj;
+            return Objects.equals(type, other.type)
+                    && Objects.equals(inputs, other.inputs)
+                    && Objects.equals(heldItems, other.heldItems)
+                    && Objects.equals(outputs, other.outputs)
+                    && duration == other.duration
+                    && keepHeld == other.keepHeld
+                    && Objects.equals(fluid, other.fluid)
+                    && Objects.equals(id, other.id)
+                    && Objects.equals(fluidOutput, other.fluidOutput);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(type);
+            result = 31 * result + Objects.hashCode(inputs);
+            result = 31 * result + Objects.hashCode(heldItems);
+            result = 31 * result + Objects.hashCode(outputs);
+            result = 31 * result + duration;
+            result = 31 * result + Boolean.hashCode(keepHeld);
+            result = 31 * result + Objects.hashCode(fluid);
+            result = 31 * result + Objects.hashCode(id);
+            return 31 * result + Objects.hashCode(fluidOutput);
+        }
+
+        @Override
+        public String toString() {
+            return "Recipe[type=" + type + ", inputs=" + inputs + ", heldItems=" + heldItems + ", outputs=" + outputs
+                    + ", duration=" + duration + ", keepHeld=" + keepHeld + ", fluid=" + fluid + ", id=" + id
+                    + ", fluidOutput=" + fluidOutput + "]";
+        }
+
+        public Recipe(
+            String type,
+            List<ItemStack> inputs,
+            List<ItemStack> heldItems,
+            List<Output> outputs,
+            int duration,
+            boolean keepHeld,
+            net.minecraftforge.fluids.FluidStack fluid,
+            String id,
+            net.minecraftforge.fluids.FluidStack fluidOutput) {
             inputs = MetalIngotIngredients.expand(inputs);
             heldItems = MetalIngotIngredients.expand(heldItems);
+            this.type = type;
+            this.inputs = inputs;
+            this.heldItems = heldItems;
+            this.outputs = outputs;
+            this.duration = duration;
+            this.keepHeld = keepHeld;
+            this.fluid = fluid;
+            this.id = id;
+            this.fluidOutput = fluidOutput;
         }
         public Recipe(String type, List<ItemStack> inputs, List<ItemStack> heldItems, List<Output> outputs,
                       int duration, boolean keepHeld, net.minecraftforge.fluids.FluidStack fluid) {
@@ -138,17 +350,15 @@ public final class UpstreamProcessingRecipes {
     private static void rebuildIndex() {
         byType.clear();
         for (Recipe recipe : recipes) byType.computeIfAbsent(recipe.type(), ignored -> new ArrayList<>()).add(recipe);
-        for (var entry : byType.entrySet()) entry.setValue(Collections.unmodifiableList(entry.getValue()));
+        for (Map.Entry<String, List<Recipe>> entry : byType.entrySet()) entry.setValue(Collections.unmodifiableList(entry.getValue()));
     }
     private static void load() {
         if (loaded) return;
         loaded = true;
-        var targets = com.cogwork.cogworkbridge.core.CogworkBridgeCore.getTargets();
-        if (targets.isEmpty() && com.cogwork.cogworkbridge.core.CogworkBridgeCore.getGameDirectory() != null)
-            targets = com.cogwork.cogworkbridge.core.TargetJarLocator.scan(com.cogwork.cogworkbridge.core.CogworkBridgeCore.getGameDirectory(), null);
-        for (var source : targets) {
+        List<TargetJar> targets = com.cogwork.cogworkbridge.core.CogworkBridgeCore.getTargets();
+        for (TargetJar source : targets) {
             try (JarFile jar = new JarFile(source.getFile())) {
-                var entries = jar.entries();
+                Enumeration<JarEntry> entries = jar.entries();
                 while (entries.hasMoreElements()) {
                     JarEntry entry = entries.nextElement();
                     String path = entry.getName();
@@ -157,28 +367,12 @@ public final class UpstreamProcessingRecipes {
                     String remainder = path.substring(prefix.length());
                     int slash = remainder.indexOf('/');
                     if (slash < 0 || !supported(remainder.substring(0, slash))) continue;
-                    try (var reader = new InputStreamReader(jar.getInputStream(entry), StandardCharsets.UTF_8)) {
+                    try (InputStreamReader reader = new InputStreamReader(jar.getInputStream(entry), StandardCharsets.UTF_8)) {
                         accept(remainder, new JsonParser().parse(reader).getAsJsonObject());
                     } catch (RuntimeException ignored) { }
                 }
             } catch (Exception ignored) { }
             if (!recipes.isEmpty() || !mixingRecipes.isEmpty() || !compactingRecipes.isEmpty()) break;
-        }
-        if (recipes.isEmpty() && mixingRecipes.isEmpty() && compactingRecipes.isEmpty()) {
-            try (var stream = UpstreamProcessingRecipes.class.getResourceAsStream("/data/cogworkbridge/upstream_processing.json")) {
-                if (stream != null) try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-                    for (var entry : new JsonParser().parse(reader).getAsJsonObject().entrySet())
-                        try { accept(entry.getKey(), entry.getValue().getAsJsonObject()); } catch (RuntimeException ignored) { }
-                }
-            } catch (Exception ignored) { }
-        }
-        if (mechanicalRecipes.isEmpty()) {
-            try (var stream = UpstreamProcessingRecipes.class.getResourceAsStream("/data/cogworkbridge/upstream_mechanical_crafting.json")) {
-                if (stream != null) try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-                    for (var entry : new JsonParser().parse(reader).getAsJsonObject().entrySet())
-                        try { accept("mechanical_crafting/" + entry.getKey() + ".json", entry.getValue().getAsJsonObject()); } catch (RuntimeException ignored) { }
-                }
-            } catch (Exception ignored) { }
         }
         CompatCrushedOres.addRecipes(recipes);
         for (int i = 0; i < recipes.size(); i++) {
@@ -235,7 +429,7 @@ public final class UpstreamProcessingRecipes {
         output.setCount(result.has("count") ? result.get("count").getAsInt() : 1);
         if (output.isEmpty() || output.getCount() > output.getMaxStackSize()) return;
         Map<Character, List<ItemStack>> choices = new HashMap<>();
-        for (var entry : key.entrySet()) {
+        for (Map.Entry<String, JsonElement> entry : key.entrySet()) {
             if (entry.getKey().length() != 1 || entry.getKey().charAt(0) == ' ') return;
             List<ItemStack> options = ingredient(entry.getValue());
             if (options.isEmpty()) return;
@@ -290,9 +484,20 @@ public final class UpstreamProcessingRecipes {
             if (itemOutput.isEmpty()) return;
             itemOutput.setCount(result.has("count") ? result.get("count").getAsInt() : 1);
         }
-        int heat = json.has("heat_requirement") ? switch (json.get("heat_requirement").getAsString()) {
-            case "heated" -> 1; case "superheated" -> 2; default -> 0;
-        } : 0;
+        int heat = 0;
+        if (json.has("heat_requirement")) {
+            switch (json.get("heat_requirement").getAsString()) {
+                case "heated":
+                    heat = 1;
+                    break;
+                case "superheated":
+                    heat = 2;
+                    break;
+                default:
+                    heat = 0;
+                    break;
+            }
+        }
         destination.add(new MixingRecipe(RecipeControl.upstreamId(id), items, fluids, itemOutput, fluidOutput, heat));
     }
     private static boolean conditions(JsonArray conditions) {
@@ -361,23 +566,47 @@ public final class UpstreamProcessingRecipes {
                 addStoneTypes(result, tag.substring("create:stone_types/".length()));
                 return result;
             }
-            String specialOre = switch (tag) {
-                case "c:stones" -> "stone";
-                case "c:rods/wooden" -> "stickWood";
-                case "c:ender_pearls" -> "enderpearl";
-                case "c:glass_blocks" -> "blockGlass";
-                case "c:obsidians" -> "obsidian";
-                default -> null;
-            };
+            String specialOre;
+            switch (tag) {
+                case "c:stones":
+                    specialOre = "stone";
+                    break;
+                case "c:rods/wooden":
+                    specialOre = "stickWood";
+                    break;
+                case "c:ender_pearls":
+                    specialOre = "enderpearl";
+                    break;
+                case "c:glass_blocks":
+                    specialOre = "blockGlass";
+                    break;
+                case "c:obsidians":
+                    specialOre = "obsidian";
+                    break;
+                default:
+                    specialOre = null;
+                    break;
+            }
             if (specialOre != null) {
                 for (ItemStack stack : OreDictionary.getOres(specialOre)) result.add(stack.copy());
-                ItemStack vanilla = switch (tag) {
-                    case "c:stones" -> new ItemStack(Blocks.STONE);
-                    case "c:rods/wooden" -> new ItemStack(Items.STICK);
-                    case "c:ender_pearls" -> new ItemStack(Items.ENDER_PEARL);
-                    case "c:glass_blocks" -> new ItemStack(Blocks.GLASS);
-                    default -> new ItemStack(Blocks.OBSIDIAN);
-                };
+                ItemStack vanilla;
+                switch (tag) {
+                    case "c:stones":
+                        vanilla = new ItemStack(Blocks.STONE);
+                        break;
+                    case "c:rods/wooden":
+                        vanilla = new ItemStack(Items.STICK);
+                        break;
+                    case "c:ender_pearls":
+                        vanilla = new ItemStack(Items.ENDER_PEARL);
+                        break;
+                    case "c:glass_blocks":
+                        vanilla = new ItemStack(Blocks.GLASS);
+                        break;
+                    default:
+                        vanilla = new ItemStack(Blocks.OBSIDIAN);
+                        break;
+                }
                 result.add(vanilla);
                 return result;
             }
@@ -432,11 +661,39 @@ public final class UpstreamProcessingRecipes {
         if (!tag.startsWith("c:")) return null;
         String[] bits = tag.substring(2).split("/");
         if (bits.length != 2) return null;
-        String prefix = switch (bits[0]) {
-            case "ingots" -> "ingot"; case "nuggets" -> "nugget"; case "ores" -> "ore";
-            case "raw_materials" -> "raw"; case "plates" -> "plate"; case "storage_blocks" -> "block";
-            case "gems" -> "gem"; case "dusts" -> "dust"; case "flours" -> "flour"; default -> "";
-        };
+        String prefix;
+        switch (bits[0]) {
+            case "ingots":
+                prefix = "ingot";
+                break;
+            case "nuggets":
+                prefix = "nugget";
+                break;
+            case "ores":
+                prefix = "ore";
+                break;
+            case "raw_materials":
+                prefix = "raw";
+                break;
+            case "plates":
+                prefix = "plate";
+                break;
+            case "storage_blocks":
+                prefix = "block";
+                break;
+            case "gems":
+                prefix = "gem";
+                break;
+            case "dusts":
+                prefix = "dust";
+                break;
+            case "flours":
+                prefix = "flour";
+                break;
+            default:
+                prefix = "";
+                break;
+        }
         if (prefix.isEmpty()) return null;
         StringBuilder name = new StringBuilder(prefix);
         for (String part : bits[1].split("_")) if (!part.isEmpty()) name.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
@@ -472,13 +729,18 @@ public final class UpstreamProcessingRecipes {
         String[] dyes = {"black", "red", "green", "brown", "blue", "purple", "cyan", "light_gray", "gray", "pink", "lime", "yellow", "light_blue", "magenta", "orange", "white"};
         for (int i = 0; i < dyes.length; i++) if (id.equals("minecraft:" + dyes[i] + "_dye")) {
             // These dyes are separate from ink sacs, cocoa beans, lapis and bone meal in modern recipes.
-            return switch (i) {
-                case 0 -> new ItemStack(FFDItems.BLACK_DYE);
-                case 3 -> new ItemStack(FFDItems.BROWN_DYE);
-                case 4 -> new ItemStack(FFDItems.BLUE_DYE);
-                case 15 -> new ItemStack(FFDItems.WHITE_DYE);
-                default -> new ItemStack(Items.DYE, 1, i);
-            };
+            switch (i) {
+                case 0:
+                    return new ItemStack(FFDItems.BLACK_DYE);
+                case 3:
+                    return new ItemStack(FFDItems.BROWN_DYE);
+                case 4:
+                    return new ItemStack(FFDItems.BLUE_DYE);
+                case 15:
+                    return new ItemStack(FFDItems.WHITE_DYE);
+                default:
+                    return new ItemStack(Items.DYE, 1, i);
+            }
         }
         if (id.equals("minecraft:ink_sac")) return new ItemStack(Items.DYE, 1, 0);
         if (id.equals("minecraft:cocoa_beans")) return new ItemStack(Items.DYE, 1, 3);

@@ -23,7 +23,8 @@ public final class SteamEngineTileEntity extends TileEntity implements ITickable
     @Override public void update() {
         if (world == null || !(world.getBlockState(pos).getBlock() instanceof SteamEngineBlock)) return;
         if (world.isRemote) {
-            if (world.getTotalWorldTime() % 10 == 0 && world.getTileEntity(shaftPos()) instanceof PoweredShaftTileEntity shaft && shaft.getSpeed() != 0) {
+            TileEntity shaftCandidate;
+            if (world.getTotalWorldTime() % 10 == 0 && (shaftCandidate = world.getTileEntity(shaftPos())) instanceof PoweredShaftTileEntity && ((PoweredShaftTileEntity) shaftCandidate).getSpeed() != 0) {
                 EnumFacing face = facing();
                 world.spawnParticle(net.minecraft.util.EnumParticleTypes.CLOUD,
                         pos.getX() + .5 + face.getXOffset() * .45, pos.getY() + .5 + face.getYOffset() * .45,
@@ -35,7 +36,8 @@ public final class SteamEngineTileEntity extends TileEntity implements ITickable
         EnumFacing facing = facing(); BlockPos tankPos = pos.offset(facing.getOpposite()); BlockPos shaftPos = shaftPos();
         if (!world.isBlockLoaded(tankPos) || !world.isBlockLoaded(shaftPos)) return;
         TileEntity tank = world.getTileEntity(tankPos);
-        if (!(tank instanceof FluidTankTileEntity boiler)) { releaseShaft(); return; }
+        if (!(tank instanceof FluidTankTileEntity)) { releaseShaft(); return; }
+        FluidTankTileEntity boiler = (FluidTankTileEntity) tank;
         IBlockState shaft = world.getBlockState(shaftPos);
         if (!(shaft.getBlock() instanceof com.cogwork.cogworkbridge.content.kinetics.shaft.ShaftBlock)
                 || shaft.getValue(KineticBlock.AXIS) == facing.getAxis()) { releaseShaft(); return; }
@@ -44,7 +46,8 @@ public final class SteamEngineTileEntity extends TileEntity implements ITickable
             KineticNetworkManager.discard(world);
         }
         TileEntity target = world.getTileEntity(shaftPos);
-        if (target instanceof PoweredShaftTileEntity powered && powered.canClaim(pos)) {
+        if (target instanceof PoweredShaftTileEntity && ((PoweredShaftTileEntity) target).canClaim(pos)) {
+            PoweredShaftTileEntity powered = (PoweredShaftTileEntity) target;
             EnumFacing.Axis axis = shaft.getValue(KineticBlock.AXIS);
             int direction = axis == EnumFacing.Axis.Y ? 1 : facing.getAxisDirection() == EnumFacing.AxisDirection.NEGATIVE ? -1 : 1;
             if (axis == EnumFacing.Axis.Z) direction = -direction;
@@ -56,7 +59,11 @@ public final class SteamEngineTileEntity extends TileEntity implements ITickable
     public void releaseShaft() {
         if (world == null || world.isRemote || !(world.getBlockState(pos).getBlock() instanceof SteamEngineBlock)) return;
         BlockPos target = shaftPos();
-        if (world.isBlockLoaded(target) && world.getTileEntity(target) instanceof PoweredShaftTileEntity powered) powered.release(pos);
+        TileEntity poweredCandidate;
+        if (world.isBlockLoaded(target) && (poweredCandidate = world.getTileEntity(target)) instanceof PoweredShaftTileEntity) {
+            PoweredShaftTileEntity powered = (PoweredShaftTileEntity) poweredCandidate;
+            powered.release(pos);
+        }
     }
     @Override public AxisAlignedBB getRenderBoundingBox() { return new AxisAlignedBB(pos).grow(3); }
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) { super.writeToNBT(tag); tag.setBoolean("Reverse", reverse); return tag; }

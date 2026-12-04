@@ -45,8 +45,9 @@ public final class BlazeBurnerTileEntity extends TileEntity implements ITickable
     }
 
     public boolean isOccupied() {
-        return world != null && world.getBlockState(pos).getBlock() instanceof BlazeBurnerBlock burner
-                && burner.isOccupied();
+        Block burnerCandidate;
+        return world != null && (burnerCandidate = world.getBlockState(pos).getBlock()) instanceof BlazeBurnerBlock
+                && ((BlazeBurnerBlock) burnerCandidate).isOccupied();
     }
 
     public HeatLevel getHeatLevel() {
@@ -59,11 +60,15 @@ public final class BlazeBurnerTileEntity extends TileEntity implements ITickable
     /** Empty lit cages provide light, but do not provide processing heat. */
     public int getProcessingHeat() {
         if (!isOccupied()) return 0;
-        return switch (getHeatLevel()) {
-            case SEETHING -> 2;
-            case KINDLED, FADING -> 1;
-            default -> 0;
-        };
+        switch (getHeatLevel()) {
+            case SEETHING:
+                return 2;
+            case KINDLED:
+            case FADING:
+                return 1;
+            default:
+                return 0;
+        }
     }
 
     public boolean isEmptyLit() { return emptyFlame != FlameType.NONE; }
@@ -201,7 +206,9 @@ public final class BlazeBurnerTileEntity extends TileEntity implements ITickable
         readFromNBT(tag);
         if (world != null && world.isRemote && previousFlame != emptyFlame) {
             world.checkLight(pos);
-            if (world instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fake) {
+            World fakeCandidate = world;
+            if (fakeCandidate instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) {
+                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld fake = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld) fakeCandidate;
                 fake.getMobileChunk().setChunkModified();
             } else {
                 world.markBlockRangeForRenderUpdate(pos, pos);

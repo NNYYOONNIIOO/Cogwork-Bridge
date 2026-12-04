@@ -4,14 +4,17 @@ import com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelConfigPac
 import com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelTileEntity;
 import com.cogwork.cogworkbridge.content.logistics.factory.FactoryPanelConnectionPacket;
 import com.cogwork.cogworkbridge.network.ModNetwork;
+import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import org.lwjgl.input.Keyboard;
 import java.io.IOException;
+import java.util.List;
 
 public final class FactoryPanelScreen extends GuiScreen {
     private static final ResourceLocation BACKGROUND = new ResourceLocation("create", "textures/gui/factory_gauge.png");
@@ -23,7 +26,8 @@ public final class FactoryPanelScreen extends GuiScreen {
     @Override public void initGui() {
         int x = (width - 200) / 2, y = (height - 160) / 2;
         int value = 0, result = 1; String destination = "";
-        if (mc.world.getTileEntity(pos) instanceof FactoryPanelTileEntity panel) { value = panel.target(slot); destination = panel.address(slot); result = panel.recipeOutput(slot); crafting = panel.crafting(slot); }
+        Object candidatePanel = mc.world.getTileEntity(pos);
+        if (candidatePanel instanceof FactoryPanelTileEntity) { FactoryPanelTileEntity panel = (FactoryPanelTileEntity) candidatePanel; value = panel.target(slot); destination = panel.address(slot); result = panel.recipeOutput(slot); crafting = panel.crafting(slot); }
         count = new GuiTextField(0, fontRenderer, x + 146, y + 98, 42, 12); count.setMaxStringLength(4); count.setText(Integer.toString(value));
         output = new GuiTextField(2, fontRenderer, x + 160, y + 70, 28, 12); output.setMaxStringLength(2); output.setText(Integer.toString(result));
         address = new GuiTextField(1, fontRenderer, x + 36, y + 109, 108, 10); address.setMaxStringLength(25); address.setText(destination);
@@ -61,28 +65,32 @@ public final class FactoryPanelScreen extends GuiScreen {
         if (button == 0 && x >= left + 68 && x < left + 84 && y >= top + 136 && y < top + 152) { send(true); return; }
         count.mouseClicked(x, y, button); address.mouseClicked(x, y, button); output.mouseClicked(x, y, button); inputAmount.mouseClicked(x, y, button); super.mouseClicked(x, y, button);
     }
-    @Override public void onGuiClosed() { Keyboard.enableRepeatEvents(false); for (var button : buttonList) if (button instanceof CreateIconButton icon) icon.release(); super.onGuiClosed(); }
+    @Override public void onGuiClosed() { Keyboard.enableRepeatEvents(false); for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release(); super.onGuiClosed(); }
     @Override public void drawScreen(int mouseX, int mouseY, float partial) {
         drawDefaultBackground(); int x = (width - 200) / 2, y = (height - 160) / 2;
         GlStateManager.color(1, 1, 1, 1); mc.getTextureManager().bindTexture(BACKGROUND);
         drawTexturedModalRect(x, y, 32, 0, 192, 96); drawTexturedModalRect(x, y + 96, 32, 176, 200, 64);
         String title = I18n.format("tile.cogworkbridge.factory_gauge.name"); fontRenderer.drawString(title, x + (194 - fontRenderer.getStringWidth(title)) / 2, y + 5, 0x3d3c48);
         count.drawTextBox(); address.drawTextBox(); output.drawTextBox(); inputAmount.drawTextBox();
-        if (mc.world.getTileEntity(pos) instanceof FactoryPanelTileEntity panel) {
+        Object candidatePanel = mc.world.getTileEntity(pos);
+        if (candidatePanel instanceof FactoryPanelTileEntity) {
+            FactoryPanelTileEntity panel = (FactoryPanelTileEntity) candidatePanel;
             fontRenderer.drawString(I18n.format("cogworkbridge.factory.stock", panel.current(slot)), x + 18, y + 126, 0x592424);
             net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
-            var entries = panel.inputs(slot);
+            List<FactoryPanelTileEntity.Connection> entries = panel.inputs(slot);
             for (int i = 0; i < Math.min(9, entries.size()); i++) {
-                var connection = entries.get(i);
-                if (!(mc.world.getTileEntity(connection.pos()) instanceof FactoryPanelTileEntity source)) continue;
-                var item = source.filter(connection.slot()); if (item.isEmpty()) continue;
+                FactoryPanelTileEntity.Connection connection = entries.get(i);
+                Object candidateSource = mc.world.getTileEntity(connection.pos());
+                if (!(candidateSource instanceof FactoryPanelTileEntity)) continue;
+                FactoryPanelTileEntity source = (FactoryPanelTileEntity) candidateSource;
+                ItemStack item = source.filter(connection.slot()); if (item.isEmpty()) continue;
                 int itemX = x + 68 + i % 3 * 20, itemY = y + 28 + i / 3 * 20;
                 mc.getRenderItem().renderItemAndEffectIntoGUI(item, itemX, itemY);
                 mc.getRenderItem().renderItemOverlayIntoGUI(fontRenderer, item, itemX, itemY, Integer.toString(connection.amount()));
             }
-            var result = panel.filter(slot);
+            ItemStack result = panel.filter(slot);
             if (!result.isEmpty()) mc.getRenderItem().renderItemAndEffectIntoGUI(result, x + 160, y + 48);
-            var parcel = new net.minecraft.item.ItemStack(com.cogwork.cogworkbridge.registry.AllItems.CARDBOARD_PACKAGES[0]);
+            ItemStack parcel = new net.minecraft.item.ItemStack(com.cogwork.cogworkbridge.registry.AllItems.CARDBOARD_PACKAGES[0]);
             mc.getRenderItem().renderItemAndEffectIntoGUI(parcel, x + 68, y + 136);
             mc.getRenderItem().renderItemOverlayIntoGUI(fontRenderer, parcel, x + 68, y + 136, Integer.toString(panel.promised(slot)));
             net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();

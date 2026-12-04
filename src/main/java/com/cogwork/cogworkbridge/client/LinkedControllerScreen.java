@@ -63,7 +63,7 @@ public final class LinkedControllerScreen extends GuiContainer {
         renderHoveredToolTip(mouseX, mouseY);
     }
     @Override public void onGuiClosed() {
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         super.onGuiClosed();
     }
 }

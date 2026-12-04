@@ -1,5 +1,18 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import com.google.common.collect.ImmutableList;
+import net.minecraft.tileentity.TileEntity;
+import java.util.Objects;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.PriorityQueue;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.storage.MapStorage;
 import net.minecraft.block.BlockPortal;
 import net.minecraft.init.Blocks;
 import net.minecraft.entity.item.EntityMinecartEmpty;
@@ -15,10 +28,115 @@ import java.util.*;
 public final class RailwayPortals extends WorldSavedData {
     private static final String NAME="cogworkbridge_railway_portals";
     private static boolean connecting;
-    private record Link(BlockPos track,EnumFacing face,int dimension,BlockPos other,EnumFacing otherFace) { }
+    private static final class Link {
+        private final BlockPos track;
+        private final EnumFacing face;
+        private final int dimension;
+        private final BlockPos other;
+        private final EnumFacing otherFace;
+
+        private Link(BlockPos track, EnumFacing face, int dimension, BlockPos other, EnumFacing otherFace) {
+            this.track = track;
+            this.face = face;
+            this.dimension = dimension;
+            this.other = other;
+            this.otherFace = otherFace;
+        }
+
+        public BlockPos track() { return track; }
+        public EnumFacing face() { return face; }
+        public int dimension() { return dimension; }
+        public BlockPos other() { return other; }
+        public EnumFacing otherFace() { return otherFace; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Link)) return false;
+            Link other = (Link) obj;
+            return Objects.equals(track, other.track)
+                    && Objects.equals(face, other.face)
+                    && dimension == other.dimension
+                    && Objects.equals(this.other, other.other)
+                    && Objects.equals(otherFace, other.otherFace);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(track);
+            result = 31 * result + Objects.hashCode(face);
+            result = 31 * result + dimension;
+            result = 31 * result + Objects.hashCode(other);
+            return 31 * result + Objects.hashCode(otherFace);
+        }
+
+        @Override
+        public String toString() {
+            return "Link[track=" + track + ", face=" + face + ", dimension=" + dimension + ", other=" + other
+                    + ", otherFace=" + otherFace + "]";
+        }
+    }
     /** Rigid portal frames. Directions point into the source and out of the destination. */
-    public record Passage(int sourceDimension, int targetDimension, Vec3d source, Vec3d target,
-                          EnumFacing sourceDirection, EnumFacing targetDirection) {
+    public static final class Passage {
+        private final int sourceDimension;
+        private final int targetDimension;
+        private final Vec3d source;
+        private final Vec3d target;
+        private final EnumFacing sourceDirection;
+        private final EnumFacing targetDirection;
+
+        public Passage(
+            int sourceDimension,
+            int targetDimension,
+            Vec3d source,
+            Vec3d target,
+            EnumFacing sourceDirection,
+            EnumFacing targetDirection) {
+            this.sourceDimension = sourceDimension;
+            this.targetDimension = targetDimension;
+            this.source = source;
+            this.target = target;
+            this.sourceDirection = sourceDirection;
+            this.targetDirection = targetDirection;
+        }
+
+        public int sourceDimension() { return sourceDimension; }
+        public int targetDimension() { return targetDimension; }
+        public Vec3d source() { return source; }
+        public Vec3d target() { return target; }
+        public EnumFacing sourceDirection() { return sourceDirection; }
+        public EnumFacing targetDirection() { return targetDirection; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Passage)) return false;
+            Passage other = (Passage) obj;
+            return sourceDimension == other.sourceDimension
+                    && targetDimension == other.targetDimension
+                    && Objects.equals(source, other.source)
+                    && Objects.equals(target, other.target)
+                    && Objects.equals(sourceDirection, other.sourceDirection)
+                    && Objects.equals(targetDirection, other.targetDirection);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = sourceDimension;
+            result = 31 * result + targetDimension;
+            result = 31 * result + Objects.hashCode(source);
+            result = 31 * result + Objects.hashCode(target);
+            result = 31 * result + Objects.hashCode(sourceDirection);
+            return 31 * result + Objects.hashCode(targetDirection);
+        }
+
+        @Override
+        public String toString() {
+            return "Passage[sourceDimension=" + sourceDimension + ", targetDimension=" + targetDimension
+                    + ", source=" + source + ", target=" + target + ", sourceDirection=" + sourceDirection
+                    + ", targetDirection=" + targetDirection + "]";
+        }
+
         public Vec3d mapVector(Vec3d vector) {
             Vec3d a=new Vec3d(sourceDirection.getDirectionVec()), b=new Vec3d(targetDirection.getDirectionVec());
             Vec3d rightA=new Vec3d(-a.z,0,a.x), rightB=new Vec3d(-b.z,0,b.x);
@@ -29,7 +147,7 @@ public final class RailwayPortals extends WorldSavedData {
                 targetDirection.getOpposite(),sourceDirection.getOpposite()); }
         public double sourceDistance(Vec3d point) { return point.subtract(source).dotProduct(new Vec3d(sourceDirection.getDirectionVec())); }
         public NBTTagCompound write() {
-            var tag=new NBTTagCompound();tag.setInteger("FromDimension",sourceDimension);tag.setInteger("ToDimension",targetDimension);
+            NBTTagCompound tag=new NBTTagCompound();tag.setInteger("FromDimension",sourceDimension);tag.setInteger("ToDimension",targetDimension);
             tag.setDouble("FromX",source.x);tag.setDouble("FromY",source.y);tag.setDouble("FromZ",source.z);
             tag.setDouble("ToX",target.x);tag.setDouble("ToY",target.y);tag.setDouble("ToZ",target.z);
             tag.setByte("FromDirection",(byte)sourceDirection.getIndex());tag.setByte("ToDirection",(byte)targetDirection.getIndex());return tag;
@@ -48,7 +166,7 @@ public final class RailwayPortals extends WorldSavedData {
     public RailwayPortals(){this(NAME);}
     public RailwayPortals(String name){super(name);}
     private static RailwayPortals get(World world) {
-        var storage=world.getPerWorldStorage();var data=(RailwayPortals)storage.getOrLoadData(RailwayPortals.class,NAME);
+        MapStorage storage=world.getPerWorldStorage();RailwayPortals data=(RailwayPortals)storage.getOrLoadData(RailwayPortals.class,NAME);
         if(data==null){data=new RailwayPortals();storage.setData(NAME,data);}return data;
     }
     public static void remove(World world,BlockPos pos) {
@@ -65,11 +183,15 @@ public final class RailwayPortals extends WorldSavedData {
             peer.links.remove(old.other);peer.markDirty();setLinked(other,old.other,false);
         }
     }
-    private static void setLinked(World world,BlockPos pos,boolean linked){if(world.isBlockLoaded(pos)&&world.getTileEntity(pos) instanceof TrackTileEntity tile)tile.setPortalLinked(linked);}
+    private static void setLinked(World world,BlockPos pos,boolean linked){TileEntity tileCandidate;
+    if(world.isBlockLoaded(pos)&&(tileCandidate = world.getTileEntity(pos)) instanceof TrackTileEntity){
+        TrackTileEntity tile = (TrackTileEntity) tileCandidate;
+        tile.setPortalLinked(linked);
+    }}
     private static boolean valid(World world,Link link) {
         BlockPos portalPos=link.track.offset(link.face);
         if(!world.isBlockLoaded(link.track)||!world.isBlockLoaded(portalPos))return true;
-        var state=world.getBlockState(link.track);var portal=world.getBlockState(portalPos);
+        IBlockState state=world.getBlockState(link.track);IBlockState portal=world.getBlockState(portalPos);
         return state.getBlock() instanceof TrackBlock&&(state.getValue(TrackBlock.SHAPE)==TrackShape.XO&&link.face.getAxis()==EnumFacing.Axis.X
                 ||state.getValue(TrackBlock.SHAPE)==TrackShape.ZO&&link.face.getAxis()==EnumFacing.Axis.Z)
                 &&portal.getBlock()==Blocks.PORTAL&&portal.getValue(BlockPortal.AXIS)!=link.face.getAxis();
@@ -100,7 +222,8 @@ public final class RailwayPortals extends WorldSavedData {
     /** Periodic maintenance must not initialize dimensions or keep them loaded. */
     public static void discover(World world,BlockPos pos) {discover(world,pos,false);}
     static void discover(World world,BlockPos pos,boolean allowDimensionLoad) {
-        if(world.isRemote||connecting||!(world instanceof WorldServer source)||!world.isBlockLoaded(pos))return;
+        if(world.isRemote||connecting||!(world instanceof WorldServer)||!world.isBlockLoaded(pos))return;
+        WorldServer source = (WorldServer) world;
         Link linked=get(world).links.get(pos);
         if(linked!=null) {
             if(!valid(world,linked))remove(world,pos);
@@ -114,14 +237,14 @@ public final class RailwayPortals extends WorldSavedData {
                 else {setLinked(peer,linked.other,true);return;}
             }
         }
-        var state=world.getBlockState(pos);if(!(state.getBlock() instanceof TrackBlock))return;
+        IBlockState state=world.getBlockState(pos);if(!(state.getBlock() instanceof TrackBlock))return;
         TrackShape shape=state.getValue(TrackBlock.SHAPE);if(shape!=TrackShape.XO&&shape!=TrackShape.ZO)return;
         int dim=world.provider.getDimension();if(dim!=0&&dim!=-1)return;
         for(EnumFacing face:EnumFacing.HORIZONTALS) {
             if(face.getAxis()!=(shape==TrackShape.XO?EnumFacing.Axis.X:EnumFacing.Axis.Z))continue;
             BlockPos portalPos=pos.offset(face);
             if(!world.isBlockLoaded(portalPos))continue;
-            var portalState=world.getBlockState(portalPos);
+            IBlockState portalState=world.getBlockState(portalPos);
             if(portalState.getBlock()!=Blocks.PORTAL||portalState.getValue(BlockPortal.AXIS)==face.getAxis())continue;
             connecting=true;
             try {
@@ -145,9 +268,9 @@ public final class RailwayPortals extends WorldSavedData {
                 if(portal==null)continue;
                 while(other.getBlockState(portal.down()).getBlock()==Blocks.PORTAL)portal=portal.down();
                 EnumFacing outward=EnumFacing.fromAngle(probe.rotationYaw);
-                var portalAxis=other.getBlockState(portal).getValue(BlockPortal.AXIS);
+                EnumFacing.Axis portalAxis=other.getBlockState(portal).getValue(BlockPortal.AXIS);
                 if(outward.getAxis()==portalAxis)outward=portalAxis==EnumFacing.Axis.X?EnumFacing.NORTH:EnumFacing.EAST;
-                BlockPos peer=portal.offset(outward);var existing=other.getBlockState(peer);
+                BlockPos peer=portal.offset(outward);IBlockState existing=other.getBlockState(peer);
                 TrackShape peerShape=outward.getAxis()==EnumFacing.Axis.X?TrackShape.XO:TrackShape.ZO;
                 if(existing.getBlock() instanceof TrackBlock&&existing.getValue(TrackBlock.SHAPE)!=peerShape)continue;
                 Link peerLink=get(other).links.get(peer);if(peerLink!=null&&(!peerLink.other.equals(pos)||peerLink.dimension!=dim))continue;
@@ -162,44 +285,111 @@ public final class RailwayPortals extends WorldSavedData {
     public static TrackCursor next(World world,BlockPos track,RailwayNetworkData.Node junction,Vec3d tangent) {
         Link link=get(world).links.get(track);if(link==null||!boundary(track,link.face).equals(junction)
                 ||tangent.dotProduct(new Vec3d(link.face.getDirectionVec()))<.8||world.getMinecraftServer()==null)return null;
-        var other=world.getMinecraftServer().getWorld(link.dimension);if(other==null||!valid(world,link))return null;
+        WorldServer other=world.getMinecraftServer().getWorld(link.dimension);if(other==null||!valid(world,link))return null;
         Link peer=get(other).links.get(link.other);if(peer==null||!valid(other,peer)||!other.isBlockLoaded(link.other))return null;
-        var graph=RailwayNetworkData.get(other);var point=boundary(link.other,link.otherFace);
-        for(var edge:graph.edges(point))if(edge.track().equals(link.other)&&TrackCursor.usable(other,edge)
+        RailwayNetworkData graph=RailwayNetworkData.get(other);RailwayNetworkData.Node point=boundary(link.other,link.otherFace);
+        for(RailwayNetworkData.Travel edge:graph.edges(point))if(edge.track().equals(link.other)&&TrackCursor.usable(other,edge)
                 &&edge.tangent(0).dotProduct(new Vec3d(link.otherFace.getOpposite().getDirectionVec()))>.8)return TrackCursor.onEdge(edge,0);
         return null;
     }
     /** Dijkstra over local routes and paired portal boundaries, retaining each edge's dimension. */
     public static List<RailwayNetworkData.Travel> route(World world,int startDim,RailwayNetworkData.Node start,int endDim,RailwayNetworkData.Node end) {
-        record Point(int dimension,RailwayNetworkData.Node node) { }
-        record Candidate(Point point,double distance,List<RailwayNetworkData.Travel> path) { }
-        var server=world.getMinecraftServer();if(server==null)return List.of();
-        var queue=new PriorityQueue<Candidate>(Comparator.comparingDouble(Candidate::distance));var seen=new HashMap<Point,Double>();
-        queue.add(new Candidate(new Point(startDim,start),0,List.of()));
+        final class Point {
+            private final int dimension;
+            private final RailwayNetworkData.Node node;
+
+            Point(int dimension, RailwayNetworkData.Node node) {
+                this.dimension = dimension;
+                this.node = node;
+            }
+
+            public int dimension() { return dimension; }
+            public RailwayNetworkData.Node node() { return node; }
+
+            @Override
+            public boolean equals(Object obj) {
+                if (this == obj) return true;
+                if (!(obj instanceof Point)) return false;
+                Point other = (Point) obj;
+                return dimension == other.dimension
+                        && Objects.equals(node, other.node);
+            }
+
+            @Override
+            public int hashCode() {
+                int result = dimension;
+                return 31 * result + Objects.hashCode(node);
+            }
+
+            @Override
+            public String toString() {
+                return "Point[dimension=" + dimension + ", node=" + node + "]";
+            }
+        }
+        final class Candidate {
+            private final Point point;
+            private final double distance;
+            private final List<RailwayNetworkData.Travel> path;
+
+            Candidate(Point point, double distance, List<RailwayNetworkData.Travel> path) {
+                this.point = point;
+                this.distance = distance;
+                this.path = path;
+            }
+
+            public Point point() { return point; }
+            public double distance() { return distance; }
+            public List<RailwayNetworkData.Travel> path() { return path; }
+
+            @Override
+            public boolean equals(Object obj) {
+                if (this == obj) return true;
+                if (!(obj instanceof Candidate)) return false;
+                Candidate other = (Candidate) obj;
+                return Objects.equals(point, other.point)
+                        && Double.compare(distance, other.distance) == 0
+                        && Objects.equals(path, other.path);
+            }
+
+            @Override
+            public int hashCode() {
+                int result = Objects.hashCode(point);
+                result = 31 * result + Double.hashCode(distance);
+                return 31 * result + Objects.hashCode(path);
+            }
+
+            @Override
+            public String toString() {
+                return "Candidate[point=" + point + ", distance=" + distance + ", path=" + path + "]";
+            }
+        }
+        MinecraftServer server=world.getMinecraftServer();if(server==null)return ImmutableList.of();
+        PriorityQueue<Candidate> queue=new PriorityQueue<Candidate>(Comparator.comparingDouble(Candidate::distance));HashMap<Point, Double> seen=new HashMap<Point,Double>();
+        queue.add(new Candidate(new Point(startDim,start),0,ImmutableList.of()));
         Candidate best=null;int visited=0;
         while(!queue.isEmpty()&&visited++<512) {
             Candidate c=queue.poll();if(c.distance>=seen.getOrDefault(c.point,Double.POSITIVE_INFINITY))continue;seen.put(c.point,c.distance);
-            WorldServer level=server.getWorld(c.point.dimension);if(level==null)continue;var graph=RailwayNetworkData.get(level);
+            WorldServer level=server.getWorld(c.point.dimension);if(level==null)continue;RailwayNetworkData graph=RailwayNetworkData.get(level);
             if(c.point.dimension==endDim) {
-                var tail=graph.route(c.point.node,end);
-                if(!tail.isEmpty()||c.point.node.equals(end)) {var path=new ArrayList<>(c.path);path.addAll(tail);double cost=c.distance+tail.stream().mapToDouble(RailwayNetworkData.Travel::length).sum();if(best==null||cost<best.distance)best=new Candidate(new Point(endDim,end),cost,path);}
+                List<RailwayNetworkData.Travel> tail=graph.route(c.point.node,end);
+                if(!tail.isEmpty()||c.point.node.equals(end)) {ArrayList<RailwayNetworkData.Travel> path=new ArrayList<>(c.path);path.addAll(tail);double cost=c.distance+tail.stream().mapToDouble(RailwayNetworkData.Travel::length).sum();if(best==null||cost<best.distance)best=new Candidate(new Point(endDim,end),cost,path);}
             }
             for(Link link:get(level).links.values()) {
                 if(!valid(level,link))continue;
-                var at=boundary(link.track,link.face);var segment=graph.route(c.point.node,at);
+                RailwayNetworkData.Node at=boundary(link.track,link.face);List<RailwayNetworkData.Travel> segment=graph.route(c.point.node,at);
                 if(segment.isEmpty()&&!c.point.node.equals(at))continue;
-                var path=new ArrayList<>(c.path);path.addAll(segment);double cost=c.distance+segment.stream().mapToDouble(RailwayNetworkData.Travel::length).sum();
+                ArrayList<RailwayNetworkData.Travel> path=new ArrayList<>(c.path);path.addAll(segment);double cost=c.distance+segment.stream().mapToDouble(RailwayNetworkData.Travel::length).sum();
                 if(best==null||cost<best.distance)queue.add(new Candidate(new Point(link.dimension,boundary(link.other,link.otherFace)),cost+.001,path));
             }
-        }return best==null?List.of():best.path;
+        }return best==null?ImmutableList.of():best.path;
     }
     @Override public void readFromNBT(NBTTagCompound root) {
-        links.clear();var list=root.getTagList("Links",10);for(int i=0;i<Math.min(100000,list.tagCount());i++) {
-            var t=list.getCompoundTagAt(i);BlockPos pos=BlockPos.fromLong(t.getLong("Pos"));
+        links.clear();NBTTagList list=root.getTagList("Links",10);for(int i=0;i<Math.min(100000,list.tagCount());i++) {
+            NBTTagCompound t=list.getCompoundTagAt(i);BlockPos pos=BlockPos.fromLong(t.getLong("Pos"));
             links.put(pos,new Link(pos,EnumFacing.byIndex(t.getInteger("Face")),t.getInteger("Dimension"),BlockPos.fromLong(t.getLong("Other")),EnumFacing.byIndex(t.getInteger("OtherFace"))));
         }
     }
     @Override public NBTTagCompound writeToNBT(NBTTagCompound root) {
-        NBTTagList list=new NBTTagList();for(var link:links.values()){var t=new NBTTagCompound();t.setLong("Pos",link.track.toLong());t.setInteger("Face",link.face.getIndex());t.setInteger("Dimension",link.dimension);t.setLong("Other",link.other.toLong());t.setInteger("OtherFace",link.otherFace.getIndex());list.appendTag(t);}root.setTag("Links",list);return root;
+        NBTTagList list=new NBTTagList();for(Link link:links.values()){NBTTagCompound t=new NBTTagCompound();t.setLong("Pos",link.track.toLong());t.setInteger("Face",link.face.getIndex());t.setInteger("Dimension",link.dimension);t.setLong("Other",link.other.toLong());t.setInteger("OtherFace",link.otherFace.getIndex());list.appendTag(t);}root.setTag("Links",list);return root;
     }
 }

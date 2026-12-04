@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import net.minecraft.inventory.Container;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -45,13 +46,15 @@ public final class ListFilterJeiPacket implements IMessage {
         public IMessage onMessage(ListFilterJeiPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (!(player.openContainer instanceof ListFilterContainer filter)
-                        || filter.windowId != message.windowId
-                        || !filter.canInteractWith(player)
+                Container filterCandidate = player.openContainer;
+                if (!(filterCandidate instanceof ListFilterContainer)
+                        || ((ListFilterContainer) filterCandidate).windowId != message.windowId
+                        || !((ListFilterContainer) filterCandidate).canInteractWith(player)
                         || message.slot < 0
                         || message.slot >= ListFilterItem.SLOT_COUNT) {
                     return;
                 }
+                ListFilterContainer filter = (ListFilterContainer) filterCandidate;
                 ItemStack stack = message.stackTag == null || message.stackTag.isEmpty()
                         ? ItemStack.EMPTY
                         : new ItemStack(message.stackTag);

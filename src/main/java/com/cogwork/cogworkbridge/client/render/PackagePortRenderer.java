@@ -3,15 +3,18 @@ package com.cogwork.cogworkbridge.client.render;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.content.logistics.port.PackagePortBlock;
 import com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.Vec3d;
 import net.minecraftforge.client.event.ModelBakeEvent;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.client.model.IModel;
@@ -30,7 +33,7 @@ public final class PackagePortRenderer extends TileEntitySpecialRenderer<Package
             for (ResourceLocation texture : model(path).getTextures()) event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         body = model("package_frogport/body").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, s -> atlas.getAtlasSprite(s.toString()));
         head = model("package_frogport/head").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, s -> atlas.getAtlasSprite(s.toString()));
         headGoggles = model("package_frogport/head_goggles").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, s -> atlas.getAtlasSprite(s.toString()));
@@ -39,10 +42,12 @@ public final class PackagePortRenderer extends TileEntitySpecialRenderer<Package
     }
     @Override public void render(PackagePortTileEntity tile, double x, double y, double z, float partial, int destroy, float alpha) {
         if (tile.getWorld() == null) return;
-        var state = tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof PackagePortBlock block)) return;
+        IBlockState state = tile.getWorld().getBlockState(tile.getPos());
+        Object candidateBlock = state.getBlock();
+        if (!(candidateBlock instanceof PackagePortBlock)) return;
+        PackagePortBlock block = (PackagePortBlock) candidateBlock;
         GlStateManager.pushMatrix(); GlStateManager.translate(x + .5, y + .5, z + .5);
-        var target = tile.chainPosition();
+        Vec3d target = tile.chainPosition();
         float yaw = 180 - state.getValue(PackagePortBlock.FACING).getHorizontalAngle();
         if (block.isFrog() && target != null) yaw = (float)Math.toDegrees(Math.atan2(target.x - tile.getPos().getX() - .5, target.z - tile.getPos().getZ() - .5)) + 180F;
         GlStateManager.rotate(yaw, 0, 1, 0);

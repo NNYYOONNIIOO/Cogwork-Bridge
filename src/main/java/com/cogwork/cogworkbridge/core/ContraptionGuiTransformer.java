@@ -23,7 +23,7 @@ public final class ContraptionGuiTransformer implements IClassTransformer {
         }
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
-        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+        reader.accept(new ClassVisitor(Opcodes.ASM5, writer) {
             @Override
             public MethodVisitor visitMethod(int access, String methodName, String descriptor,
                                              String signature, String[] exceptions) {
@@ -31,7 +31,7 @@ public final class ContraptionGuiTransformer implements IClassTransformer {
                 if (mekanismPackets && methodName.equals("handlePacket") && (access & Opcodes.ACC_STATIC) != 0
                         && Type.getArgumentTypes(descriptor).length == 2
                         && descriptor.startsWith("(Ljava/lang/Runnable;")) {
-                    return new MethodVisitor(Opcodes.ASM9, method) {
+                    return new MethodVisitor(Opcodes.ASM5, method) {
                         @Override public void visitCode() {
                             super.visitCode();
                             super.visitVarInsn(Opcodes.ALOAD, 0);
@@ -44,7 +44,7 @@ public final class ContraptionGuiTransformer implements IClassTransformer {
                     };
                 }
                 if (player || serverPlayer) {
-                    method = new MethodVisitor(Opcodes.ASM9, method) {
+                    method = new MethodVisitor(Opcodes.ASM5, method) {
                         @Override public void visitMethodInsn(int opcode, String owner, String calledName,
                                                               String calledDescriptor, boolean isInterface) {
                             String mappedOwner = FMLDeobfuscatingRemapper.INSTANCE.map(owner);
@@ -65,7 +65,7 @@ public final class ContraptionGuiTransformer implements IClassTransformer {
                 }
                 if (!player || !methodName.equals("openGui") || (access & Opcodes.ACC_STATIC) != 0
                         || Type.getArgumentTypes(descriptor).length != 6) return method;
-                return new MethodVisitor(Opcodes.ASM9, method) {
+                return new MethodVisitor(Opcodes.ASM5, method) {
                     @Override
                     public void visitCode() {
                         super.visitCode();

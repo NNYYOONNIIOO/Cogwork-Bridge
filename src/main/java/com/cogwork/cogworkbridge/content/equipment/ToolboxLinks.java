@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.Reference;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -79,9 +80,11 @@ public final class ToolboxLinks {
         NBTTagCompound data = links(player), previous = data.getCompoundTag(Integer.toString(hotbar));
         if (!previous.hasUniqueId("Id")) return;
         BlockPos pos = BlockPos.fromLong(previous.getLong("Pos"));
+        TileEntity boxCandidate;
         if (previous.getInteger("Dimension") == player.dimension && player.world.isBlockLoaded(pos)
-                && player.getDistanceSq(pos) < 100D && player.world.getTileEntity(pos) instanceof ToolboxTileEntity box
-                && box.identity().equals(previous.getUniqueId("Id"))) {
+                && player.getDistanceSq(pos) < 100D && (boxCandidate = player.world.getTileEntity(pos)) instanceof ToolboxTileEntity
+                && ((ToolboxTileEntity) boxCandidate).identity().equals(previous.getUniqueId("Id"))) {
+                    ToolboxTileEntity box = (ToolboxTileEntity) boxCandidate;
             ItemStack held = player.inventory.getStackInSlot(hotbar);
             ItemStack sample = new ItemStack(previous.getCompoundTag("Item"));
             if (!held.isEmpty() && ItemStack.areItemsEqual(held, sample) && ItemStack.areItemStackTagsEqual(held, sample))
@@ -110,8 +113,11 @@ public final class ToolboxLinks {
         root.setTag(ROOT, data.copy()); player.getEntityData().setTag(EntityPlayer.PERSISTED_NBT_TAG, root);
     }
     private static void sync(EntityPlayer player) {
-        if (player instanceof net.minecraft.entity.player.EntityPlayerMP server)
-            com.cogwork.cogworkbridge.network.ModNetwork.CHANNEL.sendTo(new ToolboxSyncPacket(snapshot(player)), server);
+        if (player instanceof net.minecraft.entity.player.EntityPlayerMP)
+            {
+                net.minecraft.entity.player.EntityPlayerMP server = (net.minecraft.entity.player.EntityPlayerMP) player;
+                com.cogwork.cogworkbridge.network.ModNetwork.CHANNEL.sendTo(new ToolboxSyncPacket(snapshot(player)), server);
+            }
     }
     @SubscribeEvent public static void login(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent event) { sync(event.player); }
     @SubscribeEvent public static void update(TickEvent.PlayerTickEvent event) {
@@ -123,8 +129,10 @@ public final class ToolboxLinks {
     private static void refill(EntityPlayer player, int hotbar, NBTTagCompound link) {
         if (link.getInteger("Dimension") != player.dimension || !link.hasUniqueId("Id")) return;
         BlockPos pos = BlockPos.fromLong(link.getLong("Pos"));
+        TileEntity boxCandidate2;
         if (!player.world.isBlockLoaded(pos) || player.getDistanceSq(pos) >= 100D
-                || !(player.world.getTileEntity(pos) instanceof ToolboxTileEntity box) || !box.identity().equals(link.getUniqueId("Id"))) return;
+                || !((boxCandidate2 = player.world.getTileEntity(pos)) instanceof ToolboxTileEntity) || !((ToolboxTileEntity) boxCandidate2).identity().equals(link.getUniqueId("Id"))) return;
+        ToolboxTileEntity box = (ToolboxTileEntity) boxCandidate2;
         int compartment = link.getInteger("Compartment");
         if (compartment < 0 || compartment >= 8) return;
         ItemStack sample = new ItemStack(link.getCompoundTag("Item"));

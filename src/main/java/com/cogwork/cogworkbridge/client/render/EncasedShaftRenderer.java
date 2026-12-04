@@ -18,9 +18,11 @@ public final class EncasedShaftRenderer extends TileEntitySpecialRenderer<Encase
                        float partialTicks, int destroyStage, float alpha) {
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof EncasedShaftBlock block)) {
+        Object candidateBlock = state.getBlock();
+        if (!(candidateBlock instanceof EncasedShaftBlock)) {
             return;
         }
+        EncasedShaftBlock block = (EncasedShaftBlock) candidateBlock;
         EnumFacing.Axis axis = block.getAxis(state);
         IBlockState shaft = AllBlocks.SHAFT.getDefaultState().withProperty(KineticBlock.AXIS, axis);
         BlockPos renderPos = tile.getContraptionRenderPos() != null

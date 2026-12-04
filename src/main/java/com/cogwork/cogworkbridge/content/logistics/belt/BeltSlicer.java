@@ -31,8 +31,10 @@ public final class BeltSlicer {
 
     public static EnumActionResult extendOrJoin(World world, BlockPos pos, EntityPlayer player, EnumHand hand,
                                                  EnumFacing face, float x, float y, float z) {
-        if (!(world.getTileEntity(pos) instanceof BeltTileEntity end) || !isOuterHit(end, x, y, z))
+        TileEntity endCandidate = world.getTileEntity(pos);
+        if (!(endCandidate instanceof BeltTileEntity) || !isOuterHit(((BeltTileEntity) endCandidate), x, y, z))
             return EnumActionResult.FAIL;
+        BeltTileEntity end = (BeltTileEntity) endCandidate;
         if (world.isRemote) return EnumActionResult.SUCCESS;
         List<BeltTileEntity> chain = collect(world, end, player, hand, face);
         if (chain == null || !end.hasPulley()) return EnumActionResult.FAIL;
@@ -41,8 +43,11 @@ public final class BeltSlicer {
         BlockPos next = shift(pos, step, start ? -1 : 1);
         if (!canEdit(world, player, hand, face, next)) return EnumActionResult.FAIL;
         TileEntity neighbor = world.getTileEntity(next);
-        if (neighbor instanceof BeltTileEntity other)
-            return join(world, player, hand, face, end, chain, other, start);
+        if (neighbor instanceof BeltTileEntity)
+            {
+                BeltTileEntity other = (BeltTileEntity) neighbor;
+                return join(world, player, hand, face, end, chain, other, start);
+            }
         if (end.length() + 1 > limit(step)) return EnumActionResult.FAIL;
         IBlockState replaced = world.getBlockState(next);
         if (!replaced.getBlock().isReplaceable(world, next)
@@ -50,13 +55,15 @@ public final class BeltSlicer {
         NBTTagCompound oldTile = neighbor == null ? null : neighbor.writeToNBT(new NBTTagCompound());
         IBlockState beltState = AllBlocks.BELT.getDefaultState().withProperty(KineticBlock.AXIS, end.shaftAxis());
         if (!world.setBlockState(next, beltState, 2)) return EnumActionResult.FAIL;
-        if (!(world.getTileEntity(next) instanceof BeltTileEntity added)) {
+        TileEntity addedCandidate = world.getTileEntity(next);
+        if (!(addedCandidate instanceof BeltTileEntity)) {
             BeltBlock.removeSegment(world, next);
             world.setBlockState(next, replaced, 2);
             TileEntity restored = world.getTileEntity(next);
             if (restored != null && oldTile != null) restored.readFromNBT(oldTile);
             return EnumActionResult.FAIL;
         }
+        BeltTileEntity added = (BeltTileEntity) addedCandidate;
         if (start) chain.add(0, added); else chain.add(added);
         end.setPulley(false);
         added.setPulley(true);
@@ -101,7 +108,9 @@ public final class BeltSlicer {
 
     public static EnumActionResult shortenOrSplit(World world, BlockPos pos, EntityPlayer player, EnumHand hand,
                                                     EnumFacing face, float x, float y, float z) {
-        if (!(world.getTileEntity(pos) instanceof BeltTileEntity belt)) return EnumActionResult.FAIL;
+        TileEntity beltCandidate = world.getTileEntity(pos);
+        if (!(beltCandidate instanceof BeltTileEntity)) return EnumActionResult.FAIL;
+        BeltTileEntity belt = (BeltTileEntity) beltCandidate;
         if (world.isRemote) return EnumActionResult.SUCCESS;
         List<BeltTileEntity> chain = collect(world, belt, player, hand, face);
         if (chain == null) return EnumActionResult.FAIL;
@@ -151,8 +160,10 @@ public final class BeltSlicer {
         BlockPos origin = member.origin();
         for (int i = 0; i < member.length(); i++) {
             BlockPos p = shift(origin, member.step(), i);
-            if (!canEdit(world, player, hand, face, p) || !(world.getTileEntity(p) instanceof BeltTileEntity tile)
-                    || !member.sameChain(tile) || tile.index() != i || tile.shaftAxis() != member.shaftAxis()) return null;
+            TileEntity tileCandidate;
+            if (!canEdit(world, player, hand, face, p) || !((tileCandidate = world.getTileEntity(p)) instanceof BeltTileEntity)
+                    || !member.sameChain(((BeltTileEntity) tileCandidate)) || ((BeltTileEntity) tileCandidate).index() != i || ((BeltTileEntity) tileCandidate).shaftAxis() != member.shaftAxis()) return null;
+            BeltTileEntity tile = (BeltTileEntity) tileCandidate;
             result.add(tile);
         }
         return result;

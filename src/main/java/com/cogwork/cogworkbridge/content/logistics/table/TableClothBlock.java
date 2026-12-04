@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.logistics.table;
 
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
@@ -38,7 +40,8 @@ public final class TableClothBlock extends BlockContainer {
         return new ExtendedBlockState(this, new IProperty<?>[0], new IUnlistedProperty<?>[]{CULLED_SIDES});
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        if (!(state instanceof IExtendedBlockState extended)) return state;
+        if (!(state instanceof IExtendedBlockState)) return state;
+        IExtendedBlockState extended = (IExtendedBlockState) state;
         int culled = 0;
         for (EnumFacing side : EnumFacing.HORIZONTALS)
             if (!shouldSideBeRendered(state, world, pos, side)) culled |= 1 << side.getHorizontalIndex();
@@ -61,12 +64,12 @@ public final class TableClothBlock extends BlockContainer {
                 || world.isSideSolid(next.down(), cloth.facing().getOpposite());
     }
     public static net.minecraft.util.math.Vec3d priceCenter(World world, BlockPos pos, TableClothTileEntity cloth) {
-        var v=priceOccluded(world,pos,cloth) ? new net.minecraft.util.math.Vec3d(.5,.046875,.953125)
+        Vec3d v=priceOccluded(world,pos,cloth) ? new net.minecraft.util.math.Vec3d(.5,.046875,.953125)
                 : new net.minecraft.util.math.Vec3d(.75,-.171875,1.046875);
         return v.subtract(.5,0,.5).rotateYaw((float)Math.toRadians(-cloth.facing().getHorizontalAngle())).add(.5,0,.5);
     }
     public static AxisAlignedBB priceBox(World world, BlockPos pos, TableClothTileEntity cloth) {
-        var c=priceCenter(world,pos,cloth);
+        Vec3d c=priceCenter(world,pos,cloth);
         boolean flat=priceOccluded(world,pos,cloth);
         double dx=flat||cloth.facing().getAxis()==EnumFacing.Axis.Z?.19:.025;
         double dz=flat||cloth.facing().getAxis()==EnumFacing.Axis.X?.19:.025;
@@ -77,20 +80,29 @@ public final class TableClothBlock extends BlockContainer {
     }
     @Override public net.minecraft.util.math.RayTraceResult collisionRayTrace(IBlockState state, World world, BlockPos pos,
             net.minecraft.util.math.Vec3d start, net.minecraft.util.math.Vec3d end) {
-        var normal=super.collisionRayTrace(state,world,pos,start,end);
-        if (!(world.getTileEntity(pos) instanceof TableClothTileEntity cloth) || !cloth.isShop()) return normal;
-        var hit=priceBox(world,pos,cloth).offset(pos).calculateIntercept(start,end);
+        RayTraceResult normal=super.collisionRayTrace(state,world,pos,start,end);
+        TileEntity clothCandidate = world.getTileEntity(pos);
+        if (!(clothCandidate instanceof TableClothTileEntity) || !((TableClothTileEntity) clothCandidate).isShop()) return normal;
+        TableClothTileEntity cloth = (TableClothTileEntity) clothCandidate;
+        RayTraceResult hit=priceBox(world,pos,cloth).offset(pos).calculateIntercept(start,end);
         if (hit==null || normal!=null && normal.hitVec.squareDistanceTo(start)<=hit.hitVec.squareDistanceTo(start)) return normal;
         return new net.minecraft.util.math.RayTraceResult(hit.hitVec,hit.sideHit,pos);
     }
     @Override public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack stack) {
-        if (!world.isRemote && placer instanceof EntityPlayer player && stack.hasTagCompound()
-                && stack.getTagCompound().hasKey("AutoRequest", 10) && world.getTileEntity(pos) instanceof TableClothTileEntity cloth)
-            cloth.loadShop(stack.getTagCompound().getCompoundTag("AutoRequest"), player);
+        TileEntity clothCandidate2;
+        if (!world.isRemote && placer instanceof EntityPlayer && stack.hasTagCompound()
+                && stack.getTagCompound().hasKey("AutoRequest", 10) && (clothCandidate2 = world.getTileEntity(pos)) instanceof TableClothTileEntity)
+            {
+                EntityPlayer player = (EntityPlayer) placer;
+                TableClothTileEntity cloth = (TableClothTileEntity) clothCandidate2;
+                cloth.loadShop(stack.getTagCompound().getCompoundTag("AutoRequest"), player);
+            }
     }
     @Override public void getDrops(NonNullList<ItemStack> drops, IBlockAccess world, BlockPos pos, IBlockState state, int fortune) {
         super.getDrops(drops, world, pos, state, fortune);
-        if (!(world.getTileEntity(pos) instanceof TableClothTileEntity cloth) || !cloth.isShop()) return;
+        TileEntity clothCandidate3 = world.getTileEntity(pos);
+        if (!(clothCandidate3 instanceof TableClothTileEntity) || !((TableClothTileEntity) clothCandidate3).isShop()) return;
+        TableClothTileEntity cloth = (TableClothTileEntity) clothCandidate3;
         for (ItemStack drop : drops) {
             if (Block.getBlockFromItem(drop.getItem()) != this) continue;
             net.minecraft.nbt.NBTTagCompound root = drop.hasTagCompound() ? drop.getTagCompound() : new net.minecraft.nbt.NBTTagCompound();
@@ -101,8 +113,10 @@ public final class TableClothBlock extends BlockContainer {
             EnumHand hand, EnumFacing side, float x, float y, float z) {
         ItemStack held = player.getHeldItem(hand);
         if (side == EnumFacing.DOWN || held.getItem() == AllItems.WRENCH) return false;
-        if (world.getTileEntity(pos) instanceof TableClothTileEntity cloth
-                && targetsPrice(world,pos,cloth,new net.minecraft.util.math.Vec3d(x,y,z)) && cloth.maySetPrice(player)) {
+        TileEntity clothCandidate4 = world.getTileEntity(pos);
+        if (clothCandidate4 instanceof TableClothTileEntity
+                && targetsPrice(world,pos,((TableClothTileEntity) clothCandidate4),new net.minecraft.util.math.Vec3d(x,y,z)) && ((TableClothTileEntity) clothCandidate4).maySetPrice(player)) {
+                    TableClothTileEntity cloth = (TableClothTileEntity) clothCandidate4;
             if (!world.isRemote && (!held.isEmpty() || player.isSneaking())) cloth.setPrice(held, player);
             return true;
         }
@@ -112,11 +126,19 @@ public final class TableClothBlock extends BlockContainer {
             return held.getItem().onItemUse(player, world, pos, hand, adjacent, x, y, z) != EnumActionResult.FAIL;
         }
         if (player.isSneaking()) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof TableClothTileEntity cloth) cloth.interact(player, hand);
+        TileEntity clothCandidate5;
+        if (!world.isRemote && (clothCandidate5 = world.getTileEntity(pos)) instanceof TableClothTileEntity) {
+            TableClothTileEntity cloth = (TableClothTileEntity) clothCandidate5;
+            cloth.interact(player, hand);
+        }
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof TableClothTileEntity cloth) cloth.dropContents();
+        TileEntity clothCandidate6;
+        if (!world.isRemote && (clothCandidate6 = world.getTileEntity(pos)) instanceof TableClothTileEntity) {
+            TableClothTileEntity cloth = (TableClothTileEntity) clothCandidate6;
+            cloth.dropContents();
+        }
         super.breakBlock(world, pos, state);
     }
 }

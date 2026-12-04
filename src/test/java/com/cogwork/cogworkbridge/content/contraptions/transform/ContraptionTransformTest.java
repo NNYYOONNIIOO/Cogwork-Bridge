@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.transform;
 
+import com.cogwork.cogworkbridge.content.contraptions.bearing.QuarterTurnGrid;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,7 +27,8 @@ class ContraptionTransformTest {
         ContraptionTransform.Box result = new ContraptionTransform.Box(
                 0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D)
                 .rotate(ContraptionTransform.Axis.Y, 90.0D);
-        assertBox(result, -1.0D, 0.0D, 0.0D, 0.0D, 1.0D, 1.0D);
+        // Positive rotation about Y sends +X toward -Z, as in the placement grid.
+        assertBox(result, 0.0D, 0.0D, -1.0D, 1.0D, 1.0D, 0.0D);
     }
 
     @Test
@@ -61,12 +63,30 @@ class ContraptionTransformTest {
                         ContraptionTransform.Axis.Y, 90.0D);
         assertEquals(10.5D, world.x(), 1.0E-9D);
         assertEquals(64.5D, world.y(), 1.0E-9D);
-        assertEquals(-2.5D, world.z(), 1.0E-9D);
+        assertEquals(-4.5D, world.z(), 1.0E-9D);
         ContraptionTransform.Point local = ContraptionTransform.toLocal(
                 world, pivot, ContraptionTransform.Axis.Y, 90.0D);
         assertEquals(block.x(), local.x(), 1.0E-9D);
         assertEquals(block.y(), local.y(), 1.0E-9D);
         assertEquals(block.z(), local.z(), 1.0E-9D);
+    }
+
+    @Test
+    void blockCentresMatchThePlacementGridAtSignedQuarterTurns() {
+        ContraptionTransform.Point pivot = new ContraptionTransform.Point(10.5D, 64.5D, -3.5D);
+        QuarterTurnGrid.GridPos3 offset = new QuarterTurnGrid.GridPos3(2, -3, 5);
+        ContraptionTransform.Point block = pivot.add(offset.x(), offset.y(), offset.z());
+        for (ContraptionTransform.Axis axis : ContraptionTransform.Axis.values()) {
+            QuarterTurnGrid.Axis gridAxis = QuarterTurnGrid.Axis.valueOf(axis.name());
+            for (int turns = -3; turns <= 3; turns++) {
+                QuarterTurnGrid.GridPos3 placed = QuarterTurnGrid.rotate(offset, gridAxis, turns);
+                ContraptionTransform.Point expected = pivot.add(placed.x(), placed.y(), placed.z());
+                ContraptionTransform.Point world = ContraptionTransform.rotateAroundBlockCenter(
+                        block.x(), block.y(), block.z(), pivot, axis, turns * 90.0D);
+                // The rotated centre must land exactly on the centre of the restored cell.
+                assertEquals(expected, world, axis + " quarter turns: " + turns);
+            }
+        }
     }
 
     @Test
@@ -86,10 +106,10 @@ class ContraptionTransformTest {
                 0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
         ContraptionTransform.Box rotated = local.rotate(
                 ContraptionTransform.Axis.Y, 90.0D);
-        assertEquals(-1.0D, rotated.minX(), 1.0E-9D);
-        assertEquals(0.0D, rotated.minZ(), 1.0E-9D);
-        assertEquals(0.0D, rotated.maxX(), 1.0E-9D);
-        assertEquals(1.0D, rotated.maxZ(), 1.0E-9D);
+        assertEquals(0.0D, rotated.minX(), 1.0E-9D);
+        assertEquals(-1.0D, rotated.minZ(), 1.0E-9D);
+        assertEquals(1.0D, rotated.maxX(), 1.0E-9D);
+        assertEquals(0.0D, rotated.maxZ(), 1.0E-9D);
     }
 
     @Test
@@ -115,7 +135,7 @@ class ContraptionTransformTest {
                 -1.0D, 0.0D, -2.0D, 2.0D, 1.0D, 1.0D);
         ContraptionTransform.Box rotated = box.rotate(
                 ContraptionTransform.Axis.Y, 90.0D);
-        assertBox(rotated, -1.0D, 0.0D, -1.0D, 2.0D, 1.0D, 2.0D);
+        assertBox(rotated, -2.0D, 0.0D, -2.0D, 1.0D, 1.0D, 1.0D);
     }
 
     @Test
@@ -186,7 +206,7 @@ class ContraptionTransformTest {
                                 transform.apply(new ContraptionTransform.Point(1.0D, 0.0D, 1.0D)).x(),
                                 transform.apply(new ContraptionTransform.Point(0.0D, 1.0D, 1.0D)).x(),
                                 transform.apply(new ContraptionTransform.Point(1.0D, 1.0D, 1.0D)).x())
-                        .min().orElseThrow(),
+                        .min().getAsDouble(),
                 anchor.y() - 0.5D,
                 java.util.stream.DoubleStream.of(
                                 transform.apply(new ContraptionTransform.Point(0.0D, 0.0D, 0.0D)).z(),
@@ -197,7 +217,7 @@ class ContraptionTransformTest {
                                 transform.apply(new ContraptionTransform.Point(1.0D, 0.0D, 1.0D)).z(),
                                 transform.apply(new ContraptionTransform.Point(0.0D, 1.0D, 1.0D)).z(),
                                 transform.apply(new ContraptionTransform.Point(1.0D, 1.0D, 1.0D)).z())
-                        .min().orElseThrow(),
+                        .min().getAsDouble(),
                 java.util.stream.DoubleStream.of(
                                 transform.apply(new ContraptionTransform.Point(0.0D, 0.0D, 0.0D)).x(),
                                 transform.apply(new ContraptionTransform.Point(1.0D, 0.0D, 0.0D)).x(),
@@ -207,7 +227,7 @@ class ContraptionTransformTest {
                                 transform.apply(new ContraptionTransform.Point(1.0D, 0.0D, 1.0D)).x(),
                                 transform.apply(new ContraptionTransform.Point(0.0D, 1.0D, 1.0D)).x(),
                                 transform.apply(new ContraptionTransform.Point(1.0D, 1.0D, 1.0D)).x())
-                        .max().orElseThrow(),
+                        .max().getAsDouble(),
                 anchor.y() + 0.5D,
                 java.util.stream.DoubleStream.of(
                                 transform.apply(new ContraptionTransform.Point(0.0D, 0.0D, 0.0D)).z(),
@@ -218,7 +238,7 @@ class ContraptionTransformTest {
                                 transform.apply(new ContraptionTransform.Point(1.0D, 0.0D, 1.0D)).z(),
                                 transform.apply(new ContraptionTransform.Point(0.0D, 1.0D, 1.0D)).z(),
                                 transform.apply(new ContraptionTransform.Point(1.0D, 1.0D, 1.0D)).z())
-                        .max().orElseThrow());
+                        .max().getAsDouble());
     }
 
     @Test

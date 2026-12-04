@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.logistics.depot;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld;
 import com.cogwork.cogworkbridge.content.logistics.transport.TransportedItemHolder;
@@ -117,12 +119,23 @@ public final class DepotTileEntity extends CogworkTileEntity implements Transpor
 
     private void drop(ItemStack stack) {
         if (world == null || world.isRemote || stack.isEmpty()) return;
-        if (world instanceof ContraptionWorld local) local.spawnCapturedDrop(pos, stack);
-        else if (world instanceof FakeWorld fake
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity entity)
-            entity.spawnDrop(pos, Collections.singletonList(stack));
+        World localCandidate = world;
+        if (localCandidate instanceof ContraptionWorld) {
+            ContraptionWorld local = (ContraptionWorld) localCandidate;
+            local.spawnCapturedDrop(pos, stack);
+        }
+        else {
+            World fakeCandidate = world;
+            EntityMovingWorld entityCandidate;
+            if (fakeCandidate instanceof FakeWorld
+                && (entityCandidate = ((FakeWorld) fakeCandidate).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity)
+            {
+                BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate;
+                entity.spawnDrop(pos, Collections.singletonList(stack));
+            }
         else if (!(world instanceof FakeWorld))
             InventoryHelper.spawnItemStack(world, pos.getX(), pos.getY(), pos.getZ(), stack);
+        }
     }
 
     public int comparatorLevel() {

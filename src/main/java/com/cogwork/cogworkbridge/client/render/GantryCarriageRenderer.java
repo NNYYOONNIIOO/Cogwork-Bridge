@@ -39,7 +39,9 @@ public final class GantryCarriageRenderer extends TileEntitySpecialRenderer<Gant
     @Override public void render(GantryCarriageTileEntity tile, double x, double y, double z, float partial, int stage, float alpha) {
         if (tile.getWorld() == null) return;
         IBlockState state = tile.getContraptionRenderState() == null ? tile.getWorld().getBlockState(tile.getPos()) : tile.getContraptionRenderState();
-        if (!(state.getBlock() instanceof GantryCarriageBlock carriage)) return;
+        Object candidateCarriage = state.getBlock();
+        if (!(candidateCarriage instanceof GantryCarriageBlock)) return;
+        GantryCarriageBlock carriage = (GantryCarriageBlock) candidateCarriage;
         EnumFacing facing = state.getValue(GantryCarriageBlock.FACING);
         EnumFacing.Axis rotationAxis = carriage.getAxis(state);
         EnumFacing.Axis railAxis = java.util.Arrays.stream(EnumFacing.Axis.values())

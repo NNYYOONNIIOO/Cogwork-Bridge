@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import net.minecraft.inventory.Container;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.block.state.IBlockState;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
@@ -16,10 +19,14 @@ public final class StockTickerSecurityPacket implements IMessage {
         @Override public IMessage onMessage(StockTickerSecurityPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (!(player.openContainer instanceof StockTickerContainer container) || container.windowId != message.window
-                        || !container.canInteractWith(player) || !(player.world.getTileEntity(container.position()) instanceof StockTickerTileEntity ticker)) return;
+                Container containerCandidate = player.openContainer;
+                TileEntity tickerCandidate;
+                if (!(containerCandidate instanceof StockTickerContainer) || ((StockTickerContainer) containerCandidate).windowId != message.window
+                        || !((StockTickerContainer) containerCandidate).canInteractWith(player) || !((tickerCandidate = player.world.getTileEntity(((StockTickerContainer) containerCandidate).position())) instanceof StockTickerTileEntity)) return;
+                StockTickerContainer container = (StockTickerContainer) containerCandidate;
+                StockTickerTileEntity ticker = (StockTickerTileEntity) tickerCandidate;
                 if (LogisticsNetworkSecurity.toggle(player.world, ticker.getNetwork(), player)) {
-                    var state = player.world.getBlockState(container.position());
+                    IBlockState state = player.world.getBlockState(container.position());
                     player.world.notifyBlockUpdate(container.position(), state, state, 2);
                 }
             });

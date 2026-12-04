@@ -47,11 +47,19 @@ public final class RopePulleyBlock extends KineticBlock {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                                EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.isSneaking() || !player.getHeldItem(hand).isEmpty()) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof RopePulleyTileEntity pulley) pulley.requestAssembly();
+        TileEntity pulleyCandidate;
+        if (!world.isRemote && (pulleyCandidate = world.getTileEntity(pos)) instanceof RopePulleyTileEntity) {
+            RopePulleyTileEntity pulley = (RopePulleyTileEntity) pulleyCandidate;
+            pulley.requestAssembly();
+        }
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof RopePulleyTileEntity pulley) pulley.removePulley();
+        TileEntity pulleyCandidate2;
+        if (!world.isRemote && (pulleyCandidate2 = world.getTileEntity(pos)) instanceof RopePulleyTileEntity) {
+            RopePulleyTileEntity pulley = (RopePulleyTileEntity) pulleyCandidate2;
+            pulley.removePulley();
+        }
         super.breakBlock(world, pos, state);
     }
 }

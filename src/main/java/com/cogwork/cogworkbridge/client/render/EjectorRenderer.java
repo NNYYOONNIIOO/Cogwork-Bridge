@@ -21,7 +21,9 @@ public final class EjectorRenderer extends TileEntitySpecialRenderer<EjectorTile
         if (tile.getWorld() == null) return;
         IBlockState state = tile.getContraptionRenderState() != null ? tile.getContraptionRenderState()
                 : tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof EjectorBlock ejector)) return;
+        Object candidateEjector = state.getBlock();
+        if (!(candidateEjector instanceof EjectorBlock)) return;
+        EjectorBlock ejector = (EjectorBlock) candidateEjector;
         EnumFacing facing = state.getValue(EjectorBlock.FACING);
         EnumFacing.Axis axis = ejector.getAxis(state);
         BlockPos renderPos = tile.getContraptionRenderPos() == null ? tile.getPos() : tile.getContraptionRenderPos();
@@ -38,7 +40,14 @@ public final class EjectorRenderer extends TileEntitySpecialRenderer<EjectorTile
         RotatingModelRenderer.renderRotated(tile.getWorld(), renderPos, shaft, axis,
                 RotatingModelRenderer.kineticAngle(tile, partialTicks));
         GlStateManager.translate(0.5D, 0, 0.5D);
-        GlStateManager.rotate(switch (facing) { case EAST -> -90; case SOUTH -> 180; case WEST -> 90; default -> 0; }, 0, 1, 0);
+        float rotation;
+        switch (facing) {
+            case EAST: rotation = -90; break;
+            case SOUTH: rotation = 180; break;
+            case WEST: rotation = 90; break;
+            default: rotation = 0; break;
+        }
+        GlStateManager.rotate(rotation, 0, 1, 0);
         GlStateManager.translate(-0.5D, 0, -0.5D);
         GlStateManager.translate(0, 11.25D / 16D, 0.75D / 16D);
         GlStateManager.rotate(-tile.lidProgress(partialTicks) * 70, 1, 0, 0);

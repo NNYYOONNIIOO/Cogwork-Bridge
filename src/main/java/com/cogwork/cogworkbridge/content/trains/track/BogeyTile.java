@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import net.minecraft.block.Block;
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
 import net.minecraft.tileentity.TileEntity;
@@ -15,7 +18,8 @@ public final class BogeyTile extends TileEntity {
     private boolean tutorialWheels;
     public void animateTutorialWheels(float distance) {
         tutorialWheels = true; previousAngle = angle;
-        double radius = getBlockType() instanceof BogeyBlock bogey && bogey.isLarge() ? 12.5D / 16D : 6.5D / 16D;
+        Block bogeyCandidate;
+        double radius = (bogeyCandidate = getBlockType()) instanceof BogeyBlock && ((BogeyBlock) bogeyCandidate).isLarge() ? 12.5D / 16D : 6.5D / 16D;
         angle += (float) Math.toDegrees(distance / radius);
     }
     @Override public net.minecraft.nbt.NBTTagCompound writeToNBT(net.minecraft.nbt.NBTTagCompound tag) {
@@ -31,8 +35,11 @@ public final class BogeyTile extends TileEntity {
     /** Integrate actual client carriage displacement, including reverse and slopes. */
     public float wheelAngle(float partial) {
         if (tutorialWheels) return previousAngle + (angle - previousAngle) * partial;
-        if (!(world instanceof FakeWorld fake)
-                || !(fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity carriage)) return 0F;
+        World fakeCandidate = world;
+        EntityMovingWorld carriageCandidate;
+        if (!(fakeCandidate instanceof FakeWorld)
+                || !((carriageCandidate = ((FakeWorld) fakeCandidate).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity)) return 0F;
+        BearingContraptionEntity carriage = (BearingContraptionEntity) carriageCandidate;
         if (renderedTick != carriage.ticksExisted) {
             renderedTick = carriage.ticksExisted;
             previousAngle = angle;
@@ -46,7 +53,8 @@ public final class BogeyTile extends TileEntity {
                         : dx * Math.sin(yaw) + dz * Math.cos(yaw);
                 if (Math.abs(along) > 1E-7D) {
                     double distance = Math.copySign(Math.sqrt(dx * dx + dy * dy + dz * dz), along);
-                    double radius = getBlockType() instanceof BogeyBlock bogey && bogey.isLarge() ? 12.5D / 16D : 6.5D / 16D;
+                    Block bogeyCandidate2;
+                    double radius = (bogeyCandidate2 = getBlockType()) instanceof BogeyBlock && ((BogeyBlock) bogeyCandidate2).isLarge() ? 12.5D / 16D : 6.5D / 16D;
                     angle += (float) Math.toDegrees(distance / radius);
                 }
             }

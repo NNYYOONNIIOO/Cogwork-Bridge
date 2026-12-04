@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.block.state.IBlockState;
@@ -42,7 +43,7 @@ public final class FactoryPanelRenderer extends TileEntitySpecialRenderer<Factor
                 for (ResourceLocation texture : connectionModel(type, facing).getTextures()) event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         panel = model().bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, s -> atlas.getAtlasSprite(s.toString()));
         lines.clear(); arrows.clear();
         for (EnumFacing facing : EnumFacing.Plane.HORIZONTAL) {
@@ -52,15 +53,15 @@ public final class FactoryPanelRenderer extends TileEntitySpecialRenderer<Factor
     }
     @Override public void render(FactoryPanelTileEntity tile, double x, double y, double z, float partial, int destroy, float alpha) {
         if (tile.getWorld() == null) return;
-        var state = tile.getWorld().getBlockState(tile.getPos()); if (!(state.getBlock() instanceof FactoryPanelBlock)) return;
+        IBlockState state = tile.getWorld().getBlockState(tile.getPos()); if (!(state.getBlock() instanceof FactoryPanelBlock)) return;
         GlStateManager.pushMatrix(); GlStateManager.translate(x + .5, y + .5, z + .5);
         switch (state.getValue(FactoryPanelBlock.FACING)) {
-            case DOWN -> GlStateManager.rotate(180, 1, 0, 0);
-            case NORTH -> GlStateManager.rotate(-90, 1, 0, 0);
-            case SOUTH -> GlStateManager.rotate(90, 1, 0, 0);
-            case EAST -> GlStateManager.rotate(-90, 0, 0, 1);
-            case WEST -> GlStateManager.rotate(90, 0, 0, 1);
-            default -> { }
+            case DOWN: GlStateManager.rotate(180, 1, 0, 0); break;
+            case NORTH: GlStateManager.rotate(-90, 1, 0, 0); break;
+            case SOUTH: GlStateManager.rotate(90, 1, 0, 0); break;
+            case EAST: GlStateManager.rotate(-90, 0, 0, 1); break;
+            case WEST: GlStateManager.rotate(90, 0, 0, 1); break;
+            default: break;
         }
         GlStateManager.translate(-.5, -.5, -.5);
         renderConnections(tile, state);

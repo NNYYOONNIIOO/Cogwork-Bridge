@@ -18,9 +18,11 @@ public final class EncasedCogwheelRenderer extends TileEntitySpecialRenderer<Enc
                        float partialTicks, int destroyStage, float alpha) {
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : tile.getWorld().getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof EncasedCogwheelBlock cog)) {
+        Object candidateCog = state.getBlock();
+        if (!(candidateCog instanceof EncasedCogwheelBlock)) {
             return;
         }
+        EncasedCogwheelBlock cog = (EncasedCogwheelBlock) candidateCog;
         BlockPos renderPos = tile.getContraptionRenderPos() != null
                 ? tile.getContraptionRenderPos() : tile.getPos();
         float angle = RotatingModelRenderer.kineticAngle(tile, partialTicks);

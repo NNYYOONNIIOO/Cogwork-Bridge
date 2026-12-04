@@ -149,15 +149,20 @@ public final class GlueFeedback {
                                 EnumFacing.Axis axis) {
         double cosine = Math.cos(angle);
         double sine = Math.sin(angle);
-        return switch (axis) {
-            case X -> new Vec3d(vector.x,
-                    vector.y * cosine - vector.z * sine,
-                    vector.y * sine + vector.z * cosine);
-            case Y -> new Vec3d(vector.x * cosine + vector.z * sine,
-                    vector.y, -vector.x * sine + vector.z * cosine);
-            case Z -> new Vec3d(vector.x * cosine - vector.y * sine,
-                    vector.x * sine + vector.y * cosine, vector.z);
-        };
+        switch (axis) {
+            case X:
+                return new Vec3d(vector.x,
+                        vector.y * cosine - vector.z * sine,
+                        vector.y * sine + vector.z * cosine);
+            case Y:
+                return new Vec3d(vector.x * cosine + vector.z * sine,
+                        vector.y, -vector.x * sine + vector.z * cosine);
+            case Z:
+                return new Vec3d(vector.x * cosine - vector.y * sine,
+                        vector.x * sine + vector.y * cosine, vector.z);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     private static double clamp(double value) {

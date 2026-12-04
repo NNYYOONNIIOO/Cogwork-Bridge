@@ -54,20 +54,31 @@ public final class PlacardBlock extends BlockContainer {
     @Override public boolean isOpaqueCube(IBlockState state) { return false; }
     @Override public boolean isFullCube(IBlockState state) { return false; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (outward(state)) {
-            case UP -> new AxisAlignedBB(.125, 0, .125, .875, .1875, .875);
-            case DOWN -> new AxisAlignedBB(.125, .8125, .125, .875, 1, .875);
-            case NORTH -> new AxisAlignedBB(.125, .125, .8125, .875, .875, 1);
-            case SOUTH -> new AxisAlignedBB(.125, .125, 0, .875, .875, .1875);
-            case WEST -> new AxisAlignedBB(.8125, .125, .125, 1, .875, .875);
-            case EAST -> new AxisAlignedBB(0, .125, .125, .1875, .875, .875);
-        };
+        switch (outward(state)) {
+            case UP:
+                return new AxisAlignedBB(.125, 0, .125, .875, .1875, .875);
+            case DOWN:
+                return new AxisAlignedBB(.125, .8125, .125, .875, 1, .875);
+            case NORTH:
+                return new AxisAlignedBB(.125, .125, .8125, .875, .875, 1);
+            case SOUTH:
+                return new AxisAlignedBB(.125, .125, 0, .875, .875, .1875);
+            case WEST:
+                return new AxisAlignedBB(.8125, .125, .125, 1, .875, .875);
+            case EAST:
+                return new AxisAlignedBB(0, .125, .125, .1875, .875, .875);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public boolean canProvidePower(IBlockState state) { return true; }
-    @Override public int getWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return world.getTileEntity(pos) instanceof PlacardTileEntity tile && tile.isPowered() ? 15 : 0; }
+    @Override public int getWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { TileEntity tileCandidate = world.getTileEntity(pos);
+    return tileCandidate instanceof PlacardTileEntity && ((PlacardTileEntity) tileCandidate).isPowered() ? 15 : 0; }
     @Override public int getStrongPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) { return side == outward(state) ? getWeakPower(state, world, pos, side) : 0; }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing side, float x, float y, float z) {
-        if (player.isSneaking() || player.getHeldItem(hand).getItem() == AllItems.WRENCH || !(world.getTileEntity(pos) instanceof PlacardTileEntity tile)) return false;
+        TileEntity tileCandidate2;
+        if (player.isSneaking() || player.getHeldItem(hand).getItem() == AllItems.WRENCH || !((tileCandidate2 = world.getTileEntity(pos)) instanceof PlacardTileEntity)) return false;
+        PlacardTileEntity tile = (PlacardTileEntity) tileCandidate2;
         ItemStack held = player.getHeldItem(hand), shown = tile.getItem();
         if (held.isEmpty()) return false;
         if (world.isRemote) return true;
@@ -84,13 +95,17 @@ public final class PlacardBlock extends BlockContainer {
         return true;
     }
     @Override public void onBlockClicked(World world, BlockPos pos, EntityPlayer player) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof PlacardTileEntity tile && !tile.getItem().isEmpty()) {
+        TileEntity tileCandidate3;
+        if (!world.isRemote && (tileCandidate3 = world.getTileEntity(pos)) instanceof PlacardTileEntity && !((PlacardTileEntity) tileCandidate3).getItem().isEmpty()) {
+            PlacardTileEntity tile = (PlacardTileEntity) tileCandidate3;
             ItemHandlerHelper.giveItemToPlayer(player, tile.getItem()); tile.setItem(ItemStack.EMPTY);
             world.playSound(null, pos, SoundEvents.ENTITY_ITEMFRAME_REMOVE_ITEM, SoundCategory.BLOCKS, 1, 1);
         }
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof PlacardTileEntity tile) {
+        TileEntity tileCandidate4;
+        if (!world.isRemote && (tileCandidate4 = world.getTileEntity(pos)) instanceof PlacardTileEntity) {
+            PlacardTileEntity tile = (PlacardTileEntity) tileCandidate4;
             ItemStack item = tile.getItem(); if (!item.isEmpty()) InventoryHelper.spawnItemStack(world, pos.getX(), pos.getY(), pos.getZ(), item);
             if (tile.isPowered()) world.notifyNeighborsOfStateChange(pos, this, false);
         }

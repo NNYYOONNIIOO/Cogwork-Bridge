@@ -49,7 +49,8 @@ public final class FluidSpoutBlock extends BlockContainer {
     @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
     @Override public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof FluidSpoutTileEntity spout) || spout.getFluid() == null) return 0;
+        if (!(tile instanceof FluidSpoutTileEntity) || ((FluidSpoutTileEntity) tile).getFluid() == null) return 0;
+        FluidSpoutTileEntity spout = (FluidSpoutTileEntity) tile;
         return Math.min(15, 1 + (int) (14.0D * spout.getFluid().amount / spout.getCapacity()));
     }
 
@@ -57,7 +58,8 @@ public final class FluidSpoutBlock extends BlockContainer {
     public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                     EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof FluidSpoutTileEntity spout)) return false;
+        if (!(tile instanceof FluidSpoutTileEntity)) return false;
+        FluidSpoutTileEntity spout = (FluidSpoutTileEntity) tile;
         ItemStack held = player.getHeldItem(hand);
         if (held.isEmpty()) return false;
         if (world.isRemote) return spout.canInteractWithContainer(held);

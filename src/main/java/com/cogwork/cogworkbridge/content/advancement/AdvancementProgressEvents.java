@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.advancement;
 
+import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
 import com.cogwork.cogworkbridge.Reference;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
@@ -23,13 +25,16 @@ public final class AdvancementProgressEvents {
         ResourceLocation name = event.getPlacedBlock().getBlock().getRegistryName();
         if (name != null && Reference.MOD_ID.equals(name.getNamespace()))
             AllAdvancements.registerOwner(event.getWorld(), event.getPos(), event.getPlayer());
-        if (event.getPlacedBlock().getBlock() instanceof com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock placed) {
+        Block placedCandidate = event.getPlacedBlock().getBlock();
+        if (placedCandidate instanceof com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock) {
+            com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock placed = (com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock) placedCandidate;
             net.minecraft.util.EnumFacing.Axis axis = placed.getAxis(event.getPlacedBlock());
             for (net.minecraft.util.EnumFacing a : net.minecraft.util.EnumFacing.VALUES) for (net.minecraft.util.EnumFacing b : net.minecraft.util.EnumFacing.VALUES) {
                 if (a.getAxis() == axis || b.getAxis() == axis || a.getAxis() == b.getAxis()) continue;
                 IBlockState other = event.getWorld().getBlockState(event.getPos().offset(a).offset(b));
-                if (other.getBlock() instanceof com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock cog
-                        && cog.isLarge() != placed.isLarge() && cog.getAxis(other) == axis)
+                Block cogCandidate = other.getBlock();
+                if (cogCandidate instanceof com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock
+                        && ((com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock) cogCandidate).isLarge() != placed.isLarge() && ((com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock) cogCandidate).getAxis(other) == axis)
                     AllAdvancements.award(event.getPlayer(), "shifting_gears");
             }
         }
@@ -37,9 +42,12 @@ public final class AdvancementProgressEvents {
 
     @SubscribeEvent
     public static void onMount(net.minecraftforge.event.entity.EntityMountEvent event) {
-        if (!(event.getEntityMounting() instanceof EntityPlayer player) || player.world.isRemote
-                || !(event.getEntityBeingMounted() instanceof com.cogwork.cogworkbridge.content.decoration.SeatEntity seat)
-                || seat.getBoundContraption() == null) return;
+        Entity playerCandidate = event.getEntityMounting();
+        Entity seatCandidate;
+        if (!(playerCandidate instanceof EntityPlayer) || ((EntityPlayer) playerCandidate).world.isRemote
+                || !((seatCandidate = event.getEntityBeingMounted()) instanceof com.cogwork.cogworkbridge.content.decoration.SeatEntity)
+                || ((com.cogwork.cogworkbridge.content.decoration.SeatEntity) seatCandidate).getBoundContraption() == null) return;
+        EntityPlayer player = (EntityPlayer) playerCandidate;
         if (event.isMounting()) player.getEntityData().setTag("CogworkMountLocation", net.minecraft.nbt.NBTUtil.createPosTag(new net.minecraft.util.math.BlockPos(player)));
         else if (player.getEntityData().hasKey("CogworkMountLocation")) {
             net.minecraft.util.math.BlockPos start = net.minecraft.nbt.NBTUtil.getPosFromTag(player.getEntityData().getCompoundTag("CogworkMountLocation"));

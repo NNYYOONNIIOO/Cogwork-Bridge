@@ -54,7 +54,10 @@ public final class DisplayLinkItem extends ItemBlock {
         EnumActionResult result = super.onItemUse(player, world, pos, hand, side, x, y, z);
         if (result == EnumActionResult.SUCCESS && !world.isRemote) {
             TileEntity tile = world.getTileEntity(placed);
-            if (tile instanceof DisplayLinkTileEntity link) link.setTarget(target);
+            if (tile instanceof DisplayLinkTileEntity) {
+                DisplayLinkTileEntity link = (DisplayLinkTileEntity) tile;
+                link.setTarget(target);
+            }
             if (!stack.isEmpty() && stack.hasTagCompound()) {
                 stack.getTagCompound().removeTag(TARGET);
                 if (stack.getTagCompound().isEmpty()) stack.setTagCompound(null);

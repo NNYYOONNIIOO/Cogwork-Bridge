@@ -11,8 +11,10 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.ModelBakeEvent;
@@ -32,7 +34,7 @@ public final class PackagerRenderer extends TileEntitySpecialRenderer<PackagerTi
             for (ResourceLocation texture : model(part).getTextures()) event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         hatchClosed = model("packager/hatch_closed").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
         hatchOpen = model("packager/hatch_open").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
         tray = model("packager/tray").bake(ModelRotation.X0_Y0, DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
@@ -58,7 +60,7 @@ public final class PackagerRenderer extends TileEntitySpecialRenderer<PackagerTi
         if (facing.getAxis().isHorizontal()) GlStateManager.rotate(facing.getHorizontalAngle(), 0, 1, 0);
         GlStateManager.translate(-.5D, -.5D, -.5D);
         FastStateRendering.getInstance().renderFast(state.getBlock() instanceof RepackagerBlock ? repackagerTray : tray, state);
-        var rendered = tile.getRenderedBox();
+        ItemStack rendered = tile.getRenderedBox();
         if (!rendered.isEmpty()) {
             GlStateManager.translate(.5, .625, .5); GlStateManager.scale(1.49F, 1.49F, 1.49F);
             RenderHelper.enableStandardItemLighting();

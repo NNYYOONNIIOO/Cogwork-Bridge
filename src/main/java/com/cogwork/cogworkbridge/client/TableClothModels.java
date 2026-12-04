@@ -85,7 +85,8 @@ public final class TableClothModels {
 
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
             List<BakedQuad> base = originalModel.getQuads(state, side, random);
-            if (side == null || !side.getAxis().isHorizontal() || !(state instanceof IExtendedBlockState extended)) return base;
+            if (side == null || !side.getAxis().isHorizontal() || !(state instanceof IExtendedBlockState)) return base;
+            IExtendedBlockState extended = (IExtendedBlockState) state;
             Integer culled = extended.getValue(TableClothBlock.CULLED_SIDES);
             if (culled != null && (culled & (1 << side.rotateY().getHorizontalIndex())) != 0) return base;
             List<BakedQuad> result = new ArrayList<>(base);

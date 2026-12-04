@@ -61,8 +61,10 @@ public final class MechanicalArmBlock extends KineticBlock {
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float x, float y, float z) {
-        if (!(world.getTileEntity(pos) instanceof MechanicalArmTileEntity arm) || player.getHeldItem(hand).getItem() == AllItems.WRENCH)
+        TileEntity armCandidate = world.getTileEntity(pos);
+        if (!(armCandidate instanceof MechanicalArmTileEntity) || player.getHeldItem(hand).getItem() == AllItems.WRENCH)
             return false;
+        MechanicalArmTileEntity arm = (MechanicalArmTileEntity) armCandidate;
         if (player.getHeldItem(hand).getItem() == AllItems.GOGGLES && !arm.hasGoggles()) {
             if (!world.isRemote) arm.equipGoggles();
             return true;
@@ -78,8 +80,12 @@ public final class MechanicalArmBlock extends KineticBlock {
         return false;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof MechanicalArmTileEntity arm)
-            ItemTransfer.drop(world, pos, arm.takeHeld());
+        TileEntity armCandidate2;
+        if (!world.isRemote && (armCandidate2 = world.getTileEntity(pos)) instanceof MechanicalArmTileEntity)
+            {
+                MechanicalArmTileEntity arm = (MechanicalArmTileEntity) armCandidate2;
+                ItemTransfer.drop(world, pos, arm.takeHeld());
+            }
         super.breakBlock(world, pos, state);
     }
 }

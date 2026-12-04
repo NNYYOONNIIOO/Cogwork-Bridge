@@ -62,8 +62,8 @@ public final class RedstoneLinkModels {
         private final IBakedModel[] variants;
         private Model(IBakedModel original, IBakedModel[] variants) { super(original); this.variants = variants; }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            Integer model = state instanceof IExtendedBlockState extended
-                    ? extended.getValue(RedstoneLinkBlock.MODEL) : null;
+            Integer model = state instanceof IExtendedBlockState
+                    ? ((IExtendedBlockState) state).getValue(RedstoneLinkBlock.MODEL) : null;
             return (model == null ? originalModel : variants[model]).getQuads(state, side, random);
         }
     }

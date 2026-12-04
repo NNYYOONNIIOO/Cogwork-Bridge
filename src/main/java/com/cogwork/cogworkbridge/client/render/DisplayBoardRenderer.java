@@ -6,6 +6,7 @@ import com.cogwork.cogworkbridge.registry.AllBlocks;
 import com.cogwork.cogworkbridge.registry.RenderPartBlock;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.util.EnumFacing;
@@ -39,7 +40,7 @@ public final class DisplayBoardRenderer extends TileEntitySpecialRenderer<Displa
         GlStateManager.translate(0, 0, -.315);
         GlStateManager.scale(-1F / 32F, -1F / 32F, 1F / 32F);
         GlStateManager.disableLighting();
-        var font = Minecraft.getMinecraft().fontRenderer;
+        FontRenderer font = Minecraft.getMinecraft().fontRenderer;
         int first = DisplayBoardTileEntity.firstSlot(width, column);
         for (int i = 0; i < 2; i++) {
             String line = tile.animatedLine(i);

@@ -39,7 +39,7 @@ public final class SeatEntity extends Entity {
     public BearingContraptionEntity getBoundContraption() {
         int ownerId = dataManager.get(OWNER);
         Entity owner = ownerId < 0 ? null : world.getEntityByID(ownerId);
-        return owner instanceof BearingContraptionEntity parent ? parent : null;
+        return owner instanceof BearingContraptionEntity ? ((BearingContraptionEntity) owner) : null;
     }
     public boolean isStaticSeat() { return ownerUuid == null && dataManager.get(OWNER) < 0; }
     private void follow(BearingContraptionEntity parent) {
@@ -62,11 +62,19 @@ public final class SeatEntity extends Entity {
         super.onUpdate();
         if (dataManager.get(OWNER) >= 0 || ownerUuid != null) {
             Entity owner = world.getEntityByID(dataManager.get(OWNER));
-            if (!(owner instanceof BearingContraptionEntity) && !world.isRemote && ownerUuid != null && world instanceof net.minecraft.world.WorldServer server) {
+            World serverCandidate;
+            if (!(owner instanceof BearingContraptionEntity) && !world.isRemote && ownerUuid != null && (serverCandidate = world) instanceof net.minecraft.world.WorldServer) {
+                net.minecraft.world.WorldServer server = (net.minecraft.world.WorldServer) serverCandidate;
                 owner = server.getEntityFromUuid(ownerUuid);
-                if (owner instanceof BearingContraptionEntity parent) dataManager.set(OWNER, parent.getEntityId());
+                if (owner instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity parent = (BearingContraptionEntity) owner;
+                    dataManager.set(OWNER, parent.getEntityId());
+                }
             }
-            if (owner instanceof BearingContraptionEntity parent) boundOwner = parent;
+            if (owner instanceof BearingContraptionEntity) {
+                BearingContraptionEntity parent = (BearingContraptionEntity) owner;
+                boundOwner = parent;
+            }
             if (!world.isRemote && (owner == null || owner.isDead) && boundOwner != null && boundOwner.isDead) {
                 Vec3d center = boundOwner.localBlockCenterToWorld(dataManager.get(LOCAL));
                 BlockPos restored = new BlockPos(center);
@@ -76,8 +84,9 @@ public final class SeatEntity extends Entity {
                     return;
                 }
             }
-            if (owner instanceof BearingContraptionEntity parent && !parent.isDead && parent.getContraption() != null
-                    && parent.getContraption().snapshotAtLocal(dataManager.get(LOCAL)).isPresent()) {
+            if (owner instanceof BearingContraptionEntity && !((BearingContraptionEntity) owner).isDead && ((BearingContraptionEntity) owner).getContraption() != null
+                    && ((BearingContraptionEntity) owner).getContraption().snapshotAtLocal(dataManager.get(LOCAL)).isPresent()) {
+                        BearingContraptionEntity parent = (BearingContraptionEntity) owner;
                 missingTicks = 0; follow(parent);
             } else if (!world.isRemote && ++missingTicks > 40) { removePassengers(); setDead(); }
             if (!world.isRemote && getPassengers().isEmpty()) setDead();

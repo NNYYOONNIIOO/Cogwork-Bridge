@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.kinetics.encased;
 
+import net.minecraft.block.Block;
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelTileEntity;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import com.cogwork.cogworkbridge.kinetic.KineticNetworkManager;
@@ -29,9 +31,11 @@ public final class EncasedCogwheelTileEntity extends CogwheelTileEntity {
             return;
         }
         IBlockState ownState = world.getBlockState(pos);
-        if (!(ownState.getBlock() instanceof EncasedCogwheelBlock own)) {
+        Block ownCandidate = ownState.getBlock();
+        if (!(ownCandidate instanceof EncasedCogwheelBlock)) {
             return;
         }
+        EncasedCogwheelBlock own = (EncasedCogwheelBlock) ownCandidate;
         int mask = 0;
         for (EnumFacing face : EnumFacing.VALUES) {
             if (face.getAxis() != own.getAxis(ownState)) {
@@ -39,8 +43,9 @@ public final class EncasedCogwheelTileEntity extends CogwheelTileEntity {
             }
             BlockPos otherPos = pos.offset(face);
             IBlockState otherState = world.getBlockState(otherPos);
-            if (otherState.getBlock() instanceof KineticBlock other
-                    && other.canConnectShaftTowards(world, otherPos, otherState, face.getOpposite())) {
+            Block otherCandidate = otherState.getBlock();
+            if (otherCandidate instanceof KineticBlock
+                    && ((KineticBlock) otherCandidate).canConnectShaftTowards(world, otherPos, otherState, face.getOpposite())) {
                 mask |= 1 << face.ordinal();
             }
         }
@@ -98,7 +103,9 @@ public final class EncasedCogwheelTileEntity extends CogwheelTileEntity {
         if (previous == openFaces || world == null || !world.isRemote) {
             return;
         }
-        if (world instanceof FakeWorld fakeWorld) {
+        World fakeWorldCandidate = world;
+        if (fakeWorldCandidate instanceof FakeWorld) {
+            FakeWorld fakeWorld = (FakeWorld) fakeWorldCandidate;
             fakeWorld.getMobileChunk().setChunkModified();
         } else {
             world.markBlockRangeForRenderUpdate(pos, pos);

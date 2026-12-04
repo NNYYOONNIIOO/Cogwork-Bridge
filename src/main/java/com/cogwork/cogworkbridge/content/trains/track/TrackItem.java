@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import java.util.Objects;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
@@ -15,8 +17,78 @@ import java.util.*;
 /** Select a first track, then connect a second track or a newly placed endpoint. */
 public final class TrackItem extends ItemBlock {
     private static final String SELECTION = "TrackFrom";
-    public record Preview(BlockPos first, Map<BlockPos,IBlockState> placements, Map<BlockPos,IBlockState> pavement,
-                          TrackCurve curve, boolean valid, int required, int requiredPavement, String error) { }
+    public static final class Preview {
+        private final BlockPos first;
+        private final Map<BlockPos,IBlockState> placements;
+        private final Map<BlockPos,IBlockState> pavement;
+        private final TrackCurve curve;
+        private final boolean valid;
+        private final int required;
+        private final int requiredPavement;
+        private final String error;
+
+        public Preview(
+            BlockPos first,
+            Map<BlockPos,IBlockState> placements,
+            Map<BlockPos,IBlockState> pavement,
+            TrackCurve curve,
+            boolean valid,
+            int required,
+            int requiredPavement,
+            String error) {
+            this.first = first;
+            this.placements = placements;
+            this.pavement = pavement;
+            this.curve = curve;
+            this.valid = valid;
+            this.required = required;
+            this.requiredPavement = requiredPavement;
+            this.error = error;
+        }
+
+        public BlockPos first() { return first; }
+        public Map<BlockPos,IBlockState> placements() { return placements; }
+        public Map<BlockPos,IBlockState> pavement() { return pavement; }
+        public TrackCurve curve() { return curve; }
+        public boolean valid() { return valid; }
+        public int required() { return required; }
+        public int requiredPavement() { return requiredPavement; }
+        public String error() { return error; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Preview)) return false;
+            Preview other = (Preview) obj;
+            return Objects.equals(first, other.first)
+                    && Objects.equals(placements, other.placements)
+                    && Objects.equals(pavement, other.pavement)
+                    && Objects.equals(curve, other.curve)
+                    && valid == other.valid
+                    && required == other.required
+                    && requiredPavement == other.requiredPavement
+                    && Objects.equals(error, other.error);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(first);
+            result = 31 * result + Objects.hashCode(placements);
+            result = 31 * result + Objects.hashCode(pavement);
+            result = 31 * result + Objects.hashCode(curve);
+            result = 31 * result + Boolean.hashCode(valid);
+            result = 31 * result + required;
+            result = 31 * result + requiredPavement;
+            return 31 * result + Objects.hashCode(error);
+        }
+
+        @Override
+        public String toString() {
+            return "Preview[first=" + first + ", placements=" + placements + ", pavement=" + pavement
+                    + ", curve=" + curve + ", valid=" + valid + ", required=" + required + ", requiredPavement=" + requiredPavement
+                    + ", error=" + error + "]";
+        }
+    }
     public TrackItem(Block block) { super(block); }
     @Override public boolean hasEffect(ItemStack stack) {
         return stack.hasTagCompound() && stack.getTagCompound().hasKey(SELECTION,10) || super.hasEffect(stack);
@@ -81,10 +153,14 @@ public final class TrackItem extends ItemBlock {
             }
         }
         if (curve != null) {
-            if (!(world.getTileEntity(curve.first) instanceof TrackTileEntity a)
-                    || !(world.getTileEntity(curve.second) instanceof TrackTileEntity b)) {
+            TileEntity aCandidate = world.getTileEntity(curve.first);
+            TileEntity bCandidate;
+            if (!(aCandidate instanceof TrackTileEntity)
+                    || !((bCandidate = world.getTileEntity(curve.second)) instanceof TrackTileEntity)) {
                 restore(world, previous); status(player, "unavailable"); return EnumActionResult.FAIL;
             }
+            TrackTileEntity a = (TrackTileEntity) aCandidate;
+            TrackTileEntity b = (TrackTileEntity) bCandidate;
             if (!TrackCurveSupport.place(world, curve)) {
                 restore(world, previous); status(player, "blocked"); return EnumActionResult.FAIL;
             }
@@ -136,7 +212,8 @@ public final class TrackItem extends ItemBlock {
             } else error = "blocked";
         }
         if (curve != null) {
-            if (world.getTileEntity(curve.first) instanceof TrackTileEntity tile && tile.has(curve.second)) error = "unavailable";
+            TileEntity tileCandidate = world.getTileEntity(curve.first);
+            if (tileCandidate instanceof TrackTileEntity && ((TrackTileEntity) tileCandidate).has(curve.second)) error = "unavailable";
             if (!curveClear(world, player, curve, face, stack)) error = "blocked";
             required += curve.cost;
         }
@@ -161,10 +238,41 @@ public final class TrackItem extends ItemBlock {
     private static Preview invalid(BlockPos first, String error) {
         return new Preview(first, new LinkedHashMap<>(), new LinkedHashMap<>(), null, false, 0, 0, error);
     }
-    private record Snapshot(IBlockState state, NBTTagCompound tile) { }
+    private static final class Snapshot {
+        private final IBlockState state;
+        private final NBTTagCompound tile;
+
+        private Snapshot(IBlockState state, NBTTagCompound tile) {
+            this.state = state;
+            this.tile = tile;
+        }
+
+        public IBlockState state() { return state; }
+        public NBTTagCompound tile() { return tile; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Snapshot)) return false;
+            Snapshot other = (Snapshot) obj;
+            return Objects.equals(state, other.state)
+                    && Objects.equals(tile, other.tile);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(state);
+            return 31 * result + Objects.hashCode(tile);
+        }
+
+        @Override
+        public String toString() {
+            return "Snapshot[state=" + state + ", tile=" + tile + "]";
+        }
+    }
     private static void remember(World world, Map<BlockPos, Snapshot> previous, BlockPos pos) {
         if (previous.containsKey(pos)) return;
-        var tile = world.getTileEntity(pos);
+        TileEntity tile = world.getTileEntity(pos);
         previous.put(pos, new Snapshot(world.getBlockState(pos), tile == null ? null : tile.writeToNBT(new NBTTagCompound())));
     }
     private static void restore(World world, Map<BlockPos, Snapshot> previous) {
@@ -172,7 +280,7 @@ public final class TrackItem extends ItemBlock {
         for (BlockPos pos : positions) {
             Snapshot snapshot = previous.get(pos);
             if (world.getBlockState(pos) != snapshot.state()) world.setBlockState(pos, snapshot.state(), 3);
-            var tile = world.getTileEntity(pos);
+            TileEntity tile = world.getTileEntity(pos);
             if (tile != null && snapshot.tile() != null) { tile.readFromNBT(snapshot.tile()); tile.markDirty(); }
             world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 3);
         }

@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import java.util.Iterator;
+import net.minecraft.entity.ai.EntityAITasks;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.registry.ModCreativeTab;
 import net.minecraft.entity.Entity;
@@ -41,7 +43,7 @@ public final class CardboardArmorItem extends ItemArmor {
 
     public static boolean isHiding(EntityLivingBase entity) {
         if (entity == null || !entity.isSneaking()) return false;
-        if (entity instanceof EntityPlayer player && player.capabilities.isFlying) return false;
+        if (entity instanceof EntityPlayer && ((EntityPlayer) entity).capabilities.isFlying) return false;
         for (EntityEquipmentSlot slot : new EntityEquipmentSlot[]{EntityEquipmentSlot.HEAD, EntityEquipmentSlot.CHEST,
                 EntityEquipmentSlot.LEGS, EntityEquipmentSlot.FEET})
             if (!(entity.getItemStackFromSlot(slot).getItem() instanceof CardboardArmorItem)) return false;
@@ -50,8 +52,10 @@ public final class CardboardArmorItem extends ItemArmor {
 
     @SubscribeEvent
     public static void clearTarget(LivingSetAttackTargetEvent event) {
-        if (!event.getEntityLiving().world.isRemote && event.getEntityLiving() instanceof EntityLiving mob
+        EntityLivingBase mobCandidate;
+        if (!event.getEntityLiving().world.isRemote && (mobCandidate = event.getEntityLiving()) instanceof EntityLiving
                 && isHiding(event.getTarget())) {
+                    EntityLiving mob = (EntityLiving) mobCandidate;
             STOP_PENDING.add(mob);
             mob.setAttackTarget(null);
         }
@@ -63,9 +67,9 @@ public final class CardboardArmorItem extends ItemArmor {
     }
 
     private static void stopTargetTasks(EntityLiving mob) {
-        var running = mob.targetTasks.executingTaskEntries.iterator();
+        Iterator<EntityAITasks.EntityAITaskEntry> running = mob.targetTasks.executingTaskEntries.iterator();
         while (running.hasNext()) {
-            var entry = running.next();
+            EntityAITasks.EntityAITaskEntry entry = running.next();
             if (!(entry.action instanceof net.minecraft.entity.ai.EntityAITarget)) continue;
             entry.action.resetTask();
             entry.using = false;
@@ -75,13 +79,16 @@ public final class CardboardArmorItem extends ItemArmor {
 
     @SubscribeEvent
     public static void stopPursuit(LivingEvent.LivingUpdateEvent event) {
-        if (!(event.getEntityLiving() instanceof EntityLiving mob) || mob.world.isRemote || mob.ticksExisted % 16 != 0) return;
+        EntityLivingBase mobCandidate2 = event.getEntityLiving();
+        if (!(mobCandidate2 instanceof EntityLiving) || ((EntityLiving) mobCandidate2).world.isRemote || ((EntityLiving) mobCandidate2).ticksExisted % 16 != 0) return;
+        EntityLiving mob = (EntityLiving) mobCandidate2;
         if (STOP_PENDING.remove(mob)) stopTargetTasks(mob);
         if (isHiding(mob.getAttackTarget())) { mob.setAttackTarget(null); stopTargetTasks(mob); }
         if (isHiding(mob.getRevengeTarget())) { mob.setRevengeTarget(null); mob.attackingPlayer = null; }
         if (isHiding(mob.attackingPlayer)) mob.attackingPlayer = null;
-        if (mob instanceof net.minecraft.entity.monster.EntityPigZombie pig && pig.angerTargetUUID != null
-                && isHiding(pig.world.getPlayerEntityByUUID(pig.angerTargetUUID))) {
+        if (mob instanceof net.minecraft.entity.monster.EntityPigZombie && ((net.minecraft.entity.monster.EntityPigZombie) mob).angerTargetUUID != null
+                && isHiding(((net.minecraft.entity.monster.EntityPigZombie) mob).world.getPlayerEntityByUUID(((net.minecraft.entity.monster.EntityPigZombie) mob).angerTargetUUID))) {
+                    net.minecraft.entity.monster.EntityPigZombie pig = (net.minecraft.entity.monster.EntityPigZombie) mob;
             pig.angerLevel = 0;
             pig.randomSoundDelay = 0;
             pig.angerTargetUUID = null;

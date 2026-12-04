@@ -84,7 +84,8 @@ public final class ProcessingFluids {
         if (!world.isBlockModifiable(event.getEntityPlayer(), pos)
                 || !event.getEntityPlayer().canPlayerEdit(pos, event.getTarget().sideHit, event.getEmptyBucket())) return;
         Block block = world.getBlockState(pos).getBlock();
-        if (!(block instanceof IFluidBlock source)) return;
+        if (!(block instanceof IFluidBlock)) return;
+        IFluidBlock source = (IFluidBlock) block;
         FluidStack fluid = source.drain(world, pos, false);
         Item bucket = bucketFor(fluid);
         if (bucket == null || fluid.amount != Fluid.BUCKET_VOLUME) return;

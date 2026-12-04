@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.processing.millstone;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
@@ -46,8 +47,11 @@ public final class MillstoneTileEntity extends KineticTileEntity {
 
     private float workingSpeed() {
         float speed = getSpeed();
-        if (speed == 0.0F && world instanceof FakeWorld fake
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity contraption) {
+        World fakeCandidate;
+        EntityMovingWorld contraptionCandidate;
+        if (speed == 0.0F && (fakeCandidate = world) instanceof FakeWorld
+                && (contraptionCandidate = ((FakeWorld) fakeCandidate).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity contraption = (BearingContraptionEntity) contraptionCandidate;
             speed = contraption.getSpeed();
         }
         return speed;

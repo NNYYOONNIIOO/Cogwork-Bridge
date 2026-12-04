@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.gauge;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.nbt.NBTTagCompound;
@@ -36,7 +37,9 @@ public final class GaugeTileEntity extends KineticTileEntity {
     private float calculateDialTarget() {
         IBlockState state = getContraptionRenderState() != null ? getContraptionRenderState()
                 : world == null ? null : world.getBlockState(pos);
-        if (state == null || !(state.getBlock() instanceof GaugeBlock block)) return 0F;
+        Block blockCandidate;
+        if (state == null || !((blockCandidate = state.getBlock()) instanceof GaugeBlock)) return 0F;
+        GaugeBlock block = (GaugeBlock) blockCandidate;
         if (block.isStressGauge()) {
             if (isOverstressed()) return 1.125F;
             return getNetworkCapacity() <= 0F ? 0F : MathHelper.clamp(getNetworkStress() / getNetworkCapacity(), 0F, 1.125F);

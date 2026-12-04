@@ -17,7 +17,8 @@ public final class TrainControlInputPacket implements IMessage {
             EntityPlayerMP player=context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(()->{
                 Entity entity=player.world.getEntityByID(msg.carriageId);
-                if(!(entity instanceof RailwayCarriageEntity carriage))return;
+                if(!(entity instanceof RailwayCarriageEntity))return;
+                RailwayCarriageEntity carriage = (RailwayCarriageEntity) entity;
                 if(msg.stop)carriage.stopDriving(player);else carriage.input(player,msg.mask);
             });return null;
         }

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.tunnel;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.fluids.ListFilterItem;
 import com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity;
 import com.cogwork.cogworkbridge.content.logistics.transport.ItemTransfer;
@@ -23,7 +24,48 @@ public final class BrassTunnelTileEntity extends BeltTunnelTileEntity {
     private final ItemStack[] filters = {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY};
     private int mode, previous;
     private boolean syncReady, syncReleased;
-    private record Exit(BrassTunnelTileEntity tunnel, EnumFacing side, IItemHandler handler, boolean forward) { }
+    private static final class Exit {
+        private final BrassTunnelTileEntity tunnel;
+        private final EnumFacing side;
+        private final IItemHandler handler;
+        private final boolean forward;
+
+        private Exit(BrassTunnelTileEntity tunnel, EnumFacing side, IItemHandler handler, boolean forward) {
+            this.tunnel = tunnel;
+            this.side = side;
+            this.handler = handler;
+            this.forward = forward;
+        }
+
+        public BrassTunnelTileEntity tunnel() { return tunnel; }
+        public EnumFacing side() { return side; }
+        public IItemHandler handler() { return handler; }
+        public boolean forward() { return forward; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Exit)) return false;
+            Exit other = (Exit) obj;
+            return Objects.equals(tunnel, other.tunnel)
+                    && Objects.equals(side, other.side)
+                    && Objects.equals(handler, other.handler)
+                    && forward == other.forward;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(tunnel);
+            result = 31 * result + Objects.hashCode(side);
+            result = 31 * result + Objects.hashCode(handler);
+            return 31 * result + Boolean.hashCode(forward);
+        }
+
+        @Override
+        public String toString() {
+            return "Exit[tunnel=" + tunnel + ", side=" + side + ", handler=" + handler + ", forward=" + forward + "]";
+        }
+    }
     public ItemStack[] filters() { return filters.clone(); }
     public void setFilter(EnumFacing side, ItemStack value) {
         filters[side.getIndex()] = value.copy();
@@ -43,14 +85,19 @@ public final class BrassTunnelTileEntity extends BeltTunnelTileEntity {
         int next = Math.max(0, Math.min(6, value));
         if (mode == next) return;
         mode = next; syncReady = syncReleased = false; changed();
-        if (world != null && world.getTileEntity(pos.down()) instanceof BeltTileEntity belt) {
+        TileEntity beltCandidate;
+        if (world != null && (beltCandidate = world.getTileEntity(pos.down())) instanceof BeltTileEntity) {
+            BeltTileEntity belt = (BeltTileEntity) beltCandidate;
             EnumFacing across = belt.step().getX() != 0 ? EnumFacing.NORTH : EnumFacing.EAST;
             for (EnumFacing direction : new EnumFacing[]{across, across.getOpposite()}) for (int n = 1; n <= 16; n++) {
                 BlockPos neighbor = pos.offset(direction, n); if (!world.isBlockLoaded(neighbor)) break;
-                if (!(world.getTileEntity(neighbor) instanceof BrassTunnelTileEntity other)
-                        || !(world.getTileEntity(neighbor.down()) instanceof BeltTileEntity otherBelt)
-                        || otherBelt.step().getY() != 0
-                        || otherBelt.step().getX() * belt.step().getX() + otherBelt.step().getZ() * belt.step().getZ() == 0) break;
+                TileEntity otherCandidate = world.getTileEntity(neighbor);
+                TileEntity otherBeltCandidate;
+                if (!(otherCandidate instanceof BrassTunnelTileEntity)
+                        || !((otherBeltCandidate = world.getTileEntity(neighbor.down())) instanceof BeltTileEntity)
+                        || ((BeltTileEntity) otherBeltCandidate).step().getY() != 0
+                        || ((BeltTileEntity) otherBeltCandidate).step().getX() * belt.step().getX() + ((BeltTileEntity) otherBeltCandidate).step().getZ() * belt.step().getZ() == 0) break;
+                BrassTunnelTileEntity other = (BrassTunnelTileEntity) otherCandidate;
                 other.mode = mode; other.syncReady = other.syncReleased = false; other.changed();
             }
         }
@@ -65,9 +112,11 @@ public final class BrassTunnelTileEntity extends BeltTunnelTileEntity {
                 BlockPos nextPos = pos.offset(dir, n);
                 if (!world.isBlockLoaded(nextPos)) break;
                 TileEntity next = world.getTileEntity(nextPos);
-                if (!(next instanceof BrassTunnelTileEntity tunnel)
-                        || !(world.getTileEntity(tunnel.pos.down()) instanceof BeltTileEntity b)
-                        || b.step().getY() != 0 || b.step().getX() * source.step().getX() + b.step().getZ() * source.step().getZ() == 0) break;
+                TileEntity bCandidate;
+                if (!(next instanceof BrassTunnelTileEntity)
+                        || !((bCandidate = world.getTileEntity(((BrassTunnelTileEntity) next).pos.down())) instanceof BeltTileEntity)
+                        || ((BeltTileEntity) bCandidate).step().getY() != 0 || ((BeltTileEntity) bCandidate).step().getX() * source.step().getX() + ((BeltTileEntity) bCandidate).step().getZ() * source.step().getZ() == 0) break;
+                BrassTunnelTileEntity tunnel = (BrassTunnelTileEntity) next;
                 group.add(tunnel);
             }
         }
@@ -79,7 +128,8 @@ public final class BrassTunnelTileEntity extends BeltTunnelTileEntity {
                 if (side != forward && !BeltTunnelBlock.hasExit(world, base, side)) continue;
                 if (world.getTileEntity(tunnel.pos.offset(side)) instanceof BrassTunnelTileEntity && side.getAxis() == across.getAxis()) continue;
                 boolean pass = tunnel == this && side == forward;
-                if (!pass && world.getTileEntity(base.offset(side)) instanceof BeltTileEntity belt && !belt.canReceiveFrom(side)) continue;
+                TileEntity beltCandidate2;
+                if (!pass && (beltCandidate2 = world.getTileEntity(base.offset(side))) instanceof BeltTileEntity && !((BeltTileEntity) beltCandidate2).canReceiveFrom(side)) continue;
                 IItemHandler output = ItemTransfer.at(world, base.offset(side), side.getOpposite());
                 if (!pass && (output == null || output == source)) continue;
                 exits.add(new Exit(tunnel, side, output, pass));
@@ -93,8 +143,11 @@ public final class BrassTunnelTileEntity extends BeltTunnelTileEntity {
             syncReady = true;
             if (!syncReleased) {
                 for (BrassTunnelTileEntity tunnel : group)
-                    if (!tunnel.syncReady || !(world.getTileEntity(tunnel.pos.down()) instanceof BeltTileEntity belt)
-                            || belt.getCarried().isEmpty()) return Route.HOLD;
+                    {
+                        TileEntity beltCandidate3;
+                        if (!tunnel.syncReady || !((beltCandidate3 = world.getTileEntity(tunnel.pos.down())) instanceof BeltTileEntity)
+                            || ((BeltTileEntity) beltCandidate3).getCarried().isEmpty()) return Route.HOLD;
+                    }
                 for (BrassTunnelTileEntity tunnel : group) tunnel.syncReleased = true;
             }
         }
@@ -138,9 +191,11 @@ public final class BrassTunnelTileEntity extends BeltTunnelTileEntity {
         return capacity(exit, stack, stack.getCount()) > 0;
     }
     private int transfer(BeltTileEntity source, Exit exit, int limit) {
-        if (!(exit.handler instanceof BeltTileEntity target))
+        IItemHandler targetCandidate = exit.handler;
+        if (!(targetCandidate instanceof BeltTileEntity))
             return ItemTransfer.move(source, exit.handler, limit, stack -> true,
                     stack -> ItemTransfer.drop(world, source.getPos(), stack));
+        BeltTileEntity target = (BeltTileEntity) targetCandidate;
         ItemStack offered = source.extractItem(0, limit, true);
         if (offered.isEmpty()) return 0;
         ItemStack simulated = target.insertFrom(exit.side, offered, true);
@@ -167,8 +222,9 @@ public final class BrassTunnelTileEntity extends BeltTunnelTileEntity {
         }
         if (exit.handler == null) return 0;
         ItemStack offer = stack.copy(); offer.setCount(Math.min(count, stack.getCount()));
-        ItemStack remainder = exit.handler instanceof BeltTileEntity belt
-                ? belt.insertFrom(exit.side, offer, true)
+        IItemHandler beltCandidate4;
+        ItemStack remainder = (beltCandidate4 = exit.handler) instanceof BeltTileEntity
+                ? ((BeltTileEntity) beltCandidate4).insertFrom(exit.side, offer, true)
                 : ItemHandlerHelper.insertItemStacked(exit.handler, offer, true);
         return offer.getCount() - remainder.getCount();
     }

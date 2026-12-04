@@ -234,8 +234,8 @@ public final class KineticNetwork {
         }
 
         private static boolean controllerLink(NetworkParticipant first, NetworkParticipant second) {
-            return first instanceof KineticTileEntity from && second instanceof KineticTileEntity to
-                    && KineticPropagator.isSpeedControllerGearLink(from, to);
+            return first instanceof KineticTileEntity && second instanceof KineticTileEntity
+                    && KineticPropagator.isSpeedControllerGearLink(((KineticTileEntity) first), ((KineticTileEntity) second));
         }
 
         private static boolean controllerConflict(NetworkParticipant first, NetworkParticipant second,
@@ -254,7 +254,8 @@ public final class KineticNetwork {
         }
 
         private static boolean isCog(NetworkParticipant participant) {
-            if (!(participant instanceof KineticTileEntity tile) || tile.getWorld() == null) return false;
+            if (!(participant instanceof KineticTileEntity) || ((KineticTileEntity) participant).getWorld() == null) return false;
+            KineticTileEntity tile = (KineticTileEntity) participant;
             return tile.getWorld().getBlockState(tile.getPos()).getBlock()
                     instanceof com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock;
         }

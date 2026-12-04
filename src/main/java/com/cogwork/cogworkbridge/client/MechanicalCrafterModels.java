@@ -65,12 +65,13 @@ public final class MechanicalCrafterModels {
     }
 
     public static int pointingRotation(MechanicalCrafterDirection pointing) {
-        return switch (pointing) {
-            case LEFT -> 90;
-            case UP -> 0;
-            case RIGHT -> 270;
-            case DOWN -> 180;
-        };
+        switch (pointing) {
+            case LEFT: return 90;
+            case UP: return 0;
+            case RIGHT: return 270;
+            case DOWN: return 180;
+            default: throw new IncompatibleClassChangeError();
+        }
     }
 
     public static int facingRotation(EnumFacing facing) {

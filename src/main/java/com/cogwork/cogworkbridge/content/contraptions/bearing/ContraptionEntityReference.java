@@ -20,20 +20,25 @@ public final class ContraptionEntityReference {
             context=world;target=id;entityId=-1;lastSearch=Long.MIN_VALUE;
         }
         if(world==null||id==null)return null;
-        if(world instanceof WorldServer server) {
+        if(world instanceof WorldServer) {
+            WorldServer server = (WorldServer) world;
             Entity entity=server.getEntityFromUuid(id);
-            return entity instanceof BearingContraptionEntity contraption&&!contraption.isDead?contraption:null;
+            return entity instanceof BearingContraptionEntity&&!((BearingContraptionEntity) entity).isDead?((BearingContraptionEntity) entity):null;
         }
         if(entityId!=-1) {
             Entity entity=world.getEntityByID(entityId);
-            if(entity instanceof BearingContraptionEntity contraption&&!contraption.isDead&&id.equals(entity.getUniqueID()))return contraption;
+            if(entity instanceof BearingContraptionEntity&&!((BearingContraptionEntity) entity).isDead&&id.equals(entity.getUniqueID())){
+                BearingContraptionEntity contraption = (BearingContraptionEntity) entity;
+                return contraption;
+            }
             entityId=-1;lastSearch=Long.MIN_VALUE;
         }
         long now=world.getTotalWorldTime();
         if(lastSearch!=Long.MIN_VALUE&&now>=lastSearch&&now-lastSearch<5)return null;
         lastSearch=now;
         for(Entity entity:world.loadedEntityList)
-            if(entity instanceof BearingContraptionEntity contraption&&!contraption.isDead&&id.equals(entity.getUniqueID())) {
+            if(entity instanceof BearingContraptionEntity&&!((BearingContraptionEntity) entity).isDead&&id.equals(entity.getUniqueID())) {
+                BearingContraptionEntity contraption = (BearingContraptionEntity) entity;
                 entityId=entity.getEntityId();return contraption;
             }
         return null;

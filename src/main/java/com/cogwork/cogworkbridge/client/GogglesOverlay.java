@@ -66,26 +66,30 @@ public final class GogglesOverlay {
             return;
         }
         com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity whistle = null;
-        if (tile instanceof com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity base) {
+        if (tile instanceof com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity) {
+            com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity base = (com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity) tile;
             whistle = base;
         } else if (tile instanceof com.cogwork.cogworkbridge.content.fluids.whistle.WhistleExtensionTileEntity) {
             BlockPos root = com.cogwork.cogworkbridge.content.fluids.whistle.WhistleExtensionBlock.root(hoverWorld, hoverPos);
-            if (hoverWorld.isBlockLoaded(root) && hoverWorld.getTileEntity(root) instanceof com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity base)
-                whistle = base;
+            Object candidateBase;
+            if (hoverWorld.isBlockLoaded(root) && (candidateBase = hoverWorld.getTileEntity(root)) instanceof com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity)
+                whistle = ((com.cogwork.cogworkbridge.content.fluids.whistle.SteamWhistleTileEntity) candidateBase);
         }
         if (whistle != null) {
             String[] notes = I18n.format("gui.cogworkbridge.goggles.whistle_notes").split(";");
             lines.add("\u00a77" + I18n.format("gui.cogworkbridge.goggles.whistle_pitch", notes[Math.floorMod(whistle.pitch(), notes.length)]));
         }
-        if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.deployer.DeployerTileEntity deployer) {
+        if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.deployer.DeployerTileEntity) {
+            com.cogwork.cogworkbridge.content.kinetics.deployer.DeployerTileEntity deployer = (com.cogwork.cogworkbridge.content.kinetics.deployer.DeployerTileEntity) tile;
             lines.add("\u00a77" + I18n.format("gui.cogworkbridge.goggles.deployer"));
             lines.add(" \u00a7f" + I18n.format("gui.cogworkbridge.goggles.deployer." + deployer.getMode().name().toLowerCase(java.util.Locale.ROOT)));
             if (!deployer.getHeldItem().isEmpty())
                 lines.add(" \u00a77" + I18n.format("gui.cogworkbridge.goggles.deployer_item", deployer.getHeldItem().getDisplayName()));
         }
-        if (tile instanceof com.cogwork.cogworkbridge.content.redstone.AnalogLeverTileEntity lever)
-            lines.add(I18n.format("gui.cogworkbridge.goggles.analog_strength", lever.value()));
-        if (tile instanceof com.cogwork.cogworkbridge.content.logistics.chute.ChuteTileEntity chute) {
+        if (tile instanceof com.cogwork.cogworkbridge.content.redstone.AnalogLeverTileEntity)
+            lines.add(I18n.format("gui.cogworkbridge.goggles.analog_strength", ((com.cogwork.cogworkbridge.content.redstone.AnalogLeverTileEntity) tile).value()));
+        if (tile instanceof com.cogwork.cogworkbridge.content.logistics.chute.ChuteTileEntity) {
+            com.cogwork.cogworkbridge.content.logistics.chute.ChuteTileEntity chute = (com.cogwork.cogworkbridge.content.logistics.chute.ChuteTileEntity) tile;
             lines.add("\u00a77" + I18n.format("gui.cogworkbridge.goggles.chute.header"));
             if (chute.getPullForce() == 0 && chute.getPushForce() == 0)
                 lines.add(" \u00a77" + I18n.format("gui.cogworkbridge.goggles.chute.no_fans"));
@@ -97,10 +101,11 @@ public final class GogglesOverlay {
             ItemStack carried = chute.getItem();
             if (!carried.isEmpty()) lines.add(" \u00a7a" + I18n.format("gui.cogworkbridge.goggles.chute.contains", carried.getDisplayName(), carried.getCount()));
         }
-        KineticTileEntity kinetic = tile instanceof KineticTileEntity value ? value : null;
-        if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.steam.SteamEngineTileEntity engine
-                && engine.getWorld() != null && engine.getWorld().isBlockLoaded(engine.shaftPos())
-                && engine.getWorld().getTileEntity(engine.shaftPos()) instanceof KineticTileEntity shaft) kinetic = shaft;
+        KineticTileEntity kinetic = tile instanceof KineticTileEntity ? ((KineticTileEntity) tile) : null;
+        Object candidateShaft;
+        if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.steam.SteamEngineTileEntity
+                && ((com.cogwork.cogworkbridge.content.kinetics.steam.SteamEngineTileEntity) tile).getWorld() != null && ((com.cogwork.cogworkbridge.content.kinetics.steam.SteamEngineTileEntity) tile).getWorld().isBlockLoaded(((com.cogwork.cogworkbridge.content.kinetics.steam.SteamEngineTileEntity) tile).shaftPos())
+                && (candidateShaft = ((com.cogwork.cogworkbridge.content.kinetics.steam.SteamEngineTileEntity) tile).getWorld().getTileEntity(((com.cogwork.cogworkbridge.content.kinetics.steam.SteamEngineTileEntity) tile).shaftPos())) instanceof KineticTileEntity) kinetic = ((KineticTileEntity) candidateShaft);
         if (kinetic != null) {
             lines.add("\u00a77" + I18n.format("gui.cogworkbridge.goggles.kinetic_header"));
             lines.add(" \u00a7b" + I18n.format("gui.cogworkbridge.goggles.speed", Math.abs(kinetic.getSpeed())));
@@ -110,12 +115,13 @@ public final class GogglesOverlay {
                 lines.add(" \u00a7b" + I18n.format("gui.cogworkbridge.goggles.capacity", kinetic.stressCapacity() * Math.abs(kinetic.generatedSpeed())));
             lines.add(" \u00a77" + I18n.format("gui.cogworkbridge.goggles.stress", kinetic.getNetworkStress(), kinetic.getNetworkCapacity()));
             if (kinetic.isOverstressed()) lines.add("\u00a7c" + I18n.format("gui.cogworkbridge.goggles.overstressed"));
+            Object candidateGauge;
             if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.gauge.GaugeTileEntity
-                    && tile.getWorld().getBlockState(tile.getPos()).getBlock() instanceof com.cogwork.cogworkbridge.content.kinetics.gauge.GaugeBlock gauge
-                    && gauge.isStressGauge())
+                    && (candidateGauge = tile.getWorld().getBlockState(tile.getPos()).getBlock()) instanceof com.cogwork.cogworkbridge.content.kinetics.gauge.GaugeBlock
+                    && ((com.cogwork.cogworkbridge.content.kinetics.gauge.GaugeBlock) candidateGauge).isStressGauge())
                 lines.add(" \u00a7b" + I18n.format("gui.cogworkbridge.goggles.remaining", Math.max(0F, kinetic.getNetworkCapacity() - kinetic.getNetworkStress())));
         }
-        boolean isBoiler = tile instanceof com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity tank && tank.isBoiler();
+        boolean isBoiler = tile instanceof com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity && ((com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity) tile).isBoiler();
         IFluidHandler fluid = isBoiler ? null : tile.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, null);
         if (fluid == null && !isBoiler) fluid = tile.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side);
         if (fluid != null) {
@@ -144,7 +150,8 @@ public final class GogglesOverlay {
                 }
             }
         }
-        if (isBoiler && tile instanceof com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity tank) {
+        if (isBoiler && tile instanceof com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity) {
+            com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity tank = (com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity) tile;
             com.cogwork.cogworkbridge.content.fluids.FluidTankTileEntity root = tank.getControllerTile();
             if (root != null) {
                 String efficiency = String.format(java.util.Locale.ROOT, "%.0f%%", root.getBoilerEfficiency() * 100F);
@@ -156,16 +163,18 @@ public final class GogglesOverlay {
                 lines.add(" \u00a77" + I18n.format("gui.cogworkbridge.goggles.boiler.heat", heat));
             }
         }
-        if (tile instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity detector) {
+        if (tile instanceof com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity) {
+            com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity detector = (com.cogwork.cogworkbridge.content.redstone.DetectorTileEntity) tile;
             lines.add(I18n.format("gui.cogworkbridge.goggles.observed", detector.getAmount(), detector.getMaximum()));
             if (!detector.getFilter().isEmpty()) lines.add(I18n.format("gui.cogworkbridge.goggles.filter", detector.getFilter().getDisplayName()));
         }
-        if (tile instanceof com.cogwork.cogworkbridge.content.logistics.funnel.FunnelTileEntity funnel) {
+        if (tile instanceof com.cogwork.cogworkbridge.content.logistics.funnel.FunnelTileEntity) {
+            com.cogwork.cogworkbridge.content.logistics.funnel.FunnelTileEntity funnel = (com.cogwork.cogworkbridge.content.logistics.funnel.FunnelTileEntity) tile;
             lines.add(I18n.format(funnel.isExtracting() ? "gui.cogworkbridge.goggles.extracting" : "gui.cogworkbridge.goggles.inserting"));
             if (!funnel.getFilter().isEmpty()) lines.add(I18n.format("gui.cogworkbridge.goggles.filter", funnel.getFilter().getDisplayName()));
         }
-        if (tile instanceof com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity port && !port.address().isEmpty())
-            lines.add(I18n.format("gui.cogworkbridge.goggles.address", port.address()));
+        if (tile instanceof com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity && !((com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity) tile).address().isEmpty())
+            lines.add(I18n.format("gui.cogworkbridge.goggles.address", ((com.cogwork.cogworkbridge.content.logistics.port.PackagePortTileEntity) tile).address()));
         if (lines.isEmpty()) return;
         CreateOverlayTooltip.draw(lines, event.getResolution(), event.getResolution().getScaledWidth() / 2 + 16,
                 event.getResolution().getScaledHeight() / 2 + 12, new ItemStack(AllItems.GOGGLES));
@@ -173,8 +182,9 @@ public final class GogglesOverlay {
 
     private static void addPistonPoleInfo(List<String> lines, World world, BlockPos pos) {
         net.minecraft.block.state.IBlockState state = world.getBlockState(pos);
-        if (!(state.getBlock() instanceof com.cogwork.cogworkbridge.content.contraptions.piston.PistonPoleBlock pole)
-                || pole.isHead()) return;
+        Object candidatePole = state.getBlock();
+        if (!(candidatePole instanceof com.cogwork.cogworkbridge.content.contraptions.piston.PistonPoleBlock)
+                || ((com.cogwork.cogworkbridge.content.contraptions.piston.PistonPoleBlock) candidatePole).isHead()) return;
         EnumFacing.Axis axis = state.getValue(com.cogwork.cogworkbridge.content.contraptions.piston.PistonPoleBlock.FACING).getAxis();
         EnumFacing forward = EnumFacing.getFacingFromAxis(EnumFacing.AxisDirection.POSITIVE, axis);
         int length = 1;
@@ -184,8 +194,9 @@ public final class GogglesOverlay {
                 BlockPos next = pos.offset(direction, distance);
                 if (!world.isBlockLoaded(next)) break;
                 net.minecraft.block.state.IBlockState neighbour = world.getBlockState(next);
-                if (neighbour.getBlock() instanceof com.cogwork.cogworkbridge.content.contraptions.piston.PistonPoleBlock nextPole
-                        && !nextPole.isHead()
+                Object candidateNextPole = neighbour.getBlock();
+                if (candidateNextPole instanceof com.cogwork.cogworkbridge.content.contraptions.piston.PistonPoleBlock
+                        && !((com.cogwork.cogworkbridge.content.contraptions.piston.PistonPoleBlock) candidateNextPole).isHead()
                         && neighbour.getValue(com.cogwork.cogworkbridge.content.contraptions.piston.PistonPoleBlock.FACING).getAxis() == axis) {
                     length++;
                     continue;

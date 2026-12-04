@@ -1,5 +1,16 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import com.google.common.collect.ImmutableList;
+import net.minecraft.entity.item.EntityMinecart;
+import java.util.Objects;
+import com.cogwork.cogworkbridge.content.contraptions.actors.harvester.MechanicalHarvesterTileEntity;
+import com.cogwork.cogworkbridge.content.contraptions.actors.plough.MechanicalPloughTileEntity;
+import com.cogwork.cogworkbridge.content.contraptions.actors.roller.MechanicalRollerTileEntity;
+import com.cogwork.cogworkbridge.content.kinetics.drill.MechanicalDrillTileEntity;
+import com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawTileEntity;
+import com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity;
+import java.util.ArrayList;
+import java.util.Map;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.MovingWorldAssemblyInteractor;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunk;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
@@ -145,7 +156,38 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     private final java.util.Map<Entity, LinearPassengerSupport> linearPassengerSupports = new java.util.WeakHashMap<>();
     private final java.util.Set<BlockPos> railwayPortalBlocks=new java.util.HashSet<>();
     private BearingContraptionEntity railwayPortalStorageOwner;
-    private record LinearPassengerSupport(double relativeTop, long tick) {}
+    private static final class LinearPassengerSupport {
+        private final double relativeTop;
+        private final long tick;
+
+        private LinearPassengerSupport(double relativeTop, long tick) {
+            this.relativeTop = relativeTop;
+            this.tick = tick;
+        }
+
+        public double relativeTop() { return relativeTop; }
+        public long tick() { return tick; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof LinearPassengerSupport)) return false;
+            LinearPassengerSupport other = (LinearPassengerSupport) obj;
+            return Double.compare(relativeTop, other.relativeTop) == 0
+                    && tick == other.tick;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Double.hashCode(relativeTop);
+            return 31 * result + Long.hashCode(tick);
+        }
+
+        @Override
+        public String toString() {
+            return "LinearPassengerSupport[relativeTop=" + relativeTop + ", tick=" + tick + "]";
+        }
+    }
     private boolean linearActorBlocking;
     private int interactionSessionDepth;
     private boolean restoringSnapshot;
@@ -157,10 +199,10 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     private MobileChunk collisionCacheChunk;
     private long collisionCacheVersion = Long.MIN_VALUE;
     private long collisionCacheTick = Long.MIN_VALUE;
-    private java.util.List<CollisionPose> collisionCachePose = java.util.List.of();
+    private java.util.List<CollisionPose> collisionCachePose = ImmutableList.of();
     private long bottomYCacheVersion = Long.MIN_VALUE;
     private int bottomYCache = Integer.MIN_VALUE;
-    private java.util.List<AxisAlignedBB> cachedCollisionBoxes = java.util.List.of();
+    private java.util.List<AxisAlignedBB> cachedCollisionBoxes = ImmutableList.of();
     private BearingContraptionEntity parentContraption;
     private BlockPos parentLocalBearingPos;
     private java.util.UUID parentContraptionUuid;
@@ -247,8 +289,9 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         double dx = cart.motionX, dz = cart.motionZ;
         if (secondaryCart == null) entity.cartInitialYaw = dx * dx + dz * dz > 1.0E-8D
                 ? mountedYaw(dx, dz) : eastWest ? mountedYaw(-1D, 0D) : mountedYaw(0D, -1D);
-        if (cart instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity railway
-                && railway.heading() != null) {
+        if (cart instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity
+                && ((com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity) cart).heading() != null) {
+                    com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity railway = (com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity) cart;
             Vec3d heading=railway.heading();entity.cartInitialYaw=mountedYaw(heading.x,heading.z);
         }
         entity.syncPoseToDataManager();
@@ -340,13 +383,13 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         if(world.isRemote||owner==this||owner.contraption==null)return;
         owner.refreshRailwayPortalBlocks();
         if(railwayPortalBlocks.isEmpty()&&contraption!=null)
-            for(var snapshot:contraption.blocks().values())railwayPortalBlocks.add(localPos(snapshot));
+            for(BearingContraption.Snapshot snapshot:contraption.blocks().values())railwayPortalBlocks.add(localPos(snapshot));
         contraption=owner.contraption;
         MobileChunk source=owner.getMobileChunk(), target=getMobileChunk();
         if(source==null||target==null)return;
         java.util.Set<BlockPos> remaining=new java.util.HashSet<>(railwayPortalBlocks);
         railwayPortalBlocks.clear();
-        for(var snapshot:contraption.blocks().values()) {
+        for(BearingContraption.Snapshot snapshot:contraption.blocks().values()) {
             BlockPos local=localPos(snapshot);remaining.remove(local);
             railwayPortalBlocks.add(local);
             if(!target.getBlockState(local).equals(snapshot.state())) {
@@ -359,7 +402,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         }
         for(BlockPos local:remaining) {
             target.chunkTileEntityMap.remove(local);
-            if(contraption.snapshotAtLocal(local).isEmpty())target.setBlockState(local,Blocks.AIR.getDefaultState());
+            if(!contraption.snapshotAtLocal(local).isPresent())target.setBlockState(local,Blocks.AIR.getDefaultState());
         }
         target.updatableTiles.clear();
         railwayPortalStorageOwner=owner;
@@ -368,7 +411,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         if(contraption==null||getMobileChunk()==null)return;
         java.util.Set<BlockPos> previous=new java.util.HashSet<>(railwayPortalBlocks);
         railwayPortalBlocks.clear();
-        for(var snapshot:contraption.blocks().values()) {
+        for(BearingContraption.Snapshot snapshot:contraption.blocks().values()) {
             BlockPos local=localPos(snapshot);railwayPortalBlocks.add(local);previous.remove(local);
             if(!getMobileChunk().getBlockState(local).equals(snapshot.state()))
                 setBlockInMobileChunk(local,snapshot.state(),contraption.tileDataAt(snapshot.pos()));
@@ -396,16 +439,47 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     }
     /** Move the destination slice with exactly the same rigid pose, without snapping each frame. */
     public void moveRailwayPortalCopy() {updateMountedCart();resolveEntityCollisions();}
-    public record RailwayPortalPart(BearingContraptionEntity source,BearingContraptionEntity copy) { }
+    public static final class RailwayPortalPart {
+        private final BearingContraptionEntity source;
+        private final BearingContraptionEntity copy;
+
+        public RailwayPortalPart(BearingContraptionEntity source, BearingContraptionEntity copy) {
+            this.source = source;
+            this.copy = copy;
+        }
+
+        public BearingContraptionEntity source() { return source; }
+        public BearingContraptionEntity copy() { return copy; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof RailwayPortalPart)) return false;
+            RailwayPortalPart other = (RailwayPortalPart) obj;
+            return Objects.equals(source, other.source)
+                    && Objects.equals(copy, other.copy);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(source);
+            return 31 * result + Objects.hashCode(copy);
+        }
+
+        @Override
+        public String toString() {
+            return "RailwayPortalPart[source=" + source + ", copy=" + copy + "]";
+        }
+    }
     public java.util.List<BearingContraptionEntity> railwayPortalParts() {
-        var result=new java.util.ArrayList<BearingContraptionEntity>();result.add(this);
-        for(var child:nestedBearings.railwayChildren())result.addAll(child.railwayPortalParts());
+        ArrayList<BearingContraptionEntity> result=new java.util.ArrayList<BearingContraptionEntity>();result.add(this);
+        for(BearingContraptionEntity child:nestedBearings.railwayChildren())result.addAll(child.railwayPortalParts());
         return result;
     }
     /** Nested structures keep their local pose and share each corresponding live storage as well. */
     public java.util.List<RailwayPortalPart> synchronizeRailwayPortalChildren(BearingContraptionEntity source) {
-        var pairs=new java.util.ArrayList<RailwayPortalPart>();pairs.add(new RailwayPortalPart(source,this));
-        for(var child:source.nestedBearings.railwayChildren()) {
+        ArrayList<RailwayPortalPart> pairs=new java.util.ArrayList<RailwayPortalPart>();pairs.add(new RailwayPortalPart(source,this));
+        for(BearingContraptionEntity child:source.nestedBearings.railwayChildren()) {
             BlockPos local=child.parentLocalBearingPos;
             if(local==null)continue;
             BearingContraptionEntity copy=nestedBearings.railwayChildAt(local);
@@ -432,8 +506,10 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         BearingContraptionEntity root=this;
         java.util.ArrayDeque<BlockPos> path=new java.util.ArrayDeque<>();
         while(root.parentContraption!=null){path.addFirst(root.parentLocalBearingPos);root=root.parentContraption;}
-        if(!(root.getMountedCart() instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity car))return null;
-        var owner=car.portalOwner();BearingContraptionEntity result=owner==null?null:owner.body();
+        EntityMinecart carCandidate = root.getMountedCart();
+        if(!(carCandidate instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity))return null;
+        com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity car = (com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity) carCandidate;
+        RailwayCarriageEntity owner=car.portalOwner();BearingContraptionEntity result=owner==null?null:owner.body();
         for(BlockPos local:path){if(result==null)return null;result=result.nestedBearings.railwayChildAt(local);}
         return result;
     }
@@ -494,13 +570,18 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     @javax.annotation.Nullable
     private net.minecraft.entity.item.EntityMinecart findMountedCart(java.util.UUID id) {
         if (world == null || id == null) return null;
-        if(world instanceof net.minecraft.world.WorldServer server) {
+        World serverCandidate = world;
+        if(serverCandidate instanceof net.minecraft.world.WorldServer) {
+            net.minecraft.world.WorldServer server = (net.minecraft.world.WorldServer) serverCandidate;
             Entity candidate=server.getEntityFromUuid(id);
-            return candidate instanceof net.minecraft.entity.item.EntityMinecart cart&&!cart.isDead?cart:null;
+            return candidate instanceof net.minecraft.entity.item.EntityMinecart&&!((net.minecraft.entity.item.EntityMinecart) candidate).isDead?((net.minecraft.entity.item.EntityMinecart) candidate):null;
         }
         for (Entity candidate : world.loadedEntityList)
             if (!candidate.isDead && id.equals(candidate.getUniqueID())
-                    && candidate instanceof net.minecraft.entity.item.EntityMinecart cart) return cart;
+                    && candidate instanceof net.minecraft.entity.item.EntityMinecart) {
+                        net.minecraft.entity.item.EntityMinecart cart = (net.minecraft.entity.item.EntityMinecart) candidate;
+                        return cart;
+                    }
         return null;
     }
     /** The minecart's own inventory is part of a mounted structure's storage. */
@@ -511,8 +592,11 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             net.minecraftforge.items.IItemHandler handler = candidate.getCapability(
                     net.minecraftforge.items.CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, null);
             if (handler != null) return handler;
-            if (candidate instanceof net.minecraft.inventory.IInventory inventory)
-                return new net.minecraftforge.items.wrapper.InvWrapper(inventory);
+            if (candidate instanceof net.minecraft.inventory.IInventory)
+                {
+                    net.minecraft.inventory.IInventory inventory = (net.minecraft.inventory.IInventory) candidate;
+                    return new net.minecraftforge.items.wrapper.InvWrapper(inventory);
+                }
             return null;
         }
         return null;
@@ -622,11 +706,11 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         boolean blocked = false;
         float angularSpeed = (toAngle - fromAngle) / .3F;
         try {
-            for (var drill : movingDrills()) blocked |= drill.tickMovingStep(this, fromAngle, toAngle, angularSpeed);
-            for (var saw : movingSaws()) blocked |= saw.tickMovingStep(this, fromAngle, toAngle, angularSpeed);
-            for (var plough : movingPloughs()) blocked |= plough.tickMovingStep(this, fromAngle, toAngle, angularSpeed);
-            for (var harvester : movingHarvesters()) harvester.tickMovingStep(this, fromAngle, toAngle);
-            for (var roller : movingRollers()) blocked |= roller.tickMovingStep(this, fromAngle, toAngle, angularSpeed);
+            for (MechanicalDrillTileEntity drill : movingDrills()) blocked |= drill.tickMovingStep(this, fromAngle, toAngle, angularSpeed);
+            for (MechanicalSawTileEntity saw : movingSaws()) blocked |= saw.tickMovingStep(this, fromAngle, toAngle, angularSpeed);
+            for (MechanicalPloughTileEntity plough : movingPloughs()) blocked |= plough.tickMovingStep(this, fromAngle, toAngle, angularSpeed);
+            for (MechanicalHarvesterTileEntity harvester : movingHarvesters()) harvester.tickMovingStep(this, fromAngle, toAngle);
+            for (MechanicalRollerTileEntity roller : movingRollers()) blocked |= roller.tickMovingStep(this, fromAngle, toAngle, angularSpeed);
         } finally {
             actorStepTranslation = null;
             actorTickTranslation = null;
@@ -659,7 +743,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             AxisAlignedBB swept = box.union(destination).grow(searchMargin, .2D, searchMargin);
             sweep = sweep == null ? swept : sweep.union(swept);
         }
-        if(isRailwayInPortal())for(var entry:new java.util.ArrayList<>(linearPassengerSupports.entrySet()))
+        if(isRailwayInPortal())for(Map.Entry<Entity, LinearPassengerSupport> entry:new java.util.ArrayList<>(linearPassengerSupports.entrySet()))
             if(world.getTotalWorldTime()-entry.getValue().tick()<=2) {
                 AxisAlignedBB bounds=entry.getKey().getEntityBoundingBox().grow(searchMargin,.3,searchMargin);
                 sweep=sweep==null?bounds:sweep.union(bounds);
@@ -668,7 +752,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         for (Entity passenger : world.getEntitiesWithinAABBExcludingEntity(this, sweep)) {
             if (!passenger.isEntityAlive() || passenger.noClip || passenger instanceof BearingContraptionEntity
                     || isMountedTo(passenger.getUniqueID()) || carriesSeatedPassenger(passenger)) continue;
-            if (world.isRemote && (!(passenger instanceof net.minecraft.entity.player.EntityPlayer player) || !player.isUser())) continue;
+            if (world.isRemote && (!(passenger instanceof net.minecraft.entity.player.EntityPlayer) || !((net.minecraft.entity.player.EntityPlayer) passenger).isUser())) continue;
             AxisAlignedBB bounds = passenger.getEntityBoundingBox();
             double pushX = 0D, pushY = 0D, pushZ = 0D;
             boolean supported = false;
@@ -807,7 +891,8 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     public boolean carriesSeatedPassenger(Entity passenger) {
         if (passenger == null) return false;
         for (Entity mount = passenger.getRidingEntity(); mount != null; mount = mount.getRidingEntity()) {
-            if (!(mount instanceof SeatEntity seat)) continue;
+            if (!(mount instanceof SeatEntity)) continue;
+            SeatEntity seat = (SeatEntity) mount;
             if (seat.belongsTo(this)) return true;
             BearingContraptionEntity owner = seat.getBoundContraption();
             for (int depth = 0; owner != null && depth <= NestedBearingManager.MAX_DEPTH; depth++) {
@@ -1109,8 +1194,9 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             return;
         }
         if (elevator && contraption != null) {
+            TileEntity cCandidate;
             LinearContraptionController controller = mountedCart == null && world.isBlockLoaded(elevatorController)
-                    && world.getTileEntity(elevatorController) instanceof LinearContraptionController c ? c : null;
+                    && (cCandidate = world.getTileEntity(elevatorController)) instanceof LinearContraptionController ? ((LinearContraptionController) cCandidate) : null;
             BearingContraption check = mountedCart == null ? contraption : contraption.rotatedTo(settlementAnchor,
                     EnumFacing.Axis.Y, Math.round((float) ContraptionTransform.quarterTurn(angle) / 90F));
             for (BearingContraption.Snapshot snapshot : check.blocks().values()) {
@@ -1178,8 +1264,9 @@ public class BearingContraptionEntity extends EntityMovingWorld {
                     settledAngle = -settledAngle;
                 }
             }
+            TileEntity cCandidate2;
             LinearContraptionController restoreController = elevator && mountedCart == null && world.isBlockLoaded(elevatorController)
-                    && world.getTileEntity(elevatorController) instanceof LinearContraptionController c ? c : null;
+                    && (cCandidate2 = world.getTileEntity(elevatorController)) instanceof LinearContraptionController ? ((LinearContraptionController) cCandidate2) : null;
             java.util.Set<BlockPos> mountedAnchors = new java.util.HashSet<>();
             if (mountedCart != null) {
                 BearingContraption check = restoring.rotatedTo(settlementAnchor, EnumFacing.Axis.Y, Math.round(settledAngle / 90F));
@@ -1202,12 +1289,20 @@ public class BearingContraptionEntity extends EntityMovingWorld {
                 }
             }
             restored = true;
+            TileEntity controllerCandidate;
             if (elevator && mountedCart == null && world.isBlockLoaded(elevatorController)
-                    && world.getTileEntity(elevatorController) instanceof LinearContraptionController controller)
-                controller.onContraptionRestored(getUniqueID());
+                    && (controllerCandidate = world.getTileEntity(elevatorController)) instanceof LinearContraptionController)
+                {
+                    LinearContraptionController controller = (LinearContraptionController) controllerCandidate;
+                    controller.onContraptionRestored(getUniqueID());
+                }
+            TileEntity controllerCandidate2;
             if (rotaryController != null && world.isBlockLoaded(rotaryController)
-                    && world.getTileEntity(rotaryController) instanceof RotaryContraptionController controller)
-                controller.onRotaryContraptionRestored(getUniqueID());
+                    && (controllerCandidate2 = world.getTileEntity(rotaryController)) instanceof RotaryContraptionController)
+                {
+                    RotaryContraptionController controller = (RotaryContraptionController) controllerCandidate2;
+                    controller.onRotaryContraptionRestored(getUniqueID());
+                }
         } finally {
             restoringSnapshot = false;
             if (restored) {
@@ -1744,7 +1839,37 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         return new Vec3d(transformed.x(), transformed.y(), transformed.z());
     }
 
-    private record CollisionFrame(Vec3d origin, Vec3d[] axes) {
+    private static final class CollisionFrame {
+        private final Vec3d origin;
+        private final Vec3d[] axes;
+
+        private CollisionFrame(Vec3d origin, Vec3d[] axes) {
+            this.origin = origin;
+            this.axes = axes;
+        }
+
+        public Vec3d origin() { return origin; }
+        public Vec3d[] axes() { return axes; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof CollisionFrame)) return false;
+            CollisionFrame other = (CollisionFrame) obj;
+            return Objects.equals(origin, other.origin)
+                    && Objects.equals(axes, other.axes);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(origin);
+            return 31 * result + Objects.hashCode(axes);
+        }
+
+        @Override
+        public String toString() {
+            return "CollisionFrame[origin=" + origin + ", axes=" + axes + "]";
+        }
     }
 
     private static boolean intersectsLocalShape(AxisAlignedBB worldBox,
@@ -1856,15 +1981,16 @@ public class BearingContraptionEntity extends EntityMovingWorld {
 
     private void tickCarriedWaterBreathing(
             ContraptionWorld localWorld, Entity entity) {
-        if (!(entity instanceof net.minecraft.entity.EntityLivingBase living)
-                || living.canBreatheUnderwater()
-                || living instanceof net.minecraft.entity.player.EntityPlayer
-                && ((net.minecraft.entity.player.EntityPlayer) living)
+        if (!(entity instanceof net.minecraft.entity.EntityLivingBase)
+                || ((net.minecraft.entity.EntityLivingBase) entity).canBreatheUnderwater()
+                || ((net.minecraft.entity.EntityLivingBase) entity) instanceof net.minecraft.entity.player.EntityPlayer
+                && ((net.minecraft.entity.player.EntityPlayer) ((net.minecraft.entity.EntityLivingBase) entity))
                 .capabilities.disableDamage
-                || living.isPotionActive(
+                || ((net.minecraft.entity.EntityLivingBase) entity).isPotionActive(
                         net.minecraft.init.MobEffects.WATER_BREATHING)) {
             return;
         }
+        net.minecraft.entity.EntityLivingBase living = (net.minecraft.entity.EntityLivingBase) entity;
         double eyeY = entity.posY + entity.getEyeHeight();
         AxisAlignedBB headBox = new AxisAlignedBB(
                 entity.posX - entity.width * 0.25D,
@@ -1902,7 +2028,37 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         carriedBreaths.put(living.getUniqueID(), new CarriedBreath(tick, air));
     }
 
-    private record CarriedBreath(long tick, int air) {
+    private static final class CarriedBreath {
+        private final long tick;
+        private final int air;
+
+        private CarriedBreath(long tick, int air) {
+            this.tick = tick;
+            this.air = air;
+        }
+
+        public long tick() { return tick; }
+        public int air() { return air; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof CarriedBreath)) return false;
+            CarriedBreath other = (CarriedBreath) obj;
+            return tick == other.tick
+                    && air == other.air;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Long.hashCode(tick);
+            return 31 * result + air;
+        }
+
+        @Override
+        public String toString() {
+            return "CarriedBreath[tick=" + tick + ", air=" + air + "]";
+        }
     }
 
     /** Applies world-facing properties at the contraption's current pose. */
@@ -1949,7 +2105,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         }
         for (BearingContraption.Snapshot snapshot : contraption.blocks().values()) {
             BlockPos local = snapshot.pos().subtract(getAnchor());
-            if (contraption.snapshotAtLocal(local).isEmpty()) {
+            if (!contraption.snapshotAtLocal(local).isPresent()) {
                 continue;
             }
             IBlockState liveState = localWorld.getBlockState(local);
@@ -1973,7 +2129,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             return;
         }
         BlockPos local = snapshot.pos().subtract(getAnchor());
-        if (contraption.snapshotAtLocal(local).isEmpty()) {
+        if (!contraption.snapshotAtLocal(local).isPresent()) {
             return;
         }
         try {
@@ -2198,8 +2354,9 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             // Upstream elevator controls are floor selectors and do not seed
             // the list of disabled actors when the cabin is assembled.
             if (isElevator()) break;
-            if (!(tile instanceof com.cogwork.cogworkbridge.content.contraptions.controls.ContraptionControlsTileEntity controls)
-                    || !controls.isDisabled()) continue;
+            if (!(tile instanceof com.cogwork.cogworkbridge.content.contraptions.controls.ContraptionControlsTileEntity)
+                    || !((com.cogwork.cogworkbridge.content.contraptions.controls.ContraptionControlsTileEntity) tile).isDisabled()) continue;
+            com.cogwork.cogworkbridge.content.contraptions.controls.ContraptionControlsTileEntity controls = (com.cogwork.cogworkbridge.content.contraptions.controls.ContraptionControlsTileEntity) tile;
             String key = actorKey(controls.getFilter());
             if (key.isEmpty()) allActorsDisabled = true; else disabledActorTypes.add(key);
         }
@@ -2227,8 +2384,11 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         saveActorControlsToContraption();
         if (getMobileChunk() == null) return;
         for (TileEntity tile : getMobileChunk().chunkTileEntityMap.values())
-            if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.controls.ContraptionControlsTileEntity controls)
-                controls.setMovingDisabled(actorDisabled(controls.getFilter()));
+            if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.controls.ContraptionControlsTileEntity)
+                {
+                    com.cogwork.cogworkbridge.content.contraptions.controls.ContraptionControlsTileEntity controls = (com.cogwork.cogworkbridge.content.contraptions.controls.ContraptionControlsTileEntity) tile;
+                    controls.setMovingDisabled(actorDisabled(controls.getFilter()));
+                }
     }
 
     private void writeActorControls(NBTTagCompound tag) {
@@ -2269,12 +2429,13 @@ public class BearingContraptionEntity extends EntityMovingWorld {
 
     private java.util.List<com.cogwork.cogworkbridge.content.kinetics.drill.MechanicalDrillTileEntity> movingDrills() {
         if (getMobileChunk() == null) {
-            return java.util.List.of();
+            return ImmutableList.of();
         }
         java.util.List<com.cogwork.cogworkbridge.content.kinetics.drill.MechanicalDrillTileEntity> drills =
                 new java.util.ArrayList<>();
         for (TileEntity tile : getMobileChunk().chunkTileEntityMap.values()) {
-            if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.drill.MechanicalDrillTileEntity drill) {
+            if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.drill.MechanicalDrillTileEntity) {
+                com.cogwork.cogworkbridge.content.kinetics.drill.MechanicalDrillTileEntity drill = (com.cogwork.cogworkbridge.content.kinetics.drill.MechanicalDrillTileEntity) tile;
                 if (isActorDisabled(com.cogwork.cogworkbridge.registry.AllBlocks.MECHANICAL_DRILL)) drill.stopMovingBreaker(); else drills.add(drill);
             }
         }
@@ -2283,12 +2444,13 @@ public class BearingContraptionEntity extends EntityMovingWorld {
 
     private java.util.List<com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawTileEntity> movingSaws() {
         if (getMobileChunk() == null) {
-            return java.util.List.of();
+            return ImmutableList.of();
         }
         java.util.List<com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawTileEntity> saws =
                 new java.util.ArrayList<>();
         for (TileEntity tile : getMobileChunk().chunkTileEntityMap.values()) {
-            if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawTileEntity saw) {
+            if (tile instanceof com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawTileEntity) {
+                com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawTileEntity saw = (com.cogwork.cogworkbridge.content.kinetics.saw.MechanicalSawTileEntity) tile;
                 if (isActorDisabled(com.cogwork.cogworkbridge.registry.AllBlocks.MECHANICAL_SAW)) saw.stopMovingBreaker(); else saws.add(saw);
             }
         }
@@ -2297,12 +2459,13 @@ public class BearingContraptionEntity extends EntityMovingWorld {
 
     private java.util.List<com.cogwork.cogworkbridge.content.contraptions.actors.plough.MechanicalPloughTileEntity> movingPloughs() {
         if (getMobileChunk() == null) {
-            return java.util.List.of();
+            return ImmutableList.of();
         }
         java.util.List<com.cogwork.cogworkbridge.content.contraptions.actors.plough.MechanicalPloughTileEntity> ploughs =
                 new java.util.ArrayList<>();
         for (TileEntity tile : getMobileChunk().chunkTileEntityMap.values()) {
-            if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.actors.plough.MechanicalPloughTileEntity plough) {
+            if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.actors.plough.MechanicalPloughTileEntity) {
+                com.cogwork.cogworkbridge.content.contraptions.actors.plough.MechanicalPloughTileEntity plough = (com.cogwork.cogworkbridge.content.contraptions.actors.plough.MechanicalPloughTileEntity) tile;
                 if (isActorDisabled(com.cogwork.cogworkbridge.registry.AllBlocks.MECHANICAL_PLOUGH)) plough.stopMoving(); else ploughs.add(plough);
             }
         }
@@ -2311,12 +2474,13 @@ public class BearingContraptionEntity extends EntityMovingWorld {
 
     private java.util.List<com.cogwork.cogworkbridge.content.contraptions.actors.harvester.MechanicalHarvesterTileEntity> movingHarvesters() {
         if (getMobileChunk() == null) {
-            return java.util.List.of();
+            return ImmutableList.of();
         }
         java.util.List<com.cogwork.cogworkbridge.content.contraptions.actors.harvester.MechanicalHarvesterTileEntity> harvesters =
                 new java.util.ArrayList<>();
         for (TileEntity tile : getMobileChunk().chunkTileEntityMap.values()) {
-            if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.actors.harvester.MechanicalHarvesterTileEntity harvester) {
+            if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.actors.harvester.MechanicalHarvesterTileEntity) {
+                com.cogwork.cogworkbridge.content.contraptions.actors.harvester.MechanicalHarvesterTileEntity harvester = (com.cogwork.cogworkbridge.content.contraptions.actors.harvester.MechanicalHarvesterTileEntity) tile;
                 if (isActorDisabled(com.cogwork.cogworkbridge.registry.AllBlocks.MECHANICAL_HARVESTER)) harvester.stopMoving(); else harvesters.add(harvester);
             }
         }
@@ -2325,12 +2489,13 @@ public class BearingContraptionEntity extends EntityMovingWorld {
 
     private java.util.List<com.cogwork.cogworkbridge.content.contraptions.actors.roller.MechanicalRollerTileEntity> movingRollers() {
         if (getMobileChunk() == null) {
-            return java.util.List.of();
+            return ImmutableList.of();
         }
         java.util.List<com.cogwork.cogworkbridge.content.contraptions.actors.roller.MechanicalRollerTileEntity> rollers =
                 new java.util.ArrayList<>();
         for (TileEntity tile : getMobileChunk().chunkTileEntityMap.values()) {
-            if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.actors.roller.MechanicalRollerTileEntity roller) {
+            if (tile instanceof com.cogwork.cogworkbridge.content.contraptions.actors.roller.MechanicalRollerTileEntity) {
+                com.cogwork.cogworkbridge.content.contraptions.actors.roller.MechanicalRollerTileEntity roller = (com.cogwork.cogworkbridge.content.contraptions.actors.roller.MechanicalRollerTileEntity) tile;
                 if (isActorDisabled(com.cogwork.cogworkbridge.registry.AllBlocks.MECHANICAL_ROLLER)) roller.stopMoving(); else rollers.add(roller);
             }
         }
@@ -2375,12 +2540,30 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         double minX = localPos.getX(), minY = localPos.getY(), minZ = localPos.getZ();
         double maxX = minX + 1.0D, maxY = minY + 1.0D, maxZ = minZ + 1.0D;
         switch (facing) {
-            case EAST -> { minX += 0.5D; maxX += 0.15D; }
-            case WEST -> { minX -= 0.15D; maxX -= 0.5D; }
-            case UP -> { minY += 0.5D; maxY += 0.15D; }
-            case DOWN -> { minY -= 0.15D; maxY -= 0.5D; }
-            case SOUTH -> { minZ += 0.5D; maxZ += 0.15D; }
-            case NORTH -> { minZ -= 0.15D; maxZ -= 0.5D; }
+            case EAST: {
+                minX += 0.5D; maxX += 0.15D;
+                break;
+            }
+            case WEST: {
+                minX -= 0.15D; maxX -= 0.5D;
+                break;
+            }
+            case UP: {
+                minY += 0.5D; maxY += 0.15D;
+                break;
+            }
+            case DOWN: {
+                minY -= 0.15D; maxY -= 0.5D;
+                break;
+            }
+            case SOUTH: {
+                minZ += 0.5D; maxZ += 0.15D;
+                break;
+            }
+            case NORTH: {
+                minZ -= 0.15D; maxZ -= 0.5D;
+                break;
+            }
         }
         AxisAlignedBB localVolume = new AxisAlignedBB(minX, minY, minZ, maxX, maxY, maxZ);
         ContraptionTransform.Box worldBounds = transformLocalBoxToWorld(new ContraptionTransform.Box(
@@ -2450,9 +2633,10 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             if (!elevator && parentContraption == null && candidate.equals(getBearingPos())) {
                 continue;
             }
+            TileEntity controllerCandidate3;
             if (elevator && candidate.equals(elevatorController)
-                    && world.getTileEntity(elevatorController) instanceof LinearContraptionController controller
-                    && controller.ignoresStructureBlock(candidate)) continue;
+                    && (controllerCandidate3 = world.getTileEntity(elevatorController)) instanceof LinearContraptionController
+                    && ((LinearContraptionController) controllerCandidate3).ignoresStructureBlock(candidate)) continue;
             java.util.List<AxisAlignedBB> obstacles = worldShapes.get(candidate);
             if (obstacles == null) {
                 if (!world.isBlockLoaded(candidate)) {
@@ -2466,7 +2650,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
                 }
                 IBlockState state = world.getBlockState(candidate);
                 if (state.getBlock() == net.minecraft.init.Blocks.AIR) {
-                    obstacles = java.util.List.of();
+                    obstacles = ImmutableList.of();
                 } else {
                     obstacles = new java.util.ArrayList<>();
                     state.addCollisionBoxToList(world, candidate,
@@ -2510,23 +2694,31 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         java.util.List<ItemStack> removedContents = new java.util.ArrayList<>();
         if (contraption.snapshotAtLocal(localPos).isPresent()) {
             ContraptionWorld localWorld = carriedWorld();
-            if (localWorld != null && localWorld.getTileEntity(localPos) instanceof FluidTankTileEntity tank) {
+            TileEntity tankCandidate;
+            if (localWorld != null && (tankCandidate = localWorld.getTileEntity(localPos)) instanceof FluidTankTileEntity) {
+                FluidTankTileEntity tank = (FluidTankTileEntity) tankCandidate;
                 tank.prepareForContraptionRemoval(localWorld);
             }
-            if (localWorld != null && localWorld.getTileEntity(localPos) instanceof
-                    com.cogwork.cogworkbridge.content.fluids.SmartFluidPipeTileEntity pipe) {
+            TileEntity pipeCandidate;
+            if (localWorld != null && (pipeCandidate = localWorld.getTileEntity(localPos)) instanceof
+                    com.cogwork.cogworkbridge.content.fluids.SmartFluidPipeTileEntity) {
+                        com.cogwork.cogworkbridge.content.fluids.SmartFluidPipeTileEntity pipe = (com.cogwork.cogworkbridge.content.fluids.SmartFluidPipeTileEntity) pipeCandidate;
                 ItemStack filter = pipe.getFilterItem();
                 if (filter.getItem() instanceof com.cogwork.cogworkbridge.content.fluids.ListFilterItem) {
                     removedContents.add(filter);
                 }
             }
-            if (localWorld != null && localWorld.getTileEntity(localPos) instanceof
-                    com.cogwork.cogworkbridge.content.fluids.ItemDrainTileEntity drain
-                    && !drain.getHeldItemStack().isEmpty()) {
+            TileEntity drainCandidate;
+            if (localWorld != null && (drainCandidate = localWorld.getTileEntity(localPos)) instanceof
+                    com.cogwork.cogworkbridge.content.fluids.ItemDrainTileEntity
+                    && !((com.cogwork.cogworkbridge.content.fluids.ItemDrainTileEntity) drainCandidate).getHeldItemStack().isEmpty()) {
+                        com.cogwork.cogworkbridge.content.fluids.ItemDrainTileEntity drain = (com.cogwork.cogworkbridge.content.fluids.ItemDrainTileEntity) drainCandidate;
                 removedContents.add(drain.getHeldItemStack().copy());
             }
-            if (localWorld != null && localWorld.getTileEntity(localPos) instanceof
-                    com.cogwork.cogworkbridge.content.logistics.depot.DepotTileEntity depot) {
+            TileEntity depotCandidate;
+            if (localWorld != null && (depotCandidate = localWorld.getTileEntity(localPos)) instanceof
+                    com.cogwork.cogworkbridge.content.logistics.depot.DepotTileEntity) {
+                        com.cogwork.cogworkbridge.content.logistics.depot.DepotTileEntity depot = (com.cogwork.cogworkbridge.content.logistics.depot.DepotTileEntity) depotCandidate;
                 for (int slot = 0; slot < depot.getSlots(); slot++) {
                     ItemStack stack = depot.getStackInSlot(slot);
                     if (!stack.isEmpty()) removedContents.add(stack.copy());
@@ -2649,7 +2841,8 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         java.util.Set<BlockPos> changedPositions = new java.util.HashSet<>();
         changedPositions.addAll(mobileChunk.drainDirtyTilePositions());
         if (mobileChunk instanceof
-                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer serverChunk) {
+                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer) {
+                    com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer serverChunk = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer) mobileChunk;
             changedPositions.addAll(serverChunk.getBlockQueue());
             changedPositions.addAll(serverChunk.getTileQueue());
         }
@@ -2695,7 +2888,8 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         }
 
         if (mobileChunk instanceof
-                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer serverChunk) {
+                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer) {
+                    com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer serverChunk = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer) mobileChunk;
             serverChunk.getBlockQueue().clear();
             serverChunk.getTileQueue().clear();
         }
@@ -2781,14 +2975,16 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         }
         TileEntity existing = mobileChunk.chunkTileEntityMap.get(localPos);
         if (world.isRemote && tileData != null && state.equals(mobileChunk.getBlockState(localPos))
-                && existing instanceof com.cogwork.cogworkbridge.content.fluids.PortableFluidInterfaceTileEntity portable
+                && existing instanceof com.cogwork.cogworkbridge.content.fluids.PortableFluidInterfaceTileEntity
                 && existing.writeToNBT(new NBTTagCompound()).getString("id").equals(tileData.getString("id"))) {
+                    com.cogwork.cogworkbridge.content.fluids.PortableFluidInterfaceTileEntity portable = (com.cogwork.cogworkbridge.content.fluids.PortableFluidInterfaceTileEntity) existing;
             portable.handleContraptionUpdate(tileData);
             return;
         }
         if (world.isRemote && tileData != null && state.equals(mobileChunk.getBlockState(localPos))
-                && existing instanceof com.cogwork.cogworkbridge.content.logistics.portable.PortableStorageInterfaceTileEntity portable
+                && existing instanceof com.cogwork.cogworkbridge.content.logistics.portable.PortableStorageInterfaceTileEntity
                 && existing.writeToNBT(new NBTTagCompound()).getString("id").equals(tileData.getString("id"))) {
+                    com.cogwork.cogworkbridge.content.logistics.portable.PortableStorageInterfaceTileEntity portable = (com.cogwork.cogworkbridge.content.logistics.portable.PortableStorageInterfaceTileEntity) existing;
             portable.handleContraptionUpdate(tileData);
             return;
         }
@@ -2826,7 +3022,8 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             }
             old.invalidate();
         }
-        if (mobileChunk instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient client) {
+        if (mobileChunk instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient) {
+            com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient client = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient) mobileChunk;
             client.normalTESRS.remove(localPos);
             client.fastTESRS.remove(localPos);
         }
@@ -2848,16 +3045,75 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         mobileChunk.setChunkModified();
     }
 
-    public record ContraptionHit(BlockPos localPos,
-                                 BearingContraption.Snapshot snapshot,
-                                 EnumFacing side,
-                                 Vec3d worldHit,
-                                 float hitX, float hitY, float hitZ) {
+    public static final class ContraptionHit {
+        private final BlockPos localPos;
+        private final BearingContraption.Snapshot snapshot;
+        private final EnumFacing side;
+        private final Vec3d worldHit;
+        private final float hitX;
+        private final float hitY;
+        private final float hitZ;
+
+        public ContraptionHit(
+            BlockPos localPos,
+            BearingContraption.Snapshot snapshot,
+            EnumFacing side,
+            Vec3d worldHit,
+            float hitX,
+            float hitY,
+            float hitZ) {
+            this.localPos = localPos;
+            this.snapshot = snapshot;
+            this.side = side;
+            this.worldHit = worldHit;
+            this.hitX = hitX;
+            this.hitY = hitY;
+            this.hitZ = hitZ;
+        }
+
+        public BlockPos localPos() { return localPos; }
+        public BearingContraption.Snapshot snapshot() { return snapshot; }
+        public EnumFacing side() { return side; }
+        public Vec3d worldHit() { return worldHit; }
+        public float hitX() { return hitX; }
+        public float hitY() { return hitY; }
+        public float hitZ() { return hitZ; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof ContraptionHit)) return false;
+            ContraptionHit other = (ContraptionHit) obj;
+            return Objects.equals(localPos, other.localPos)
+                    && Objects.equals(snapshot, other.snapshot)
+                    && Objects.equals(side, other.side)
+                    && Objects.equals(worldHit, other.worldHit)
+                    && Float.compare(hitX, other.hitX) == 0
+                    && Float.compare(hitY, other.hitY) == 0
+                    && Float.compare(hitZ, other.hitZ) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(localPos);
+            result = 31 * result + Objects.hashCode(snapshot);
+            result = 31 * result + Objects.hashCode(side);
+            result = 31 * result + Objects.hashCode(worldHit);
+            result = 31 * result + Float.hashCode(hitX);
+            result = 31 * result + Float.hashCode(hitY);
+            return 31 * result + Float.hashCode(hitZ);
+        }
+
+        @Override
+        public String toString() {
+            return "ContraptionHit[localPos=" + localPos + ", snapshot=" + snapshot + ", side=" + side
+                    + ", worldHit=" + worldHit + ", hitX=" + hitX + ", hitY=" + hitY + ", hitZ=" + hitZ + "]";
+        }
     }
 
     public java.util.List<AxisAlignedBB> collisionBoxes() {
         if (contraption == null) {
-            return java.util.List.of();
+            return ImmutableList.of();
         }
         MobileChunk chunk = getMobileChunk();
         long version = chunk == null ? -1L : chunk.getModificationVersion();
@@ -2902,13 +3158,81 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         collisionCacheVersion = version;
         collisionCacheTick = tick;
         collisionCachePose = pose;
-        cachedCollisionBoxes = java.util.List.copyOf(result);
+        cachedCollisionBoxes = ImmutableList.copyOf(result);
         return cachedCollisionBoxes;
     }
 
-    private record CollisionPose(BearingContraptionEntity entity, BlockPos anchor,
-                                 EnumFacing facing, float angle, float verticalOffset,
-                                 double translationX, double translationY, double translationZ) {
+    private static final class CollisionPose {
+        private final BearingContraptionEntity entity;
+        private final BlockPos anchor;
+        private final EnumFacing facing;
+        private final float angle;
+        private final float verticalOffset;
+        private final double translationX;
+        private final double translationY;
+        private final double translationZ;
+
+        private CollisionPose(
+            BearingContraptionEntity entity,
+            BlockPos anchor,
+            EnumFacing facing,
+            float angle,
+            float verticalOffset,
+            double translationX,
+            double translationY,
+            double translationZ) {
+            this.entity = entity;
+            this.anchor = anchor;
+            this.facing = facing;
+            this.angle = angle;
+            this.verticalOffset = verticalOffset;
+            this.translationX = translationX;
+            this.translationY = translationY;
+            this.translationZ = translationZ;
+        }
+
+        public BearingContraptionEntity entity() { return entity; }
+        public BlockPos anchor() { return anchor; }
+        public EnumFacing facing() { return facing; }
+        public float angle() { return angle; }
+        public float verticalOffset() { return verticalOffset; }
+        public double translationX() { return translationX; }
+        public double translationY() { return translationY; }
+        public double translationZ() { return translationZ; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof CollisionPose)) return false;
+            CollisionPose other = (CollisionPose) obj;
+            return Objects.equals(entity, other.entity)
+                    && Objects.equals(anchor, other.anchor)
+                    && Objects.equals(facing, other.facing)
+                    && Float.compare(angle, other.angle) == 0
+                    && Float.compare(verticalOffset, other.verticalOffset) == 0
+                    && Double.compare(translationX, other.translationX) == 0
+                    && Double.compare(translationY, other.translationY) == 0
+                    && Double.compare(translationZ, other.translationZ) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(entity);
+            result = 31 * result + Objects.hashCode(anchor);
+            result = 31 * result + Objects.hashCode(facing);
+            result = 31 * result + Float.hashCode(angle);
+            result = 31 * result + Float.hashCode(verticalOffset);
+            result = 31 * result + Double.hashCode(translationX);
+            result = 31 * result + Double.hashCode(translationY);
+            return 31 * result + Double.hashCode(translationZ);
+        }
+
+        @Override
+        public String toString() {
+            return "CollisionPose[entity=" + entity + ", anchor=" + anchor + ", facing=" + facing + ", angle=" + angle
+                    + ", verticalOffset=" + verticalOffset + ", translationX=" + translationX + ", translationY=" + translationY
+                    + ", translationZ=" + translationZ + "]";
+        }
     }
 
     /**
@@ -3164,14 +3488,15 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             lastTickPosX=posX;lastTickPosY=posY;lastTickPosZ=posZ;
             onEntityUpdate();return;
         }
-        if(!world.isRemote&&getMountedCart() instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity railway&&railway.awaitingPortalTransfer())return;
+        EntityMinecart railwayCandidate;
+        if(!world.isRemote&&(railwayCandidate = getMountedCart()) instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity&&((com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity) railwayCandidate).awaitingPortalTransfer())return;
         double previousLinearX = posX, previousLinearY = posY, previousLinearZ = posZ;
         boolean hadClientLinearPose = world.isRemote && elevator && clientElevatorPoseInitialized;
         if (world.isRemote) {
             float oldOffset = verticalOffset;
             float oldX = cartX, oldY = cartY, oldZ = cartZ;
             java.util.List<AxisAlignedBB> oldBoxes = elevator && clientElevatorPoseInitialized
-                    ? collisionBoxes() : java.util.List.of();
+                    ? collisionBoxes() : ImmutableList.of();
             elevator = dataManager.get(DATA_ELEVATOR);
             elevatorController = dataManager.get(DATA_ELEVATOR_CONTROLLER);
             linearDirection = dataManager.get(DATA_LINEAR_DIRECTION);
@@ -3304,9 +3629,10 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         // Tile ticks and scheduled/random block updates can add or remove
         // virtual blocks without a player interaction. Commit those changes
         // through the same snapshot/connectivity path used by block use.
-        if (getMobileChunk() instanceof
-                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer server
-                && !server.getBlockQueue().isEmpty()) {
+        MobileChunk serverCandidate2 = getMobileChunk();
+        if (serverCandidate2 instanceof
+                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer
+                && !((com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer) serverCandidate2).getBlockQueue().isEmpty()) {
             commitInteractionChanges();
             if (contraption == null || isDead) return;
         }
@@ -3316,8 +3642,10 @@ public class BearingContraptionEntity extends EntityMovingWorld {
                 changedPositions.add(localPos);
             }
         }
-        if (getMobileChunk() instanceof
-                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer serverChunk) {
+        MobileChunk serverChunkCandidate = getMobileChunk();
+        if (serverChunkCandidate instanceof
+                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer) {
+                    com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer serverChunk = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkServer) serverChunkCandidate;
             for (BlockPos localPos : serverChunk.getBlockQueue()) {
                 if (persistTile(localPos)) {
                     changedPositions.add(localPos);
@@ -3602,8 +3930,8 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             }
             TileEntity tile = parentContraption.getMovingWorldChunk()
                     .getTileEntity(parentLocalBearingPos);
-            return tile instanceof MechanicalBearingTileEntity bearing
-                    ? bearing : null;
+            return tile instanceof MechanicalBearingTileEntity
+                    ? ((MechanicalBearingTileEntity) tile) : null;
         }
         net.minecraft.tileentity.TileEntity tile = world.getTileEntity(getBearingPos());
         return tile instanceof MechanicalBearingTileEntity
@@ -3855,7 +4183,8 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         if (!recovered.blocks().isEmpty()) {
             contraption = recovered;
             populateTileEntities(contraption);
-            if (mobileChunk instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient clientChunk) {
+            if (mobileChunk instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient) {
+                com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient clientChunk = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient) mobileChunk;
                 clientChunk.getRenderer().markDirty();
             }
             updateBounds();
@@ -3891,7 +4220,9 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         clearClientTileCache(getMobileChunk());
         clearMobileChunk();
         populateMobileChunk(contraption);
-        if (getMobileChunk() instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient clientChunk) {
+        MobileChunk clientChunkCandidate = getMobileChunk();
+        if (clientChunkCandidate instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient) {
+            com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient clientChunk = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient) clientChunkCandidate;
             clientChunk.getRenderer().markDirty();
         }
         updateBounds();
@@ -3979,7 +4310,8 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     }
 
     private static void clearClientTileCache(MobileChunk chunk) {
-        if (chunk instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient client) {
+        if (chunk instanceof com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient) {
+            com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient client = (com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.MobileChunkClient) chunk;
             client.normalTESRS.clear();
             client.fastTESRS.clear();
         }
@@ -4069,7 +4401,8 @@ public class BearingContraptionEntity extends EntityMovingWorld {
 
     private static void bindContraptionRenderContext(
             TileEntity tile, IBlockState state, BlockPos localPos) {
-        if (tile instanceof com.cogwork.cogworkbridge.kinetic.KineticTileEntity kinetic) {
+        if (tile instanceof com.cogwork.cogworkbridge.kinetic.KineticTileEntity) {
+            com.cogwork.cogworkbridge.kinetic.KineticTileEntity kinetic = (com.cogwork.cogworkbridge.kinetic.KineticTileEntity) tile;
             kinetic.setContraptionRenderContext(state, localPos);
         }
     }
@@ -4334,8 +4667,8 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         double vx = minecart.motionX, vz = minecart.motionZ;
         float nextAngle = angle;
         cartTurning = false;
-        Vec3d railwayHeading = minecart instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity railway
-                ? railway.heading() : null;
+        Vec3d railwayHeading = minecart instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity
+                ? ((com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity) minecart).heading() : null;
         if (secondary != null || railwayHeading != null || cartRotationMode != 2 && vx * vx + vz * vz > 1.0E-8D) {
             float heading = secondary != null ? mountedYaw(secondary.posX - minecart.posX, secondary.posZ - minecart.posZ)
                     : railwayHeading != null ? mountedYaw(railwayHeading.x,railwayHeading.z) : mountedYaw(vx, vz);
@@ -4355,14 +4688,20 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         }
         java.util.List<AxisAlignedBB> oldBoxes = collisionBoxes();
         cartX = nextX; cartY = nextY; cartZ = nextZ;
-        if(minecart instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity railway&&!isRailwayPortalCopy())
-            com.cogwork.cogworkbridge.content.trains.track.TrainDimensionTransfer.refreshSourceCutoff(railway,this);
+        if(minecart instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity&&!isRailwayPortalCopy())
+            {
+                com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity railway = (com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity) minecart;
+                com.cogwork.cogworkbridge.content.trains.track.TrainDimensionTransfer.refreshSourceCutoff(railway,this);
+            }
         Vec3d translation = new Vec3d(dx, dy, dz);
         boolean actorBlocking = !isRailwayInPortal()&&tickLinearActors(translation, translation, angle, nextAngle);
         if (actorBlocking || collidesAt(nextAngle, movingCollisionShapes(), new java.util.HashMap<>())) {
             cartX -= dx; cartY -= dy; cartZ -= dz;
-            if(minecart instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity railway&&!isRailwayPortalCopy())
-                com.cogwork.cogworkbridge.content.trains.track.TrainDimensionTransfer.refreshSourceCutoff(railway,this);
+            if(minecart instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity&&!isRailwayPortalCopy())
+                {
+                    com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity railway = (com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity) minecart;
+                    com.cogwork.cogworkbridge.content.trains.track.TrainDimensionTransfer.refreshSourceCutoff(railway,this);
+                }
             setStalled(true);
             if (actorBlocking) {
                 // Leave the attempted position available for the next breaker tick.
@@ -4402,8 +4741,12 @@ public class BearingContraptionEntity extends EntityMovingWorld {
 
     @Override
     public void setDead() {
-        if (!world.isRemote && getMountedCart() instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity railway)
-            railway.discardWithBody(this);
+        EntityMinecart railwayCandidate2;
+        if (!world.isRemote && (railwayCandidate2 = getMountedCart()) instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity)
+            {
+                com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity railway = (com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity) railwayCandidate2;
+                railway.discardWithBody(this);
+            }
         ContraptionGuiProxy.closeForStructureTransition(this);
         worldProperties.clear();
         if (world.isRemote) {

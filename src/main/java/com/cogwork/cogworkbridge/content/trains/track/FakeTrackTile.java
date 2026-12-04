@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import java.util.Objects;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
@@ -12,7 +13,38 @@ import java.util.*;
 
 /** Invisible curve support, shared by all curves passing through the block. */
 public final class FakeTrackTile extends TileEntity implements ITickable {
-    public record Link(BlockPos first,BlockPos second) { }
+    public static final class Link {
+        private final BlockPos first;
+        private final BlockPos second;
+
+        public Link(BlockPos first, BlockPos second) {
+            this.first = first;
+            this.second = second;
+        }
+
+        public BlockPos first() { return first; }
+        public BlockPos second() { return second; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Link)) return false;
+            Link other = (Link) obj;
+            return Objects.equals(first, other.first)
+                    && Objects.equals(second, other.second);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(first);
+            return 31 * result + Objects.hashCode(second);
+        }
+
+        @Override
+        public String toString() {
+            return "Link[first=" + first + ", second=" + second + "]";
+        }
+    }
     private final Map<Link,TrackCurve> links=new LinkedHashMap<>();
     private List<AxisAlignedBB> collisionBoxes;
     private boolean suppressBreak,suppressDrops;
@@ -42,10 +74,18 @@ public final class FakeTrackTile extends TileEntity implements ITickable {
             TrackCurve curve=entry.getValue();
             if(curve==null) {
                 Link link=entry.getKey();
+                TileEntity trackCandidate;
                 if(world!=null&&world.isBlockLoaded(link.first())
-                        &&world.getTileEntity(link.first()) instanceof TrackTileEntity track)curve=track.curve(link.second());
+                        &&(trackCandidate = world.getTileEntity(link.first())) instanceof TrackTileEntity){
+                            TrackTileEntity track = (TrackTileEntity) trackCandidate;
+                            curve=track.curve(link.second());
+                        }
+                TileEntity trackCandidate2;
                 if(curve==null&&world!=null&&world.isBlockLoaded(link.second())
-                        &&world.getTileEntity(link.second()) instanceof TrackTileEntity track)curve=track.curve(link.first());
+                        &&(trackCandidate2 = world.getTileEntity(link.second())) instanceof TrackTileEntity){
+                            TrackTileEntity track = (TrackTileEntity) trackCandidate2;
+                            curve=track.curve(link.first());
+                        }
                 if(curve==null&&world!=null&&!world.isRemote)
                     curve=RailwayNetworkData.get(world).findCurve(link.first(),link.second());
                 if(curve!=null)entry.setValue(curve);

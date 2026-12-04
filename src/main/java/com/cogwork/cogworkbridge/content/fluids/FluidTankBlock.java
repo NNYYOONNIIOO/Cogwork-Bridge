@@ -63,7 +63,7 @@ public class FluidTankBlock extends BlockContainer {
 
     @Override public int getLightValue(IBlockState state, IBlockAccess world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        return tile instanceof FluidTankTileEntity tank && tank.hasWindows() ? tank.getLuminosity() : 0;
+        return tile instanceof FluidTankTileEntity && ((FluidTankTileEntity) tile).hasWindows() ? ((FluidTankTileEntity) tile).getLuminosity() : 0;
     }
 
     @Override protected net.minecraft.block.state.BlockStateContainer createBlockState() {
@@ -71,11 +71,13 @@ public class FluidTankBlock extends BlockContainer {
     }
 
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        if (!(state instanceof IExtendedBlockState extended)) return state;
+        if (!(state instanceof IExtendedBlockState)) return state;
+        IExtendedBlockState extended = (IExtendedBlockState) state;
         TileEntity tile = world.getTileEntity(pos);
         int culled = 0;
         int connected = 0;
-        if (tile instanceof FluidTankTileEntity tank) {
+        if (tile instanceof FluidTankTileEntity) {
+            FluidTankTileEntity tank = (FluidTankTileEntity) tile;
             Iterable<EnumFacing> faces = tank.getTileData().hasKey("TutorialState", 10)
                     ? java.util.Arrays.asList(EnumFacing.VALUES) : EnumFacing.Plane.HORIZONTAL;
             for (EnumFacing side : faces) {
@@ -95,15 +97,15 @@ public class FluidTankBlock extends BlockContainer {
                 connected |= bits << (face.getIndex() * 4);
             }
         }
-        return extended.withProperty(MODEL, tile instanceof FluidTankTileEntity tank
-                ? tank.getModelName() : "single_window").withProperty(CULLED_SIDES, culled)
+        return extended.withProperty(MODEL, tile instanceof FluidTankTileEntity
+                ? ((FluidTankTileEntity) tile).getModelName() : "single_window").withProperty(CULLED_SIDES, culled)
                 .withProperty(CONNECTED, connected);
     }
 
     private static boolean connected(IBlockAccess world, FluidTankTileEntity tank, BlockPos pos) {
         TileEntity neighbor = world.getTileEntity(pos);
-        return neighbor instanceof FluidTankTileEntity other && other.getClass() == tank.getClass()
-                && other.getControllerPos().equals(tank.getControllerPos());
+        return neighbor instanceof FluidTankTileEntity && ((FluidTankTileEntity) neighbor).getClass() == tank.getClass()
+                && ((FluidTankTileEntity) neighbor).getControllerPos().equals(tank.getControllerPos());
     }
 
     @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
@@ -111,8 +113,10 @@ public class FluidTankBlock extends BlockContainer {
     @Override
     public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof FluidTankTileEntity tank)) return 0;
-        if (tank instanceof CreativeFluidTankTileEntity creative) {
+        if (!(tile instanceof FluidTankTileEntity)) return 0;
+        FluidTankTileEntity tank = (FluidTankTileEntity) tile;
+        if (tank instanceof CreativeFluidTankTileEntity) {
+            CreativeFluidTankTileEntity creative = (CreativeFluidTankTileEntity) tank;
             return creative.getFluid() == null ? 0 : 15;
         }
         if (tank.getFluid() == null || tank.getCapacity() <= 0) return 0;
@@ -157,10 +161,12 @@ public class FluidTankBlock extends BlockContainer {
     public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                     EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof FluidTankTileEntity tank)) return false;
+        if (!(tile instanceof FluidTankTileEntity)) return false;
+        FluidTankTileEntity tank = (FluidTankTileEntity) tile;
         ItemStack held = player.getHeldItem(hand);
         if (!player.capabilities.isCreativeMode && !(tank instanceof CreativeFluidTankTileEntity)) return false;
-        if (tank instanceof CreativeFluidTankTileEntity creative) {
+        if (tank instanceof CreativeFluidTankTileEntity) {
+            CreativeFluidTankTileEntity creative = (CreativeFluidTankTileEntity) tank;
             if (held.isEmpty()) return false;
             FluidStack contained = FluidContainerHelper.contents(held);
             if (contained != null && contained.amount > 0) {

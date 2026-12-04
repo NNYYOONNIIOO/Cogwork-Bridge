@@ -60,7 +60,8 @@ public final class FluidSpoutTileEntity extends FluidTankTileEntity implements T
             return;
         }
         TileEntity tile = world.getTileEntity(pos.down(2));
-        if (tile instanceof TransportedItemHolder holder && canFill(holder.getTransportedItem())) {
+        if (tile instanceof TransportedItemHolder && canFill(((TransportedItemHolder) tile).getTransportedItem())) {
+            TransportedItemHolder holder = (TransportedItemHolder) tile;
             targetTransport = true;
             targetTransportItem = holder.getTransportedItem().copy();
             startProcessing();
@@ -125,7 +126,8 @@ public final class FluidSpoutTileEntity extends FluidTankTileEntity implements T
 
         if (targetTransport) {
             TileEntity tile = world.getTileEntity(pos.down(2));
-            if (!(tile instanceof TransportedItemHolder holder)) return;
+            if (!(tile instanceof TransportedItemHolder)) return;
+            TransportedItemHolder holder = (TransportedItemHolder) tile;
             ItemStack original = holder.getTransportedItem();
             if (original.isEmpty() || targetTransportItem.isEmpty()
                     || !ItemStack.areItemsEqual(original, targetTransportItem)

@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.kinetics.saw;
 
+import com.google.common.collect.ImmutableList;
+import java.util.List;
+import xy177.farmersfuturedelight.api.WorkstationRecipes;
 import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 
 import com.cogwork.cogworkbridge.content.fluids.ListFilterItem;
@@ -16,7 +19,7 @@ public final class SawRecipes {
     private static final String[] WOODS = {"oak", "spruce", "birch", "jungle", "acacia", "dark_oak"};
     private SawRecipes() { }
     public static ItemStack result(ItemStack input) {
-        var recipes = matching(input, ItemStack.EMPTY);
+        List<Recipe> recipes = matching(input, ItemStack.EMPTY);
         return recipes.isEmpty() ? ItemStack.EMPTY : recipes.get(0).outputs().get(0).stack().copy();
     }
 
@@ -28,17 +31,17 @@ public final class SawRecipes {
             if (recipe.matches(input) && !recipe.outputs().isEmpty()) matches.add(recipe);
         if (matches.isEmpty()) {
             ItemStack result = fallback(input);
-            if (!result.isEmpty() && RecipeControl.allow("cutting", input, ItemStack.EMPTY, result)) matches.add(new Recipe("cutting", java.util.List.of(input.copy()),
-                    java.util.List.of(), java.util.List.of(new Output(result, 1F)), 100, false, null));
+            if (!result.isEmpty() && RecipeControl.allow("cutting", input, ItemStack.EMPTY, result)) matches.add(new Recipe("cutting", ImmutableList.of(input.copy()),
+                    ImmutableList.of(), ImmutableList.of(new Output(result, 1F)), 100, false, null));
         }
-        var single = input.copy(); single.setCount(1);
-        var ingredients = java.util.Collections.singletonList(single);
-        for (var recipe : xy177.farmersfuturedelight.api.WorkstationRecipes.getRecipes(
+        ItemStack single = input.copy(); single.setCount(1);
+        List<ItemStack> ingredients = java.util.Collections.singletonList(single);
+        for (WorkstationRecipes.Recipe recipe : xy177.farmersfuturedelight.api.WorkstationRecipes.getRecipes(
                 xy177.farmersfuturedelight.api.WorkstationRecipes.Type.STONECUTTING)) {
             if (!recipe.matches(ingredients)) continue;
             ItemStack output = recipe.assemble(java.util.Collections.singletonList(single.copy()));
-            if (!output.isEmpty() && RecipeControl.allow("cutting", input, ItemStack.EMPTY, output)) matches.add(new Recipe("stonecutting", java.util.List.of(single.copy()),
-                    java.util.List.of(), java.util.List.of(new Output(output, 1F)), 50, false, null));
+            if (!output.isEmpty() && RecipeControl.allow("cutting", input, ItemStack.EMPTY, output)) matches.add(new Recipe("stonecutting", ImmutableList.of(single.copy()),
+                    ImmutableList.of(), ImmutableList.of(new Output(output, 1F)), 50, false, null));
         }
         // Upstream recipe filtering tests the principal output, not incidental by-products.
         matches.removeIf(recipe -> !ListFilterItem.matchesItem(filter, recipe.outputs().get(0).stack()));

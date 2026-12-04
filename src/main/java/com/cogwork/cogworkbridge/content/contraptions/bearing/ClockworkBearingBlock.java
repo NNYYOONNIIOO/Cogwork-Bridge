@@ -35,11 +35,19 @@ public final class ClockworkBearingBlock extends KineticBlock {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                               EnumHand hand, EnumFacing face, float x, float y, float z) {
         if (player.isSneaking() || !player.getHeldItem(hand).isEmpty()) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof ClockworkBearingTileEntity clock) clock.toggle();
+        TileEntity clockCandidate;
+        if (!world.isRemote && (clockCandidate = world.getTileEntity(pos)) instanceof ClockworkBearingTileEntity) {
+            ClockworkBearingTileEntity clock = (ClockworkBearingTileEntity) clockCandidate;
+            clock.toggle();
+        }
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof ClockworkBearingTileEntity clock) clock.disassemble();
+        TileEntity clockCandidate2;
+        if (!world.isRemote && (clockCandidate2 = world.getTileEntity(pos)) instanceof ClockworkBearingTileEntity) {
+            ClockworkBearingTileEntity clock = (ClockworkBearingTileEntity) clockCandidate2;
+            clock.disassemble();
+        }
         super.breakBlock(world, pos, state);
     }
 }

@@ -691,8 +691,9 @@ public abstract class MobileChunk implements IBlockAccess {
     @Override
     public int getCombinedLight(BlockPos pos, int l) {
         EntityMovingWorld entity = getEntityMovingWorld();
-        if (entity instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing
-                && bearing.getContraption() != null) {
+        if (entity instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity
+                && ((com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) entity).getContraption() != null) {
+                    com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing = (com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) entity;
             if (lightAccess == null) {
                 lightAccess =
                         com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionBlockAccess
@@ -708,8 +709,9 @@ public abstract class MobileChunk implements IBlockAccess {
     public int getContraptionBlockLight(BlockPos pos) {
         EntityMovingWorld entity = getEntityMovingWorld();
         if (entity instanceof
-                com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing
-                && bearing.getContraption() != null) {
+                com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity
+                && ((com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) entity).getContraption() != null) {
+                    com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing = (com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) entity;
             if (lightAccess == null) {
                 lightAccess =
                         com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionBlockAccess

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.mounted;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
@@ -58,9 +59,10 @@ public final class MinecartContraptionItem extends Item {
 
     private static void handleEntityInteraction(PlayerInteractEvent event, Entity target) {
         EntityPlayer player = event.getEntityPlayer();
-        if (!(target instanceof EntityMinecart cart) || cart.isDead
-                || cart instanceof RailwayCarriageEntity
+        if (!(target instanceof EntityMinecart) || ((EntityMinecart) target).isDead
+                || ((EntityMinecart) target) instanceof RailwayCarriageEntity
                 || player.getHeldItem(event.getHand()).getItem() != AllItems.WRENCH) return;
+        EntityMinecart cart = (EntityMinecart) target;
         BearingContraptionEntity mounted = findMounted(cart);
         if (mounted == null) return;
         if (!player.world.isRemote) pickupFromStructure(player, mounted);
@@ -71,8 +73,11 @@ public final class MinecartContraptionItem extends Item {
     @Nullable
     private static BearingContraptionEntity findMounted(EntityMinecart cart) {
         for (Entity entity : cart.world.loadedEntityList) {
-            if (entity instanceof BearingContraptionEntity mounted && !mounted.isDead
-                    && mounted.isMountedTo(cart.getUniqueID())) return mounted;
+            if (entity instanceof BearingContraptionEntity && !((BearingContraptionEntity) entity).isDead
+                    && ((BearingContraptionEntity) entity).isMountedTo(cart.getUniqueID())) {
+                        BearingContraptionEntity mounted = (BearingContraptionEntity) entity;
+                        return mounted;
+                    }
         }
         return null;
     }
@@ -172,9 +177,11 @@ public final class MinecartContraptionItem extends Item {
                                       EnumFacing side, float hitX, float hitY, float hitZ) {
         ItemStack stack = player.getHeldItem(hand);
         IBlockState state = world.getBlockState(pos);
-        if (!(state.getBlock() instanceof BlockRailBase rail)
+        Block railCandidate = state.getBlock();
+        if (!(railCandidate instanceof BlockRailBase)
                 || !player.canPlayerEdit(pos, side, stack) || !world.isBlockModifiable(player, pos)
                 || !stack.hasTagCompound() || !stack.getTagCompound().hasKey(DATA, 10)) return EnumActionResult.FAIL;
+        BlockRailBase rail = (BlockRailBase) railCandidate;
         NBTTagCompound data = stack.getTagCompound().getCompoundTag(DATA);
         if (!data.hasKey("Structure", 10) || !data.hasKey("Cart", 10)) return EnumActionResult.FAIL;
         BlockRailBase.EnumRailDirection direction = rail.getRailDirection(world, pos, state, null);

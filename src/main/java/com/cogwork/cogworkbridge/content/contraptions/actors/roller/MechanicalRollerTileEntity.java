@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.actors.roller;
 
+import net.minecraft.item.Item;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionItemCollector;
 import net.minecraft.block.Block;
@@ -75,9 +76,11 @@ public final class MechanicalRollerTileEntity extends TileEntity {
         if (stack.isEmpty()) {
             return true;
         }
-        if (world == null || !(stack.getItem() instanceof ItemBlock item)) {
+        Item itemCandidate;
+        if (world == null || !((itemCandidate = stack.getItem()) instanceof ItemBlock)) {
             return false;
         }
+        ItemBlock item = (ItemBlock) itemCandidate;
         Block block = item.getBlock();
         IBlockState state = block.getStateFromMeta(item.getMetadata(stack.getMetadata()));
         return block != Blocks.AIR && !block.hasTileEntity(state)
@@ -96,8 +99,10 @@ public final class MechanicalRollerTileEntity extends TileEntity {
         EnumFacing side = state.getValue(MechanicalRollerBlock.FACING).rotateY();
         for (EnumFacing direction : new EnumFacing[]{side, side.getOpposite()}) {
             BlockPos otherPos = pos.offset(direction);
+            TileEntity otherCandidate;
             if (world.getBlockState(otherPos) == state
-                    && world.getTileEntity(otherPos) instanceof MechanicalRollerTileEntity other) {
+                    && (otherCandidate = world.getTileEntity(otherPos)) instanceof MechanicalRollerTileEntity) {
+                        MechanicalRollerTileEntity other = (MechanicalRollerTileEntity) otherCandidate;
                 applySettings(other.mode, other.material);
                 shareSettings();
                 return;
@@ -117,10 +122,12 @@ public final class MechanicalRollerTileEntity extends TileEntity {
         for (EnumFacing direction : new EnumFacing[]{side, side.getOpposite()}) {
             for (int distance = 1; distance < 100; distance++) {
                 BlockPos otherPos = pos.offset(direction, distance);
+                TileEntity otherCandidate2;
                 if (!world.isBlockLoaded(otherPos) || world.getBlockState(otherPos) != state
-                        || !(world.getTileEntity(otherPos) instanceof MechanicalRollerTileEntity other)) {
+                        || !((otherCandidate2 = world.getTileEntity(otherPos)) instanceof MechanicalRollerTileEntity)) {
                     break;
                 }
+                MechanicalRollerTileEntity other = (MechanicalRollerTileEntity) otherCandidate2;
                 other.applySettings(mode, material);
             }
         }
@@ -274,9 +281,11 @@ public final class MechanicalRollerTileEntity extends TileEntity {
     }
 
     private IBlockState materialState() {
-        if (!(material.getItem() instanceof ItemBlock item)) {
+        Item itemCandidate2 = material.getItem();
+        if (!(itemCandidate2 instanceof ItemBlock)) {
             return null;
         }
+        ItemBlock item = (ItemBlock) itemCandidate2;
         return item.getBlock().getStateFromMeta(item.getMetadata(material.getMetadata()));
     }
 

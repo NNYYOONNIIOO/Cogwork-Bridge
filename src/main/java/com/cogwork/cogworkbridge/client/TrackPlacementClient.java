@@ -52,7 +52,9 @@ public final class TrackPlacementClient {
         Minecraft mc=Minecraft.getMinecraft();
         if(mc.world==null || mc.player==null || mc.currentScreen!=null || mc.player.isSneaking())return;
         ItemStack stack=mc.player.getHeldItemMainhand();
-        if(!(stack.getItem() instanceof TrackItem item))return;
+        Object candidateItem = stack.getItem();
+        if(!(candidateItem instanceof TrackItem))return;
+        TrackItem item = (TrackItem) candidateItem;
         RayTraceResult hit=mc.objectMouseOver;
         Entity view=mc.getRenderViewEntity();
         if(view==null || hit==null || hit.typeOfHit!=RayTraceResult.Type.BLOCK || hit.sideHit==null || hit.hitVec==null)return;

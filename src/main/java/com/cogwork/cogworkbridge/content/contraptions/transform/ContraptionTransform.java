@@ -13,7 +13,43 @@ public final class ContraptionTransform {
 
     public enum Axis { X, Y, Z }
 
-    public record Point(double x, double y, double z) {
+    public static final class Point {
+        private final double x;
+        private final double y;
+        private final double z;
+
+        public Point(double x, double y, double z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        public double x() { return x; }
+        public double y() { return y; }
+        public double z() { return z; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Point)) return false;
+            Point other = (Point) obj;
+            return Double.compare(x, other.x) == 0
+                    && Double.compare(y, other.y) == 0
+                    && Double.compare(z, other.z) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Double.hashCode(x);
+            result = 31 * result + Double.hashCode(y);
+            return 31 * result + Double.hashCode(z);
+        }
+
+        @Override
+        public String toString() {
+            return "Point[x=" + x + ", y=" + y + ", z=" + z + "]";
+        }
+
         public Point add(double dx, double dy, double dz) {
             return new Point(x + dx, y + dy, z + dz);
         }
@@ -32,43 +68,111 @@ public final class ContraptionTransform {
                 return this;
             }
             if (normalized == 90.0D) {
-                return switch (axis) {
-                    case X -> new Point(x, -z, y);
-                    case Y -> new Point(z, y, -x);
-                    case Z -> new Point(-y, x, z);
-                };
+                switch (axis) {
+                    case X:
+                        return new Point(x, -z, y);
+                    case Y:
+                        return new Point(z, y, -x);
+                    case Z:
+                        return new Point(-y, x, z);
+                    default:
+                        throw new AssertionError("Unexpected switch value");
+                }
             }
             if (normalized == 180.0D) {
-                return switch (axis) {
-                    case X -> new Point(x, -y, -z);
-                    case Y -> new Point(-x, y, -z);
-                    case Z -> new Point(-x, -y, z);
-                };
+                switch (axis) {
+                    case X:
+                        return new Point(x, -y, -z);
+                    case Y:
+                        return new Point(-x, y, -z);
+                    case Z:
+                        return new Point(-x, -y, z);
+                    default:
+                        throw new AssertionError("Unexpected switch value");
+                }
             }
             if (normalized == 270.0D) {
-                return switch (axis) {
-                    case X -> new Point(x, z, -y);
-                    case Y -> new Point(-z, y, x);
-                    case Z -> new Point(y, -x, z);
-                };
+                switch (axis) {
+                    case X:
+                        return new Point(x, z, -y);
+                    case Y:
+                        return new Point(-z, y, x);
+                    case Z:
+                        return new Point(y, -x, z);
+                    default:
+                        throw new AssertionError("Unexpected switch value");
+                }
             }
             double radians = Math.toRadians(normalized);
             double cos = Math.cos(radians);
             double sin = Math.sin(radians);
-            return switch (axis) {
-                case X -> new Point(x, y * cos - z * sin, y * sin + z * cos);
-                case Y -> new Point(x * cos + z * sin, y, -x * sin + z * cos);
-                case Z -> new Point(x * cos - y * sin, x * sin + y * cos, z);
-            };
+            switch (axis) {
+                case X:
+                    return new Point(x, y * cos - z * sin, y * sin + z * cos);
+                case Y:
+                    return new Point(x * cos + z * sin, y, -x * sin + z * cos);
+                case Z:
+                    return new Point(x * cos - y * sin, x * sin + y * cos, z);
+                default:
+                    throw new AssertionError("Unexpected switch value");
+            }
         }
     }
 
-    public record Box(double minX, double minY, double minZ,
-                      double maxX, double maxY, double maxZ) {
-        public Box {
+    public static final class Box {
+        private final double minX;
+        private final double minY;
+        private final double minZ;
+        private final double maxX;
+        private final double maxY;
+        private final double maxZ;
+
+        public double minX() { return minX; }
+        public double minY() { return minY; }
+        public double minZ() { return minZ; }
+        public double maxX() { return maxX; }
+        public double maxY() { return maxY; }
+        public double maxZ() { return maxZ; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Box)) return false;
+            Box other = (Box) obj;
+            return Double.compare(minX, other.minX) == 0
+                    && Double.compare(minY, other.minY) == 0
+                    && Double.compare(minZ, other.minZ) == 0
+                    && Double.compare(maxX, other.maxX) == 0
+                    && Double.compare(maxY, other.maxY) == 0
+                    && Double.compare(maxZ, other.maxZ) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Double.hashCode(minX);
+            result = 31 * result + Double.hashCode(minY);
+            result = 31 * result + Double.hashCode(minZ);
+            result = 31 * result + Double.hashCode(maxX);
+            result = 31 * result + Double.hashCode(maxY);
+            return 31 * result + Double.hashCode(maxZ);
+        }
+
+        @Override
+        public String toString() {
+            return "Box[minX=" + minX + ", minY=" + minY + ", minZ=" + minZ + ", maxX=" + maxX + ", maxY=" + maxY
+                    + ", maxZ=" + maxZ + "]";
+        }
+
+        public Box(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
             if (minX > maxX || minY > maxY || minZ > maxZ) {
                 throw new IllegalArgumentException("invalid box");
             }
+            this.minX = minX;
+            this.minY = minY;
+            this.minZ = minZ;
+            this.maxX = maxX;
+            this.maxY = maxY;
+            this.maxZ = maxZ;
         }
 
         public Box rotate(Axis axis, double degrees) {
@@ -209,11 +313,16 @@ public final class ContraptionTransform {
     }
 
     public static Axis from(EnumFacing.Axis axis) {
-        return switch (axis) {
-            case X -> Axis.X;
-            case Y -> Axis.Y;
-            case Z -> Axis.Z;
-        };
+        switch (axis) {
+            case X:
+                return Axis.X;
+            case Y:
+                return Axis.Y;
+            case Z:
+                return Axis.Z;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     /** Rotates a point around the centre of an integer block cell. */

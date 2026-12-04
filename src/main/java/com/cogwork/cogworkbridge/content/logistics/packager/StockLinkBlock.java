@@ -8,6 +8,7 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.BlockRenderLayer;
 import net.minecraft.util.EnumBlockRenderType;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.Rotation;
@@ -33,27 +34,43 @@ public final class StockLinkBlock extends BlockContainer {
         return getDefaultState().withProperty(FACING, side);
     }
     @Override public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack stack) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof StockLinkTileEntity link) {
+        TileEntity linkCandidate;
+        if (!world.isRemote && (linkCandidate = world.getTileEntity(pos)) instanceof StockLinkTileEntity) {
+            StockLinkTileEntity link = (StockLinkTileEntity) linkCandidate;
             if (stack.hasTagCompound() && stack.getTagCompound().hasUniqueId("LogisticsFrequency")) {
                 java.util.UUID frequency = stack.getTagCompound().getUniqueId("LogisticsFrequency");
-                if (!(placer instanceof net.minecraft.entity.player.EntityPlayer player) || LogisticsNetworkSecurity.mayInteract(world, frequency, player)) link.setNetwork(frequency);
+                if (!(placer instanceof net.minecraft.entity.player.EntityPlayer) || LogisticsNetworkSecurity.mayInteract(world, frequency, ((net.minecraft.entity.player.EntityPlayer) placer))) link.setNetwork(frequency);
             }
-            if (placer instanceof net.minecraft.entity.player.EntityPlayer player) LogisticsNetworkSecurity.claim(world, link.getNetwork(), player);
+            if (placer instanceof net.minecraft.entity.player.EntityPlayer) {
+                net.minecraft.entity.player.EntityPlayer player = (net.minecraft.entity.player.EntityPlayer) placer;
+                LogisticsNetworkSecurity.claim(world, link.getNetwork(), player);
+            }
         }
     }
     @Override public TileEntity createNewTileEntity(World world, int meta) { return new StockLinkTileEntity(); }
     @Override public EnumBlockRenderType getRenderType(IBlockState state) { return EnumBlockRenderType.MODEL; }
     @Override public boolean isOpaqueCube(IBlockState state) { return false; }
     @Override public boolean isFullCube(IBlockState state) { return false; }
-    @Override public net.minecraft.util.BlockRenderLayer getRenderLayer() { return net.minecraft.util.BlockRenderLayer.TRANSLUCENT; }
+    @Override public BlockRenderLayer getRenderLayer() { return BlockRenderLayer.TRANSLUCENT; }
+    @Override public boolean canRenderInLayer(IBlockState state, BlockRenderLayer layer) {
+        return layer == BlockRenderLayer.CUTOUT_MIPPED || super.canRenderInLayer(state, layer);
+    }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING)) {
-            case UP -> new AxisAlignedBB(.1875, 0, .1875, .8125, .375, .8125);
-            case DOWN -> new AxisAlignedBB(.1875, .625, .1875, .8125, 1, .8125);
-            case NORTH -> new AxisAlignedBB(.1875, .1875, .625, .8125, .8125, 1);
-            case SOUTH -> new AxisAlignedBB(.1875, .1875, 0, .8125, .8125, .375);
-            case WEST -> new AxisAlignedBB(.625, .1875, .1875, 1, .8125, .8125);
-            case EAST -> new AxisAlignedBB(0, .1875, .1875, .375, .8125, .8125);
-        };
+        switch (state.getValue(FACING)) {
+            case UP:
+                return new AxisAlignedBB(.1875, 0, .1875, .8125, .375, .8125);
+            case DOWN:
+                return new AxisAlignedBB(.1875, .625, .1875, .8125, 1, .8125);
+            case NORTH:
+                return new AxisAlignedBB(.1875, .1875, .625, .8125, .8125, 1);
+            case SOUTH:
+                return new AxisAlignedBB(.1875, .1875, 0, .8125, .8125, .375);
+            case WEST:
+                return new AxisAlignedBB(.625, .1875, .1875, 1, .8125, .8125);
+            case EAST:
+                return new AxisAlignedBB(0, .1875, .1875, .375, .8125, .8125);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 }

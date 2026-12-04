@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.chassis;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
@@ -48,7 +49,8 @@ public final class ChassisTileEntity extends CogworkTileEntity {
             BlockPos current = frontier.removeFirst();
             if (!visited.add(current) || !world.isBlockLoaded(current)) continue;
             TileEntity tile = world.getTileEntity(current);
-            if (!(tile instanceof ChassisTileEntity chassis)) continue;
+            if (!(tile instanceof ChassisTileEntity)) continue;
+            ChassisTileEntity chassis = (ChassisTileEntity) tile;
             IBlockState state = world.getBlockState(current);
             if (!(state.getBlock() instanceof ChassisBlock)) continue;
             result.add(chassis);
@@ -59,8 +61,9 @@ public final class ChassisTileEntity extends CogworkTileEntity {
                 IBlockState nextState = world.getBlockState(next);
                 if (nextState.getBlock() != state.getBlock()
                         || nextState.getValue(ChassisBlock.AXIS) != axis) continue;
-                if (state.getBlock() instanceof ChassisBlock currentChassis
-                        && currentChassis.isRadial() && side.getAxis() != axis) continue;
+                Block currentChassisCandidate = state.getBlock();
+                if (currentChassisCandidate instanceof ChassisBlock
+                        && ((ChassisBlock) currentChassisCandidate).isRadial() && side.getAxis() != axis) continue;
                 frontier.addLast(next);
             }
         }

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.pulley;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.CarriedBearingAssembly;
@@ -53,9 +54,13 @@ public final class RopePulleyTileEntity extends KineticTileEntity implements Lin
     @Override public float getStressImpact() { return 4F; }
     @Override public AxisAlignedBB getRenderBoundingBox() { return new AxisAlignedBB(pos).expand(0, -MAX_LENGTH - 1, 0); }
     public float getCableOffset(float partial) {
+        TileEntity parentCandidate;
         if (mirrorParent != null && world != null && world.isBlockLoaded(mirrorParent)
-                && world.getTileEntity(mirrorParent) instanceof RopePulleyTileEntity parent && parent != this)
-            return parent.getCableOffset(partial);
+                && (parentCandidate = world.getTileEntity(mirrorParent)) instanceof RopePulleyTileEntity && ((RopePulleyTileEntity) parentCandidate) != this)
+            {
+                RopePulleyTileEntity parent = (RopePulleyTileEntity) parentCandidate;
+                return parent.getCableOffset(partial);
+            }
         BearingContraptionEntity entity = findEntity();
         if (entity != null) {
             double y = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partial;
@@ -66,8 +71,10 @@ public final class RopePulleyTileEntity extends KineticTileEntity implements Lin
     public void requestAssembly() { requestAssembly = true; }
     public void removePulley() {
         removing = true;
+        TileEntity parentCandidate2;
         if (mirrorParent != null && world.isBlockLoaded(mirrorParent)
-                && world.getTileEntity(mirrorParent) instanceof RopePulleyTileEntity parent) {
+                && (parentCandidate2 = world.getTileEntity(mirrorParent)) instanceof RopePulleyTileEntity) {
+                    RopePulleyTileEntity parent = (RopePulleyTileEntity) parentCandidate2;
             parent.mirrorChildren.remove(pos);
             parent.markDirty(); parent.sync();
             mirrorParent = null;
@@ -167,9 +174,11 @@ public final class RopePulleyTileEntity extends KineticTileEntity implements Lin
         for (BlockPos block : structure.blocks().keySet()) {
             if (block.getY() != anchor.getY()) continue;
             BlockPos candidate = new BlockPos(block.getX(), pos.getY(), block.getZ());
+            TileEntity childCandidate;
             if (candidate.equals(pos) || !world.isBlockLoaded(candidate)
-                    || !(world.getTileEntity(candidate) instanceof RopePulleyTileEntity child)
-                    || child.running || child.mirrorParent != null || child.scanSegments() != length) continue;
+                    || !((childCandidate = world.getTileEntity(candidate)) instanceof RopePulleyTileEntity)
+                    || ((RopePulleyTileEntity) childCandidate).running || ((RopePulleyTileEntity) childCandidate).mirrorParent != null || ((RopePulleyTileEntity) childCandidate).scanSegments() != length) continue;
+            RopePulleyTileEntity child = (RopePulleyTileEntity) childCandidate;
             child.removeSegments();
             child.mirrorParent = pos.toImmutable();
             child.initialLength = length;
@@ -191,8 +200,9 @@ public final class RopePulleyTileEntity extends KineticTileEntity implements Lin
         if (!removing && !canWriteSegments(length)) return false;
         for (BlockPos childPos : mirrorChildren) {
             if (!world.isBlockLoaded(childPos)) return false;
-            if (world.getTileEntity(childPos) instanceof RopePulleyTileEntity child
-                    && pos.equals(child.mirrorParent) && !child.canWriteSegments(length)) return false;
+            TileEntity childCandidate2 = world.getTileEntity(childPos);
+            if (childCandidate2 instanceof RopePulleyTileEntity
+                    && pos.equals(((RopePulleyTileEntity) childCandidate2).mirrorParent) && !((RopePulleyTileEntity) childCandidate2).canWriteSegments(length)) return false;
         }
         if (entity != null) {
             if (!entity.moveLinear(initialLength - length)) return false;
@@ -201,7 +211,9 @@ public final class RopePulleyTileEntity extends KineticTileEntity implements Lin
         }
         if (!removing && !writeSegments(length)) return false;
         for (BlockPos childPos : new ArrayList<>(mirrorChildren)) {
-            if (world.getTileEntity(childPos) instanceof RopePulleyTileEntity child && pos.equals(child.mirrorParent)) {
+            TileEntity childCandidate3 = world.getTileEntity(childPos);
+            if (childCandidate3 instanceof RopePulleyTileEntity && pos.equals(((RopePulleyTileEntity) childCandidate3).mirrorParent)) {
+                RopePulleyTileEntity child = (RopePulleyTileEntity) childCandidate3;
                 child.writeSegments(length);
                 child.mirrorParent = null;
                 child.running = false;
@@ -221,7 +233,9 @@ public final class RopePulleyTileEntity extends KineticTileEntity implements Lin
         if (world == null || world.isRemote || world instanceof FakeWorld) return;
         if (mirrorParent != null) {
             if (!world.isBlockLoaded(mirrorParent)) return;
-            if (world.getTileEntity(mirrorParent) instanceof RopePulleyTileEntity parent && parent.running) {
+            TileEntity parentCandidate3 = world.getTileEntity(mirrorParent);
+            if (parentCandidate3 instanceof RopePulleyTileEntity && ((RopePulleyTileEntity) parentCandidate3).running) {
+                RopePulleyTileEntity parent = (RopePulleyTileEntity) parentCandidate3;
                 cableOffset = parent.cableOffset;
                 return;
             }

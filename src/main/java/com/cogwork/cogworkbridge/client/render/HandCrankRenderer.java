@@ -23,7 +23,8 @@ public final class HandCrankRenderer extends TileEntitySpecialRenderer<HandCrank
             RotatingModelRenderer.renderRotated(te.getWorld(), renderPos, AllBlocks.HAND_CRANK_BASE.getDefaultState().withProperty(RenderPartBlock.FACING, facing), facing.getAxis(), RotatingModelRenderer.kineticAngle(te, partial));
         }
         if (te instanceof ValveHandleTileEntity) {
-            int color = state.getBlock() instanceof com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleBlock valve ? valve.getColor() : -1;
+            Object candidateValve = state.getBlock();
+            int color = candidateValve instanceof com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleBlock ? ((com.cogwork.cogworkbridge.content.kinetics.crank.ValveHandleBlock) candidateValve).getColor() : -1;
             IBlockState part = (color < 0 ? AllBlocks.VALVE_HANDLE_MODEL : AllBlocks.COLOR_VALVE_MODELS[color])
                     .getDefaultState().withProperty(RenderPartBlock.FACING, facing);
             RotatingModelRenderer.renderRotated(te.getWorld(), renderPos, part, facing.getAxis(), te.getHandleAngle(partial));
@@ -38,17 +39,17 @@ public final class HandCrankRenderer extends TileEntitySpecialRenderer<HandCrank
         GlStateManager.pushMatrix();
         GlStateManager.translate(.5D, .5D, .5D);
         switch (facing.getAxis()) {
-            case X -> GlStateManager.rotate(angle, 1, 0, 0);
-            case Y -> GlStateManager.rotate(angle, 0, 1, 0);
-            case Z -> GlStateManager.rotate(angle, 0, 0, 1);
+            case X: GlStateManager.rotate(angle, 1, 0, 0); break;
+            case Y: GlStateManager.rotate(angle, 0, 1, 0); break;
+            case Z: GlStateManager.rotate(angle, 0, 0, 1); break;
         }
         switch (facing) {
-            case UP -> GlStateManager.rotate(90, 1, 0, 0);
-            case DOWN -> GlStateManager.rotate(-90, 1, 0, 0);
-            case SOUTH -> GlStateManager.rotate(180, 0, 1, 0);
-            case EAST -> GlStateManager.rotate(-90, 0, 1, 0);
-            case WEST -> GlStateManager.rotate(90, 0, 1, 0);
-            case NORTH -> { }
+            case UP: GlStateManager.rotate(90, 1, 0, 0); break;
+            case DOWN: GlStateManager.rotate(-90, 1, 0, 0); break;
+            case SOUTH: GlStateManager.rotate(180, 0, 1, 0); break;
+            case EAST: GlStateManager.rotate(-90, 0, 1, 0); break;
+            case WEST: GlStateManager.rotate(90, 0, 1, 0); break;
+            case NORTH: break;
         }
         GlStateManager.translate(-.5D, -.5D, -.5D);
         FastStateRendering.getInstance().renderFast(AllBlocks.HAND_CRANK_HANDLE.getDefaultState()

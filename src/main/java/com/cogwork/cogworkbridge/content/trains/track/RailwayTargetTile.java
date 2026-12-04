@@ -1,5 +1,11 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import net.minecraft.block.Block;
+import java.util.Objects;
+import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
+import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
+import com.cogwork.cogworkbridge.content.contraptions.bearing.CarriedBearingAssembly;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
@@ -94,11 +100,11 @@ public abstract class RailwayTargetTile extends TileEntity {
             if(carriages==null){message(player,"carriages_unavailable");return false;}
             java.util.Set<BlockPos> claimed=new java.util.HashSet<>();
             for(RailwayCarriageEntity carriage:carriages) {
-                var body=carriage.body();
+                BearingContraptionEntity body=carriage.body();
                 if(body==null||!body.canRestoreMounted(claimed)){message(player,"disassembly_blocked");return false;}
             }
             for(RailwayCarriageEntity carriage:carriages) {
-                var body=carriage.body();body.restoreAndDiscard();
+                BearingContraptionEntity body=carriage.body();body.restoreAndDiscard();
                 if(!body.isDead){message(player,"disassembly_blocked");return false;}
             }
             net.minecraft.item.ItemStack schedule=train.removeSchedule();
@@ -150,7 +156,9 @@ public abstract class RailwayTargetTile extends TileEntity {
             if(!assemblySlots().contains(clicked)) {
                 for(int offset=-1;offset<=1;offset++) {
                     BlockPos bogeyPos=clicked.add(dx*offset,1,dz*offset);
-                    if(!(world.getBlockState(bogeyPos).getBlock() instanceof BogeyBlock old))continue;
+                    Block oldCandidate = world.getBlockState(bogeyPos).getBlock();
+                    if(!(oldCandidate instanceof BogeyBlock))continue;
+                    BogeyBlock old = (BogeyBlock) oldCandidate;
                     if(!world.isRemote&&player.canPlayerEdit(bogeyPos,net.minecraft.util.EnumFacing.UP,player.getHeldItem(hand))) {
                         BogeyBlock next=old.isLarge()?com.cogwork.cogworkbridge.registry.AllBlocks.SMALL_BOGEY
                                 :com.cogwork.cogworkbridge.registry.AllBlocks.LARGE_BOGEY;
@@ -210,22 +218,60 @@ public abstract class RailwayTargetTile extends TileEntity {
                 }
                 if(i>0&&bogeys.get(i).distanceSq(bogeys.get(i-1))<9D){message(player,"bogeys_too_close");return false;}
             }
-            record CarriagePlan(BlockPos anchor,BlockPos second,
-                    com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption structure) { }
+            final class CarriagePlan {
+                private final BlockPos anchor;
+                private final BlockPos second;
+                private final com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption structure;
+
+                CarriagePlan(
+                    BlockPos anchor,
+                    BlockPos second,
+                    com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption structure) {
+                    this.anchor = anchor;
+                    this.second = second;
+                    this.structure = structure;
+                }
+
+                public BlockPos anchor() { return anchor; }
+                public BlockPos second() { return second; }
+                public com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption structure() { return structure; }
+
+                @Override
+                public boolean equals(Object obj) {
+                    if (this == obj) return true;
+                    if (!(obj instanceof CarriagePlan)) return false;
+                    CarriagePlan other = (CarriagePlan) obj;
+                    return Objects.equals(anchor, other.anchor)
+                            && Objects.equals(second, other.second)
+                            && Objects.equals(structure, other.structure);
+                }
+
+                @Override
+                public int hashCode() {
+                    int result = Objects.hashCode(anchor);
+                    result = 31 * result + Objects.hashCode(second);
+                    return 31 * result + Objects.hashCode(structure);
+                }
+
+                @Override
+                public String toString() {
+                    return "CarriagePlan[anchor=" + anchor + ", second=" + second + ", structure=" + structure + "]";
+                }
+            }
             java.util.List<CarriagePlan> plans=new java.util.ArrayList<>();
             java.util.Set<BlockPos> claimed=new java.util.HashSet<>();
             boolean hasControls=false;
             for(int i=0;i<bogeys.size();) {
                 BlockPos anchor=bogeys.get(i);
-                var structure=com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption.captureMounted(
+                BearingContraption structure=com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption.captureMounted(
                         world,anchor.down(),anchor,positions->{});
                 if(structure==null||structure.isEmpty()){message(player,"capture_failed");return false;}
                 if(structure.blocks().size()<=1){message(player,"nothing_attached");return false;}
                 for(BlockPos position:structure.blocks().keySet())
                     if(!claimed.add(position)){message(player,"bogey_order");return false;}
                 java.util.List<BlockPos> connected=new java.util.ArrayList<>();
-                for(var snapshot:structure.blocks().values()) {
-                    var state=snapshot.state();
+                for(BearingContraption.Snapshot snapshot:structure.blocks().values()) {
+                    IBlockState state=snapshot.state();
                     if(state.getBlock() instanceof BogeyBlock)connected.add(snapshot.pos());
                     if(!(state.getBlock() instanceof TrainControlsBlock))continue;
                     net.minecraft.util.EnumFacing facing=state.getValue(TrainControlsBlock.FACING);
@@ -262,7 +308,7 @@ public abstract class RailwayTargetTile extends TileEntity {
             java.util.List<Double> offsets=new java.util.ArrayList<>(),secondOffsets=new java.util.ArrayList<>();
             java.util.Set<BlockPos> allCarried=new java.util.HashSet<>();
             for(CarriagePlan plan:plans) {
-                var carried=com.cogwork.cogworkbridge.content.contraptions.bearing.CarriedBearingAssembly.prepare(world,plan.structure(),
+                CarriedBearingAssembly carried=com.cogwork.cogworkbridge.content.contraptions.bearing.CarriedBearingAssembly.prepare(world,plan.structure(),
                         positions->com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionGuiProxy.closeCapturedBlock(
                                 world.getMinecraftServer(),positions,world.provider.getDimension()));
                 for(BlockPos position:carried.claimedPositions())
@@ -275,8 +321,8 @@ public abstract class RailwayTargetTile extends TileEntity {
                 RailwayCarriageEntity carriage=new RailwayCarriageEntity(world);carriage.initialize(cursor);
                 if(!world.spawnEntity(carriage)){discardAssembly(carriages,bodies);message(player,"capture_failed");return false;}
                 carriages.add(carriage);
-                var structure=plan.structure();
-                var body=com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity.createMounted(
+                BearingContraption structure=plan.structure();
+                BearingContraptionEntity body=com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity.createMounted(
                         world,plan.anchor(),structure,carriage,null,0,shape==TrackShape.XO);
                 bodies.add(body);carriage.attach(body);body.prepareNestedChildren();
                 if(!world.spawnEntity(body)){discardAssembly(carriages,bodies);message(player,"capture_failed");return false;}
@@ -288,9 +334,9 @@ public abstract class RailwayTargetTile extends TileEntity {
             carriages.get(0).dockAt(this);
             com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "train");
             if (carriages.size() >= 6) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "long_train");
-            for (var plan : plans) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.assembled(world, pos, plan.structure());
+            for (CarriagePlan plan : plans) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.assembled(world, pos, plan.structure());
             for(int i=0;i<plans.size();i++) {
-                var structure=plans.get(i).structure();var body=bodies.get(i);
+                BearingContraption structure=plans.get(i).structure();BearingContraptionEntity body=bodies.get(i);
                 com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionGuiProxy.closeCapturedBlock(
                         world.getMinecraftServer(),structure.blocks().keySet(),world.provider.getDimension());
                 com.cogwork.cogworkbridge.content.decoration.SeatBlock.transferOccupants(body,structure);
@@ -301,8 +347,8 @@ public abstract class RailwayTargetTile extends TileEntity {
         }
         private static void discardAssembly(java.util.List<RailwayCarriageEntity> carriages,
                 java.util.List<com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity> bodies) {
-            for(var body:bodies)body.discardWithoutRestore();
-            for(var carriage:carriages)carriage.setDead();
+            for(BearingContraptionEntity body:bodies)body.discardWithoutRestore();
+            for(RailwayCarriageEntity carriage:carriages)carriage.setDead();
         }
         private static void message(net.minecraft.entity.player.EntityPlayer player,String reason) {
             player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation("cogworkbridge.train."+reason),true);
@@ -356,7 +402,7 @@ public abstract class RailwayTargetTile extends TileEntity {
                 for(java.util.UUID id:graph.carriagesAt(target())) {
                     RailwayCarriageEntity carriage=TrainDimensionTransfer.loaded(world,id);
                     if(carriage!=null&&carriage.hasCargo(filter)){matching=true;
-                        var leader=carriage.trainController();String name=leader==null?"":leader.trainName();
+                        RailwayCarriageEntity leader=carriage.trainController();String name=leader==null?"":leader.trainName();
                         if(!name.equals(observedTrainName)){observedTrainName=name;changed();}break;}
                 }
             }

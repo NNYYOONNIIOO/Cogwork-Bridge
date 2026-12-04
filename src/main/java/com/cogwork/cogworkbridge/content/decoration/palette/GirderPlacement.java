@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.decoration.palette;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import com.cogwork.cogworkbridge.registry.BlockFamily;
 import java.util.ArrayList;
@@ -20,7 +21,43 @@ import net.minecraft.world.World;
 public final class GirderPlacement {
     private static final int RANGE = 16;
     private GirderPlacement() { }
-    public record Placement(BlockPos pos, EnumFacing direction, IBlockState state) { }
+    public static final class Placement {
+        private final BlockPos pos;
+        private final EnumFacing direction;
+        private final IBlockState state;
+
+        public Placement(BlockPos pos, EnumFacing direction, IBlockState state) {
+            this.pos = pos;
+            this.direction = direction;
+            this.state = state;
+        }
+
+        public BlockPos pos() { return pos; }
+        public EnumFacing direction() { return direction; }
+        public IBlockState state() { return state; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Placement)) return false;
+            Placement other = (Placement) obj;
+            return Objects.equals(pos, other.pos)
+                    && Objects.equals(direction, other.direction)
+                    && Objects.equals(state, other.state);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            result = 31 * result + Objects.hashCode(direction);
+            return 31 * result + Objects.hashCode(state);
+        }
+
+        @Override
+        public String toString() {
+            return "Placement[pos=" + pos + ", direction=" + direction + ", state=" + state + "]";
+        }
+    }
 
     public static Placement find(World world, BlockPos origin, IBlockState state, EntityPlayer player,
                                  ItemStack held, EnumFacing face, float x, float y, float z) {
@@ -63,7 +100,9 @@ public final class GirderPlacement {
     private static boolean canExtend(World world, BlockPos pos, IBlockState state, EnumFacing direction) {
         if (state.getBlock() instanceof GirderShaftBlock)
             return direction.getAxis().isHorizontal() && direction.getAxis() != state.getValue(KineticBlock.AXIS);
-        if (!(state.getBlock() instanceof GirderBlock girder)) return false;
+        Block girderCandidate = state.getBlock();
+        if (!(girderCandidate instanceof GirderBlock)) return false;
+        GirderBlock girder = (GirderBlock) girderCandidate;
         IBlockState actual = girder.getActualState(state, world, pos);
         boolean x = actual.getValue(GirderBlock.X), z = actual.getValue(GirderBlock.Z);
         if (!x && !z) return direction.getAxis() == EnumFacing.Axis.Y;

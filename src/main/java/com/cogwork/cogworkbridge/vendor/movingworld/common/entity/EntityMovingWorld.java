@@ -421,7 +421,7 @@ public abstract class EntityMovingWorld extends EntityBoat implements IEntityAdd
             com.cogwork.cogworkbridge.kinetic.KineticNetworkManager.discard(
                     getMobileChunk().getFakeWorld());
             if (!world.isRemote
-                    && !(this instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity bearing && bearing.isRailwayInPortal())
+                    && !(this instanceof com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity && ((com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity) this).isRailwayInPortal())
                     && !getMobileChunk().updatableTiles.isEmpty()) {
                 for (TileEntity tickable : Lists.newArrayList(
                         getMobileChunk().updatableTiles)) {

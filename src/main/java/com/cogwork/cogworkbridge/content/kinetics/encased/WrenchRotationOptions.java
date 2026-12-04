@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.encased;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.content.kinetics.chain.ChainDriveBlock;
 import com.cogwork.cogworkbridge.content.kinetics.chain.ChainDriveTileEntity;
 import com.cogwork.cogworkbridge.content.kinetics.waterwheel.LargeWaterWheelBlock;
@@ -47,12 +48,18 @@ public final class WrenchRotationOptions {
     }
 
     private static int order(IProperty<?> property) {
-        return switch (property.getName()) {
-            case "facing", "horizontal_facing" -> 0;
-            case "axis", "horizontal_axis" -> 1;
-            case "target" -> 2;
-            default -> 3;
-        };
+        switch (property.getName()) {
+            case "facing":
+            case "horizontal_facing":
+                return 0;
+            case "axis":
+            case "horizontal_axis":
+                return 1;
+            case "target":
+                return 2;
+            default:
+                return 3;
+        }
     }
 
     private static boolean isOrientation(IProperty<?> property) {
@@ -81,7 +88,9 @@ public final class WrenchRotationOptions {
                 IBlockState saved = state.getBlock().getStateFromMeta(state.getBlock().getMetaFromState(candidate));
                 if (!saved.getPropertyKeys().contains(property) || !saved.getValue(property).equals(value)) continue;
             } catch (RuntimeException ignored) { continue; }
-            if (state.getBlock() instanceof ChainDriveBlock && world.getTileEntity(pos) instanceof ChainDriveTileEntity chain) {
+            TileEntity chainCandidate;
+            if (state.getBlock() instanceof ChainDriveBlock && (chainCandidate = world.getTileEntity(pos)) instanceof ChainDriveTileEntity) {
+                ChainDriveTileEntity chain = (ChainDriveTileEntity) chainCandidate;
                 boolean invalid = false;
                 for (EnumFacing side : EnumFacing.VALUES) {
                     if (chain.connects(side) && candidate.getValue(KineticBlock.AXIS) == side.getAxis()) invalid = true;

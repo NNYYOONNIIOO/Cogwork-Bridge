@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import net.minecraft.inventory.Container;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
@@ -29,8 +30,10 @@ public final class RedstoneRequesterConfigPacket implements IMessage {
         @Override public IMessage onMessage(RedstoneRequesterConfigPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (message.address.length() > 25 || !(player.openContainer instanceof RedstoneRequesterContainer container)
-                        || container.windowId != message.window || !container.canInteractWith(player)) return;
+                Container containerCandidate;
+                if (message.address.length() > 25 || !((containerCandidate = player.openContainer) instanceof RedstoneRequesterContainer)
+                        || ((RedstoneRequesterContainer) containerCandidate).windowId != message.window || !((RedstoneRequesterContainer) containerCandidate).canInteractWith(player)) return;
+                RedstoneRequesterContainer container = (RedstoneRequesterContainer) containerCandidate;
                 for (int amount : message.amounts) if (amount < 1 || amount > 256) return;
                 container.applyConfig(message.address, message.partial, message.amounts);
             });

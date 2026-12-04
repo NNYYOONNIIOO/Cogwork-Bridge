@@ -1,5 +1,8 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.network.ModNetwork;
 import net.minecraft.nbt.NBTTagCompound;
@@ -30,29 +33,37 @@ public final class BearingContraptionSyncEvents {
 
     @SubscribeEvent
     public static void entityJoined(EntityJoinWorldEvent event) {
+        Entity entityCandidate;
         if (event.getWorld().isRemote
-                || !(event.getEntity() instanceof BearingContraptionEntity entity)) {
+                || !((entityCandidate = event.getEntity()) instanceof BearingContraptionEntity)) {
             return;
         }
+        BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate;
         queue(entity, null);
     }
 
     @SubscribeEvent
     public static void startTracking(PlayerEvent.StartTracking event) {
-        if (!(event.getEntityPlayer() instanceof EntityPlayerMP player)
-                || !(event.getTarget() instanceof BearingContraptionEntity entity)
-                || !entity.hasContraptionData()) {
+        EntityPlayer playerCandidate = event.getEntityPlayer();
+        Entity entityCandidate2;
+        if (!(playerCandidate instanceof EntityPlayerMP)
+                || !((entityCandidate2 = event.getTarget()) instanceof BearingContraptionEntity)
+                || !((BearingContraptionEntity) entityCandidate2).hasContraptionData()) {
             return;
         }
+        EntityPlayerMP player = (EntityPlayerMP) playerCandidate;
+        BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate2;
         queue(entity, player);
     }
 
     @SubscribeEvent
     public static void worldTick(TickEvent.WorldTickEvent event) {
+        World worldCandidate;
         if (event.phase != TickEvent.Phase.END
-                || !(event.world instanceof WorldServer world)) {
+                || !((worldCandidate = event.world) instanceof WorldServer)) {
             return;
         }
+        WorldServer world = (WorldServer) worldCandidate;
         Map<UUID, PendingSnapshot> pending;
         synchronized (PENDING) {
             pending = PENDING.remove(world);
@@ -84,7 +95,9 @@ public final class BearingContraptionSyncEvents {
     }
 
     private static void queue(BearingContraptionEntity entity, EntityPlayerMP player) {
-        if (!(entity.world instanceof WorldServer world)) return;
+        World worldCandidate2 = entity.world;
+        if (!(worldCandidate2 instanceof WorldServer)) return;
+        WorldServer world = (WorldServer) worldCandidate2;
         // Serialization can call block/tile code. Never do it inside a Forge
         // tracking callback while EntityTracker is traversing its live set.
         synchronized (PENDING) {
@@ -100,10 +113,14 @@ public final class BearingContraptionSyncEvents {
     public static void worldUnloaded(WorldEvent.Unload event) {
         if (event.getWorld().isRemote) {
             BearingContraptionEntity.clearPendingClientSnapshots();
-        } else if (event.getWorld() instanceof WorldServer world) {
+        } else {
+            World worldCandidate3 = event.getWorld();
+            if (worldCandidate3 instanceof WorldServer) {
+            WorldServer world = (WorldServer) worldCandidate3;
             synchronized (PENDING) {
                 PENDING.remove(world);
             }
+        }
         }
     }
 

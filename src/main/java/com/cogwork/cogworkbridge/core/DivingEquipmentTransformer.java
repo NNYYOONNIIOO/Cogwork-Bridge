@@ -17,7 +17,7 @@ public final class DivingEquipmentTransformer implements IClassTransformer {
         if (bytes == null || !"net.minecraft.entity.Entity".equals(transformedName)) return bytes;
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
-        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+        reader.accept(new ClassVisitor(Opcodes.ASM5, writer) {
             @Override public MethodVisitor visitMethod(int access, String method, String descriptor,
                     String signature, String[] exceptions) {
                 MethodVisitor delegate = super.visitMethod(access, method, descriptor, signature, exceptions);
@@ -30,7 +30,7 @@ public final class DivingEquipmentTransformer implements IClassTransformer {
                         && (mapped.equals("isInsideOfMaterial") || mapped.equals("func_70055_a"));
                 boolean runningParticles = mappedDescriptor.equals("()V")
                         && (mapped.equals("spawnRunningParticles") || mapped.equals("func_174830_Y"));
-                return new MethodVisitor(Opcodes.ASM9, delegate) {
+                return new MethodVisitor(Opcodes.ASM5, delegate) {
                     @Override public void visitMethodInsn(int opcode, String owner, String called, String desc,
                             boolean isInterface) {
                         super.visitMethodInsn(opcode, owner, called, desc, isInterface);

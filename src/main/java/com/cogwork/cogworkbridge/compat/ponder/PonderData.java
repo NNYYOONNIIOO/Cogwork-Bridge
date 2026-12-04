@@ -1,9 +1,13 @@
 package com.cogwork.cogworkbridge.compat.ponder;
 
+import net.minecraft.block.Block;
+import com.cogwork.cogworkbridge.content.trains.track.TrackCurve;
+import net.minecraft.util.math.Vec3d;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
 import com.cogwork.cogworkbridge.content.schematics.SchematicData;
 import com.cogwork.cogworkbridge.registry.BlockFamily;
+import com.google.common.collect.ImmutableMap;
 import com.google.gson.*;
 import net.minecraft.block.properties.IProperty;
 import net.minecraft.block.state.IBlockState;
@@ -20,15 +24,21 @@ import java.util.*;
 /** Explicit modern-to-legacy mapping, scoped to the isolated demonstration world. */
 final class PonderData {
     static final String[] COLORS = "white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black".split(" ");
-    private static final Map<String, String> ALIASES = Map.ofEntries(
-            Map.entry("andesite_encased_shaft", "shaft_encased_andesite"), Map.entry("brass_encased_shaft", "shaft_encased_brass"),
-            Map.entry("andesite_encased_cogwheel", "cogwheel_encased_andesite"), Map.entry("brass_encased_cogwheel", "cogwheel_encased_brass"),
-            Map.entry("andesite_encased_large_cogwheel", "large_cogwheel_encased_andesite"), Map.entry("brass_encased_large_cogwheel", "large_cogwheel_encased_brass"),
-            Map.entry("smart_observer", "content_observer"), Map.entry("threshold_switch", "stockpile_switch"),
-            Map.entry("orange_nixie_tube", "nixie_tube"), Map.entry("train_controls", "controls"),
-            Map.entry("water_wheel_structure", "water_wheel_structural"), Map.entry("vertical_gearbox", "gearbox"),
-            Map.entry("lit_blaze_burner", "empty_blaze_burner"),
-            Map.entry("andesite_belt_funnel", "andesite_funnel"), Map.entry("brass_belt_funnel", "brass_funnel"));
+    private static final Map<String, String> ALIASES = ImmutableMap.<String, String>builder()
+            .put("andesite_encased_shaft", "shaft_encased_andesite")
+            .put("brass_encased_shaft", "shaft_encased_brass")
+            .put("andesite_encased_cogwheel", "cogwheel_encased_andesite")
+            .put("brass_encased_cogwheel", "cogwheel_encased_brass")
+            .put("andesite_encased_large_cogwheel", "large_cogwheel_encased_andesite")
+            .put("brass_encased_large_cogwheel", "large_cogwheel_encased_brass")
+            .put("smart_observer", "content_observer")
+            .put("threshold_switch", "stockpile_switch")
+            .put("orange_nixie_tube", "nixie_tube")
+            .put("train_controls", "controls")
+            .put("water_wheel_structure", "water_wheel_structural")
+            .put("lit_blaze_burner", "empty_blaze_burner")
+            .put("andesite_belt_funnel", "andesite_funnel")
+            .put("brass_belt_funnel", "brass_funnel").build();
     static String id(String id) {
         if (!id.contains(":")) id = "create:" + id;
         if (id.startsWith("create:")) id = Reference.MOD_ID + ":" + ALIASES.getOrDefault(id.substring(7), id.substring(7));
@@ -39,24 +49,37 @@ final class PonderData {
         String dye = String.valueOf(color).toLowerCase(Locale.ROOT);
         dye = dye.substring(dye.lastIndexOf('.') + 1);
         if (!Arrays.asList(COLORS).contains(dye)) throw new IllegalArgumentException("Unknown Ponder color " + color);
-        return "create:" + switch (path) {
-            case "dyed_sails" -> dye + "_sail";
-            case "dyed_valve_handles" -> dye + "_valve_handle";
-            case "postboxes", "package_postboxes" -> dye + "_postbox";
-            case "table_cloths" -> dye + "_table_cloth";
-            case "nixie_tubes" -> "nixie_tube";
-            default -> throw new IllegalArgumentException("Unknown Ponder block family " + family);
-        };
+        switch (path) {
+            case "dyed_sails": return "create:" + dye + "_sail";
+            case "dyed_valve_handles": return "create:" + dye + "_valve_handle";
+            case "postboxes":
+            case "package_postboxes": return "create:" + dye + "_postbox";
+            case "table_cloths": return "create:" + dye + "_table_cloth";
+            case "nixie_tubes": return "create:nixie_tube";
+            default: throw new IllegalArgumentException("Unknown Ponder block family " + family);
+        }
     }
     static List<String> components(String path) {
         List<String> result = new ArrayList<>();
-        String suffix = switch (path) {
-            case "dyed_sails" -> "_sail";
-            case "dyed_valve_handles" -> "_valve_handle";
-            case "postboxes", "package_postboxes" -> "_postbox";
-            case "table_cloths" -> "_table_cloth";
-            default -> null;
-        };
+        String suffix;
+        switch (path) {
+            case "dyed_sails":
+                suffix = "_sail";
+                break;
+            case "dyed_valve_handles":
+                suffix = "_valve_handle";
+                break;
+            case "postboxes":
+            case "package_postboxes":
+                suffix = "_postbox";
+                break;
+            case "table_cloths":
+                suffix = "_table_cloth";
+                break;
+            default:
+                suffix = null;
+                break;
+        }
         if (suffix != null) for (String color : COLORS) result.add("create:" + color + suffix);
         else if (path.equals("nixie_tubes")) result.add("create:nixie_tube");
         else if (path.equals("white_sail") || path.equals("sail")) for (String color : COLORS) result.add("create:" + color + "_sail");
@@ -129,26 +152,80 @@ final class PonderData {
         if (path.equals("fern") || path.equals("grass")) { tag.setString("Name", "minecraft:tallgrass"); props.setString("type", path.equals("fern") ? "fern" : "tall_grass"); }
         if (path.equals("coarse_dirt")) { tag.setString("Name", "minecraft:dirt"); props.setString("variant", "coarse_dirt"); }
         switch (path) {
-            case "snow_block" -> tag.setString("Name", "minecraft:snow");
-            case "snow" -> tag.setString("Name", "minecraft:snow_layer");
-            case "chain" -> tag.setString("Name", "farmers_future_delight:iron_chain");
-            case "oak_wall_hanging_sign" -> tag.setString("Name", "minecraft:wall_sign");
-            case "redstone_torch", "redstone_wall_torch" -> tag.setString("Name", props.getString("lit").equals("false") ? "minecraft:unlit_redstone_torch" : "minecraft:redstone_torch");
-            case "redstone_lamp" -> { if (props.getString("lit").equals("true")) tag.setString("Name", "minecraft:lit_redstone_lamp"); }
-            case "repeater" -> tag.setString("Name", props.getString("powered").equals("true") ? "minecraft:powered_repeater" : "minecraft:unpowered_repeater");
-            case "comparator" -> tag.setString("Name", props.getString("powered").equals("true") ? "minecraft:powered_comparator" : "minecraft:unpowered_comparator");
-            case "wall_torch" -> tag.setString("Name", "minecraft:torch");
-            case "nether_portal" -> tag.setString("Name", "minecraft:portal");
-            case "note_block" -> tag.setString("Name", "minecraft:noteblock");
-            case "spawner" -> tag.setString("Name", "minecraft:mob_spawner");
-            case "oak_sign" -> tag.setString("Name", "minecraft:standing_sign");
-            case "oak_wall_sign" -> tag.setString("Name", "minecraft:wall_sign");
-            case "oak_trapdoor" -> tag.setString("Name", "minecraft:trapdoor");
-            case "birch_button", "dark_oak_button" -> tag.setString("Name", "minecraft:wooden_button");
-            case "cobblestone_slab" -> { tag.setString("Name", "minecraft:stone_slab"); props.setString("variant", "cobblestone"); props.setString("half", "top".equals(props.getString("type")) ? "top" : "bottom"); }
-            default -> { }
+            case "snow_block":
+                tag.setString("Name", "minecraft:snow");
+                break;
+            case "snow":
+                tag.setString("Name", "minecraft:snow_layer");
+                break;
+            case "chain":
+                tag.setString("Name", "farmers_future_delight:iron_chain");
+                break;
+            case "oak_wall_hanging_sign":
+                tag.setString("Name", "minecraft:wall_sign");
+                break;
+            case "redstone_torch":
+            case "redstone_wall_torch":
+                tag.setString("Name", props.getString("lit").equals("false") ? "minecraft:unlit_redstone_torch" : "minecraft:redstone_torch");
+                break;
+            case "redstone_lamp": {
+                if (props.getString("lit").equals("true")) tag.setString("Name", "minecraft:lit_redstone_lamp");
+                break;
+            }
+            case "repeater":
+                tag.setString("Name", props.getString("powered").equals("true") ? "minecraft:powered_repeater" : "minecraft:unpowered_repeater");
+                break;
+            case "comparator":
+                tag.setString("Name", props.getString("powered").equals("true") ? "minecraft:powered_comparator" : "minecraft:unpowered_comparator");
+                break;
+            case "wall_torch":
+                tag.setString("Name", "minecraft:torch");
+                break;
+            case "nether_portal":
+                tag.setString("Name", "minecraft:portal");
+                break;
+            case "note_block":
+                tag.setString("Name", "minecraft:noteblock");
+                break;
+            case "spawner":
+                tag.setString("Name", "minecraft:mob_spawner");
+                break;
+            case "oak_sign":
+                tag.setString("Name", "minecraft:standing_sign");
+                break;
+            case "oak_wall_sign":
+                tag.setString("Name", "minecraft:wall_sign");
+                break;
+            case "oak_trapdoor":
+                tag.setString("Name", "minecraft:trapdoor");
+                break;
+            case "birch_button":
+            case "dark_oak_button":
+                tag.setString("Name", "minecraft:wooden_button");
+                break;
+            case "smooth_stone_slab":
+                normalizeStoneSlab(tag, props, "stone");
+                break;
+            case "cobblestone_slab":
+                normalizeStoneSlab(tag, props, "cobblestone");
+                break;
+            default:
+                break;
         }
         tag.setTag("Properties", props);
+    }
+    private static void normalizeStoneSlab(NBTTagCompound tag, NBTTagCompound props, String variant) {
+        String type = props.getString("type");
+        props.removeTag("type");
+        props.setString("variant", variant);
+        if ("double".equals(type)) {
+            tag.setString("Name", "minecraft:double_stone_slab");
+            props.removeTag("half");
+            props.setString("seamless", Boolean.toString("stone".equals(variant)));
+        } else {
+            tag.setString("Name", "minecraft:stone_slab");
+            props.setString("half", "top".equals(type) ? "top" : "bottom");
+        }
     }
     @SuppressWarnings({"unchecked", "rawtypes"})
     static IBlockState property(IBlockState state, String name, Object value) {
@@ -177,8 +254,12 @@ final class PonderData {
         if (source.hasKey("Speed")) result.setFloat("KineticSpeed", source.getFloat("Speed"));
         String axis = properties.getString("axis");
         if (!axis.isEmpty()) result.setByte("KineticAxis", (byte) (axis.equals("x") ? 0 : axis.equals("y") ? 1 : 2));
-        if (state.getBlock() instanceof com.cogwork.cogworkbridge.kinetic.KineticBlock kinetic)
-            result.setByte("KineticAxis", (byte) kinetic.getAxis(state).ordinal());
+        Block kineticCandidate = state.getBlock();
+        if (kineticCandidate instanceof com.cogwork.cogworkbridge.kinetic.KineticBlock)
+            {
+                com.cogwork.cogworkbridge.kinetic.KineticBlock kinetic = (com.cogwork.cogworkbridge.kinetic.KineticBlock) kineticCandidate;
+                result.setByte("KineticAxis", (byte) kinetic.getAxis(state).ordinal());
+            }
         if (path.equals("belt")) {
             String facing = properties.getString("facing"), slope = properties.getString("slope"), part = properties.getString("part");
             result.setInteger("StepX", slope.equals("vertical") ? 0 : facing.equals("east") ? 1 : facing.equals("west") ? -1 : 0);
@@ -233,7 +314,7 @@ final class PonderData {
                 net.minecraft.util.math.Vec3d start = modernVec(starts.getCompoundTagAt(0)).add(offset), end = modernVec(starts.getCompoundTagAt(1)).add(offset);
                 net.minecraft.util.math.Vec3d axis1 = modernVec(axes.getCompoundTagAt(0)).normalize(), axis2 = modernVec(axes.getCompoundTagAt(1)).normalize();
                 double handle = curveHandle(start, end, axis1, axis2);
-                var curve = new com.cogwork.cogworkbridge.content.trains.track.TrackCurve(first, second, start, end, start.add(axis1.scale(handle)), end.add(axis2.scale(handle)), 1);
+                TrackCurve curve = new com.cogwork.cogworkbridge.content.trains.track.TrackCurve(first, second, start, end, start.add(axis1.scale(handle)), end.add(axis2.scale(handle)), 1);
                 curves.appendTag(curve.write());
             }
             result.setTag("Curves", curves);
@@ -316,8 +397,14 @@ final class PonderData {
                 nbt.setInteger("Target", target < 0 || phase != 1 && phase != 3 ? -1 : target + (phase == 3 ? inputs : 0));
             }
         }
-        if (path.equals("belt") && nbt.hasKey("Casing", 8)) nbt.setByte("Casing", (byte) switch (nbt.getString("Casing").toLowerCase(Locale.ROOT)) { case "andesite" -> 1; case "brass" -> 2; default -> 0; });
-        if (path.equals("track_signal") && nbt.hasKey("State", 8)) nbt.setInteger("SignalState", switch (nbt.getString("State")) { case "GREEN" -> 2; case "RED" -> 1; default -> 0; });
+        if (path.equals("belt") && nbt.hasKey("Casing", 8)) {
+            String casing = nbt.getString("Casing").toLowerCase(Locale.ROOT);
+            nbt.setByte("Casing", (byte) (casing.equals("andesite") ? 1 : casing.equals("brass") ? 2 : 0));
+        }
+        if (path.equals("track_signal") && nbt.hasKey("State", 8)) {
+            String signal = nbt.getString("State");
+            nbt.setInteger("SignalState", signal.equals("GREEN") ? 2 : signal.equals("RED") ? 1 : 0);
+        }
         if (path.equals("factory_gauge")) {
             NBTTagList panels = new NBTTagList();
             boolean modern = false;
@@ -374,8 +461,14 @@ final class PonderData {
             point.setInteger("Side", net.minecraft.util.EnumFacing.DOWN.getIndex());
             if (!target.getBlock().getRegistryName().getPath().contains("funnel")) continue;
             for (IProperty<?> property : target.getPropertyKeys())
-                if (property.getName().equals("facing") && target.getValue(property) instanceof net.minecraft.util.EnumFacing facing)
-                    point.setInteger("Side", facing.getOpposite().getIndex());
+                {
+                    Object facingCandidate;
+                    if (property.getName().equals("facing") && (facingCandidate = target.getValue(property)) instanceof net.minecraft.util.EnumFacing)
+                    {
+                        net.minecraft.util.EnumFacing facing = (net.minecraft.util.EnumFacing) facingCandidate;
+                        point.setInteger("Side", facing.getOpposite().getIndex());
+                    }
+                }
         }
     }
     private static void applyVisualNbt(NBTTagCompound tag, String path, String property, Object value) {
@@ -450,7 +543,8 @@ final class PonderData {
         if (property.equals("shape") && access.hasField("doubled")) access.assign("doubled", text.equals("double"));
         if (property.equals("powered") && access.hasField("input")) access.assign("input", PonderValues.truth(value));
         if (property.equals("powered") && access.hasField("sounding")) access.assign("sounding", PonderValues.truth(value));
-        if (property.startsWith("sticky_") && tile instanceof com.cogwork.cogworkbridge.content.contraptions.chassis.ChassisTileEntity chassis) {
+        if (property.startsWith("sticky_") && tile instanceof com.cogwork.cogworkbridge.content.contraptions.chassis.ChassisTileEntity) {
+            com.cogwork.cogworkbridge.content.contraptions.chassis.ChassisTileEntity chassis = (com.cogwork.cogworkbridge.content.contraptions.chassis.ChassisTileEntity) tile;
             String face = property.substring(7);
             net.minecraft.util.EnumFacing.Axis axis = tile.getWorld().getBlockState(tile.getPos()).getValue(com.cogwork.cogworkbridge.kinetic.KineticBlock.AXIS);
             net.minecraft.util.EnumFacing side = face.equals("top") || face.equals("bottom")
@@ -466,7 +560,10 @@ final class PonderData {
         if (property.equals("assembling") && access.hasField("assembling")) access.assign("assembling", PonderValues.truth(value));
         if (property.equals("receiver") && access.hasField("receiver")) access.assign("receiver", PonderValues.truth(value));
         if (property.equals("powering") && access.hasField("output")) access.assign("output", PonderValues.truth(value));
-        if (property.equals("size") && access.hasField("size")) access.assign("size", switch (String.valueOf(value)) { case "small" -> 0; case "medium" -> 1; default -> 2; });
+        if (property.equals("size") && access.hasField("size")) {
+            String size = String.valueOf(value);
+            access.assign("size", size.equals("small") ? 0 : size.equals("medium") ? 1 : 2);
+        }
         tile.getWorld().markBlockRangeForRenderUpdate(tile.getPos(), tile.getPos());
     }
     static Object visualValue(TileEntity tile, String property) {
@@ -486,9 +583,18 @@ final class PonderData {
     }
     private static void copy(NBTTagCompound tag, String source, String target) { if (tag.hasKey(source)) tag.setTag(target, tag.getTag(source).copy()); }
     static BlockPos modernPos(NBTBase value) {
-        if (value instanceof NBTTagIntArray array && array.getIntArray().length >= 3) { int[] p = array.getIntArray(); return new BlockPos(p[0], p[1], p[2]); }
-        if (value instanceof NBTTagCompound tag) return new BlockPos(tag.getInteger("X"), tag.getInteger("Y"), tag.getInteger("Z"));
-        if (value instanceof NBTTagList list && list.tagCount() >= 3) return new BlockPos(list.getIntAt(0), list.getIntAt(1), list.getIntAt(2));
+        if (value instanceof NBTTagIntArray && ((NBTTagIntArray) value).getIntArray().length >= 3) {
+            NBTTagIntArray array = (NBTTagIntArray) value;
+            int[] p = array.getIntArray(); return new BlockPos(p[0], p[1], p[2]);
+        }
+        if (value instanceof NBTTagCompound) {
+            NBTTagCompound tag = (NBTTagCompound) value;
+            return new BlockPos(tag.getInteger("X"), tag.getInteger("Y"), tag.getInteger("Z"));
+        }
+        if (value instanceof NBTTagList && ((NBTTagList) value).tagCount() >= 3) {
+            NBTTagList list = (NBTTagList) value;
+            return new BlockPos(list.getIntAt(0), list.getIntAt(1), list.getIntAt(2));
+        }
         return BlockPos.ORIGIN;
     }
     private static BlockPos nestedPos(NBTTagCompound value) { return modernPos(value.hasKey("Pos") ? value.getTag("Pos") : value); }
@@ -499,8 +605,8 @@ final class PonderData {
     /** Same circular-arc handle construction used by upstream BezierConnection. */
     private static double curveHandle(net.minecraft.util.math.Vec3d start, net.minecraft.util.math.Vec3d end,
                                       net.minecraft.util.math.Vec3d first, net.minecraft.util.math.Vec3d second) {
-        var up = new net.minecraft.util.math.Vec3d(0, 1, 0);
-        var cross1 = first.crossProduct(up); var cross2 = second.crossProduct(up);
+        Vec3d up = new net.minecraft.util.math.Vec3d(0, 1, 0);
+        Vec3d cross1 = first.crossProduct(up); Vec3d cross2 = second.crossProduct(up);
         double full = Math.PI * 2;
         double angle = (Math.atan2(-second.z, -second.x) - Math.atan2(first.z, first.x) + full) % full;
         angle = Math.min(angle, full - angle);
@@ -525,8 +631,12 @@ final class PonderData {
         return new double[]{(x * b.z - z * b.x) / determinant, (x * a.z - z * a.x) / determinant};
     }
     static void convertNested(NBTBase value) {
-        if (value instanceof NBTTagList list) for (int i = 0; i < list.tagCount(); i++) convertNested(list.get(i));
-        if (!(value instanceof NBTTagCompound tag)) return;
+        if (value instanceof NBTTagList) {
+            NBTTagList list = (NBTTagList) value;
+            for (int i = 0; i < list.tagCount(); i++) convertNested(list.get(i));
+        }
+        if (!(value instanceof NBTTagCompound)) return;
+        NBTTagCompound tag = (NBTTagCompound) value;
         if (tag.hasKey("id", 8) && (tag.hasKey("count") || tag.hasKey("Count"))) {
             ItemStack stack = item(tag.getString("id"));
             if (!stack.isEmpty()) {

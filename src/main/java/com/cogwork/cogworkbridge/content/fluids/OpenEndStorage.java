@@ -196,7 +196,10 @@ final class OpenEndStorage {
     }
 
     static void reactWithWorld(IFluidHandler handler, FluidStack incoming) {
-        if (handler instanceof OpenEndStorage.OpenEnd end) end.react(incoming);
+        if (handler instanceof OpenEndStorage.OpenEnd) {
+            OpenEndStorage.OpenEnd end = (OpenEndStorage.OpenEnd) handler;
+            end.react(incoming);
+        }
     }
 
     private final class OpenEnd implements IFluidHandler {
@@ -302,8 +305,10 @@ final class OpenEndStorage {
             if (world == null || !world.isBlockLoaded(target)) return null;
             IBlockState state = world.getBlockState(target);
             Block block = state.getBlock();
+            TileEntity hiveCandidate;
             if (block instanceof xy177.farmersfuturedelight.common.block.BlockBeehive
-                    && world.getTileEntity(target) instanceof xy177.farmersfuturedelight.common.tile.TileEntityBeehive hive) {
+                    && (hiveCandidate = world.getTileEntity(target)) instanceof xy177.farmersfuturedelight.common.tile.TileEntityBeehive) {
+                        xy177.farmersfuturedelight.common.tile.TileEntityBeehive hive = (xy177.farmersfuturedelight.common.tile.TileEntityBeehive) hiveCandidate;
                 net.minecraftforge.fluids.Fluid honey = net.minecraftforge.fluids.FluidRegistry.getFluid("honey");
                 if (honey == null || hive.getHoneyLevel() < 5) return null;
                 if (drain) {
@@ -317,7 +322,8 @@ final class OpenEndStorage {
                 if (drain && !world.setBlockState(target, state.withProperty(BlockCauldron.LEVEL, 0), 3)) return null;
                 return new FluidStack(FluidRegistry.WATER, BUCKET);
             }
-            if (block instanceof IFluidBlock fluidBlock) {
+            if (block instanceof IFluidBlock) {
+                IFluidBlock fluidBlock = (IFluidBlock) block;
                 return fluidBlock.canDrain(world, target) ? fluidBlock.drain(world, target, drain) : null;
             }
             Fluid fluid = WorldFluidHelper.fluidOf(state);

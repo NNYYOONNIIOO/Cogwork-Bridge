@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.kinetics.placement;
 
+import com.cogwork.cogworkbridge.util.MoreCollectors;
+import java.util.Objects;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import com.cogwork.cogworkbridge.content.kinetics.shaft.ShaftBlock;
 import com.cogwork.cogworkbridge.content.kinetics.cogwheel.CogwheelBlock;
@@ -32,9 +34,11 @@ public final class KineticPlacementRules {
         BlockPos target = replaceClicked ? clickedPos : clickedPos.offset(face);
         EnumFacing.Axis axis = placementAxis(world, target, face, player, placed);
         boolean assisted = false;
+        Block sourceShaftCandidate;
         if (!player.isSneaking()
                 && (placed instanceof ShaftBlock || placed instanceof CogwheelBlock)
-                && clickedState.getBlock() instanceof ShaftBlock sourceShaft) {
+                && (sourceShaftCandidate = clickedState.getBlock()) instanceof ShaftBlock) {
+                    ShaftBlock sourceShaft = (ShaftBlock) sourceShaftCandidate;
             axis = sourceShaft.getAxis(clickedState);
             EnumFacing direction = face.getAxis() == axis ? face
                     : directionTowardHit(axis, hitX, hitY, hitZ);
@@ -49,25 +53,41 @@ public final class KineticPlacementRules {
             if (extension == null) {
                 return new KineticPlacementPlan(target, axis, false, true, null);
             }
-        } else if (!player.isSneaking() && placed instanceof CogwheelBlock cog
-                && clickedState.getBlock() instanceof CogwheelBlock sourceCog) {
+        } else {
+            Block sourceCogCandidate;
+            if (!player.isSneaking() && placed instanceof CogwheelBlock
+                && (sourceCogCandidate = clickedState.getBlock()) instanceof CogwheelBlock) {
+                    CogwheelBlock cog = (CogwheelBlock) placed;
+                    CogwheelBlock sourceCog = (CogwheelBlock) sourceCogCandidate;
             return planCogwheel(world, clickedPos, face, hitX, hitY, hitZ,
                     player, hand, cog, sourceCog);
-        } else if (!player.isSneaking() && placed instanceof CogwheelBlock cog
-                && clickedState.getBlock() instanceof MechanicalMixerBlock mixer
-                && face.getAxis() != mixer.getAxis(clickedState)) {
+        } else {
+            Block mixerCandidate;
+            if (!player.isSneaking() && placed instanceof CogwheelBlock
+                && (mixerCandidate = clickedState.getBlock()) instanceof MechanicalMixerBlock
+                && face.getAxis() != ((MechanicalMixerBlock) mixerCandidate).getAxis(clickedState)) {
+                    CogwheelBlock cog = (CogwheelBlock) placed;
+                    MechanicalMixerBlock mixer = (MechanicalMixerBlock) mixerCandidate;
             return planIntegratedCogwheel(world, clickedPos, face, hitX, hitY,
                     hitZ, player, hand, cog, mixer.getAxis(clickedState));
-        } else if (!player.isSneaking() && placed instanceof CogwheelBlock cog
-                && clickedState.getBlock() instanceof MillstoneBlock millstone
-                && face.getAxis() != millstone.getAxis(clickedState)) {
+        } else {
+            Block millstoneCandidate;
+            if (!player.isSneaking() && placed instanceof CogwheelBlock
+                && (millstoneCandidate = clickedState.getBlock()) instanceof MillstoneBlock
+                && face.getAxis() != ((MillstoneBlock) millstoneCandidate).getAxis(clickedState)) {
+                    CogwheelBlock cog = (CogwheelBlock) placed;
+                    MillstoneBlock millstone = (MillstoneBlock) millstoneCandidate;
             return planIntegratedCogwheel(world, clickedPos, face, hitX, hitY,
                     hitZ, player, hand, cog, millstone.getAxis(clickedState));
+        }
+        }
+        }
         }
 
         boolean valid = canPlace(world, target, face, player, stack, placed, axis);
         IBlockState previewState = null;
-        if (valid && placed instanceof KineticBlock kinetic) {
+        if (valid && placed instanceof KineticBlock) {
+            KineticBlock kinetic = (KineticBlock) placed;
             if (assisted) {
                 KineticPlacementContext.setForcedAxis(axis);
             }
@@ -79,8 +99,8 @@ public final class KineticPlacementRules {
                     axis = kinetic.getAxis(previewState);
                 }
                 valid = previewState != null
-                        && (!(placed instanceof CogwheelBlock cog)
-                            || validCogwheelPosition(world, target, axis, cog.isLarge()))
+                        && (!(placed instanceof CogwheelBlock)
+                            || validCogwheelPosition(world, target, axis, ((CogwheelBlock) placed).isLarge()))
                         && canPlace(world, target, face, player, stack, placed, axis);
             } finally {
                 if (assisted) {
@@ -108,10 +128,11 @@ public final class KineticPlacementRules {
                 return canPlace(world, nextPos, face, player, stack, placed, axis)
                         ? nextPos : null;
             }
-            if (!(next.getBlock() instanceof KineticBlock kinetic)
+            Block kineticCandidate = next.getBlock();
+            if (!(kineticCandidate instanceof KineticBlock)
                     || !(next.getBlock() instanceof ShaftBlock
                     || next.getBlock() instanceof CogwheelBlock)
-                    || kinetic.getAxis(next) != axis) {
+                    || ((KineticBlock) kineticCandidate).getAxis(next) != axis) {
                 return null;
             }
             cursor = nextPos;
@@ -143,7 +164,7 @@ public final class KineticPlacementRules {
                         direction.getAxis()));
             }
         } else {
-            EnumFacing closest = around.getFirst();
+            EnumFacing closest = around.get(0);
             for (EnumFacing direction : around) {
                 if (direction.getAxis() != closest.getAxis()) {
                     candidates.add(new PlacementCandidate(
@@ -189,7 +210,7 @@ public final class KineticPlacementRules {
         }
 
         if (selected == null) {
-            PlacementCandidate fallback = candidates.getFirst();
+            PlacementCandidate fallback = candidates.get(0);
             return new KineticPlacementPlan(fallback.pos(), fallback.axis(),
                     false, true, null);
         }
@@ -214,8 +235,8 @@ public final class KineticPlacementRules {
                 && world.getBlockState(pos).getBlock().isReplaceable(world, pos)
                 && player.canPlayerEdit(pos, face, stack)
                 && placed.canPlaceBlockAt(world, pos)
-                && (!(placed instanceof CogwheelBlock cog)
-                    || validCogwheelPosition(world, pos, axis, cog.isLarge()))
+                && (!(placed instanceof CogwheelBlock)
+                    || validCogwheelPosition(world, pos, axis, ((CogwheelBlock) placed).isLarge()))
                 && world.mayPlace(placed, pos, false, face, player);
     }
 
@@ -229,20 +250,29 @@ public final class KineticPlacementRules {
         }
         EnumFacing preferredFacing = KineticBlock.getPreferredShaftFacing(world, pos);
         EnumFacing.Axis preferred = preferredFacing == null ? null : preferredFacing.getAxis();
-        if (placed instanceof CogwheelBlock cog) {
+        if (placed instanceof CogwheelBlock) {
+            CogwheelBlock cog = (CogwheelBlock) placed;
             IBlockState below = world.getBlockState(pos.down());
-            if (cog.isLarge() && below.getBlock() instanceof SpeedControllerBlock controller) {
+            Block controllerCandidate;
+            if (cog.isLarge() && (controllerCandidate = below.getBlock()) instanceof SpeedControllerBlock) {
+                SpeedControllerBlock controller = (SpeedControllerBlock) controllerCandidate;
                 return controller.getAxis(below) == EnumFacing.Axis.X
                         ? EnumFacing.Axis.Z : EnumFacing.Axis.X;
             }
             IBlockState against = world.getBlockState(pos.offset(face.getOpposite()));
-            if (against.getBlock() instanceof CogwheelBlock neighbor && !neighbor.isLarge()) {
+            Block neighborCandidate = against.getBlock();
+            if (neighborCandidate instanceof CogwheelBlock && !((CogwheelBlock) neighborCandidate).isLarge()) {
+                CogwheelBlock neighbor = (CogwheelBlock) neighborCandidate;
                 return neighbor.getAxis(against);
             }
-            if (against.getBlock() instanceof MechanicalMixerBlock mixer) {
+            Block mixerCandidate2 = against.getBlock();
+            if (mixerCandidate2 instanceof MechanicalMixerBlock) {
+                MechanicalMixerBlock mixer = (MechanicalMixerBlock) mixerCandidate2;
                 return mixer.getAxis(against);
             }
-            if (against.getBlock() instanceof MillstoneBlock millstone) {
+            Block millstoneCandidate2 = against.getBlock();
+            if (millstoneCandidate2 instanceof MillstoneBlock) {
+                MillstoneBlock millstone = (MillstoneBlock) millstoneCandidate2;
                 return millstone.getAxis(against);
             }
             return preferred != null ? preferred : viewAxis;
@@ -264,17 +294,27 @@ public final class KineticPlacementRules {
             IBlockState neighbor = world.getBlockState(neighborPos);
             boolean neighborIsLarge;
             EnumFacing.Axis neighborAxis;
-            if (neighbor.getBlock() instanceof CogwheelBlock cog) {
+            Block cogCandidate = neighbor.getBlock();
+            if (cogCandidate instanceof CogwheelBlock) {
+                CogwheelBlock cog = (CogwheelBlock) cogCandidate;
                 neighborIsLarge = cog.isLarge();
                 neighborAxis = cog.getAxis(neighbor);
-            } else if (neighbor.getBlock() instanceof MechanicalMixerBlock mixer) {
+            } else {
+                Block mixerCandidate3 = neighbor.getBlock();
+                if (mixerCandidate3 instanceof MechanicalMixerBlock) {
+                MechanicalMixerBlock mixer = (MechanicalMixerBlock) mixerCandidate3;
                 neighborIsLarge = false;
                 neighborAxis = mixer.getAxis(neighbor);
-            } else if (neighbor.getBlock() instanceof MillstoneBlock millstone) {
+            } else {
+                Block millstoneCandidate3 = neighbor.getBlock();
+                if (millstoneCandidate3 instanceof MillstoneBlock) {
+                MillstoneBlock millstone = (MillstoneBlock) millstoneCandidate3;
                 neighborIsLarge = false;
                 neighborAxis = millstone.getAxis(neighbor);
             } else {
                 continue;
+            }
+            }
             }
             if (direction.getAxis() == neighborAxis) {
                 continue;
@@ -292,16 +332,25 @@ public final class KineticPlacementRules {
                 .filter(direction -> direction.getAxis() != excluded)
                 .sorted(java.util.Comparator.comparingDouble(direction ->
                         hitDistance(direction, hitX, hitY, hitZ)))
-                .toList();
+                .collect(MoreCollectors.toUnmodifiableList());
     }
 
     private static double hitDistance(EnumFacing direction,
                                       float hitX, float hitY, float hitZ) {
-        double coordinate = switch (direction.getAxis()) {
-            case X -> hitX;
-            case Y -> hitY;
-            case Z -> hitZ;
-        };
+        double coordinate;
+        switch (direction.getAxis()) {
+            case X:
+                coordinate = hitX;
+                break;
+            case Y:
+                coordinate = hitY;
+                break;
+            case Z:
+                coordinate = hitZ;
+                break;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
         return direction.getAxisDirection() == EnumFacing.AxisDirection.NEGATIVE
                 ? coordinate : 1.0D - coordinate;
     }
@@ -316,17 +365,56 @@ public final class KineticPlacementRules {
 
     private static EnumFacing directionTowardHit(EnumFacing.Axis axis,
                                                   float hitX, float hitY, float hitZ) {
-        double coordinate = switch (axis) {
-            case X -> hitX;
-            case Y -> hitY;
-            case Z -> hitZ;
-        };
+        double coordinate;
+        switch (axis) {
+            case X:
+                coordinate = hitX;
+                break;
+            case Y:
+                coordinate = hitY;
+                break;
+            case Z:
+                coordinate = hitZ;
+                break;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
         EnumFacing negative = EnumFacing.getFacingFromAxis(
                 EnumFacing.AxisDirection.NEGATIVE, axis);
         EnumFacing positive = negative.getOpposite();
         return coordinate <= 0.5D ? negative : positive;
     }
 
-    private record PlacementCandidate(BlockPos pos, EnumFacing.Axis axis) {
+    private static final class PlacementCandidate {
+        private final BlockPos pos;
+        private final EnumFacing.Axis axis;
+
+        private PlacementCandidate(BlockPos pos, EnumFacing.Axis axis) {
+            this.pos = pos;
+            this.axis = axis;
+        }
+
+        public BlockPos pos() { return pos; }
+        public EnumFacing.Axis axis() { return axis; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof PlacementCandidate)) return false;
+            PlacementCandidate other = (PlacementCandidate) obj;
+            return Objects.equals(pos, other.pos)
+                    && Objects.equals(axis, other.axis);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(pos);
+            return 31 * result + Objects.hashCode(axis);
+        }
+
+        @Override
+        public String toString() {
+            return "PlacementCandidate[pos=" + pos + ", axis=" + axis + "]";
+        }
     }
 }

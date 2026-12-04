@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.kinetics.deployer;
 
+import com.google.common.collect.ImmutableList;
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
 import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 import com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes;
 import com.cogwork.cogworkbridge.content.processing.AssemblyLineRecipes;
@@ -16,10 +18,10 @@ public final class DeployerTransportRecipes {
     private DeployerTransportRecipes() { }
 
     public static ItemStack result(ItemStack input, ItemStack held) {
-        var assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.DEPLOY, input, held, null);
+        ScriptedAssemblyRecipes.Match assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.DEPLOY, input, held, null);
         if (assembly != null) return assembly.result(null);
         if (ScriptedAssemblyRecipes.inProgress(input)) return ItemStack.EMPTY;
-        var recipe = findUpstream(input, held);
+        UpstreamProcessingRecipes.Recipe recipe = findUpstream(input, held);
         if (recipe != null) return recipe.outputs().get(0).stack().copy();
         ItemStack result = builtinResult(input, held);
         boolean application = com.cogwork.cogworkbridge.content.processing.casing.CasingApplication.isStripped(input)
@@ -57,9 +59,9 @@ public final class DeployerTransportRecipes {
     }
 
     static boolean consumesHeld(ItemStack input, ItemStack held) {
-        var assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.DEPLOY, input, held, null);
+        ScriptedAssemblyRecipes.Match assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.DEPLOY, input, held, null);
         if (assembly != null) return !assembly.step().keepHeld();
-        var custom = findUpstream(input, held);
+        UpstreamProcessingRecipes.Recipe custom = findUpstream(input, held);
         if (custom != null) return !custom.keepHeld();
         if (isPolishing(input, held)) return false;
         if (com.cogwork.cogworkbridge.content.trains.track.TrackAssemblySequence.isDeployStep(input, held)) return true;
@@ -74,7 +76,7 @@ public final class DeployerTransportRecipes {
     }
 
     private static com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.Recipe findUpstream(ItemStack input, ItemStack held) {
-        var recipe = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("deploying", input, held);
+        UpstreamProcessingRecipes.Recipe recipe = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("deploying", input, held);
         return recipe != null ? recipe : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("item_application", input, held);
     }
 
@@ -88,11 +90,11 @@ public final class DeployerTransportRecipes {
     }
 
     static java.util.List<ItemStack> finish(ItemStack input, ItemStack held, java.util.Random random) {
-        var assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.DEPLOY, input, held, null);
-        if (assembly != null) return java.util.List.of(assembly.result(random));
+        ScriptedAssemblyRecipes.Match assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.DEPLOY, input, held, null);
+        if (assembly != null) return ImmutableList.of(assembly.result(random));
         ItemStack result = result(input, held);
         if (result.isEmpty()) return java.util.Collections.emptyList();
-        var upstream = findUpstream(input, held);
+        UpstreamProcessingRecipes.Recipe upstream = findUpstream(input, held);
         if (upstream != null) return upstream.roll(random);
         if (com.cogwork.cogworkbridge.content.trains.track.TrackAssemblySequence.isDeployStep(input, held))
             return java.util.Collections.singletonList(result);

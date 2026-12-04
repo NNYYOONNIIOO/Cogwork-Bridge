@@ -80,32 +80,36 @@ public final class FanAirParticle extends Particle {
         } else {
             setParticleTextureIndex(7 - rand.nextInt(3));
             switch (medium) {
-                case SPLASHING -> {
+                case SPLASHING: {
                     setMixedColor(0x4499FF, 0x2277FF);
                     setAlphaF(1.0F);
                     if (rand.nextInt(32) == 0) extra(EnumParticleTypes.WATER_SPLASH, motion * 0.125D);
                     if (rand.nextInt(32) == 0) extra(EnumParticleTypes.WATER_BUBBLE, motion * 0.125D);
+                    break;
                 }
-                case BLASTING -> {
+                case BLASTING: {
                     setMixedColor(0xFF4400, 0xFF8855);
                     setAlphaF(0.5F);
                     if (rand.nextInt(32) == 0) extra(EnumParticleTypes.FLAME, motion * 0.25D);
                     if (rand.nextInt(16) == 0) extra(EnumParticleTypes.LAVA, motion * 0.25D);
+                    break;
                 }
-                case SMOKING -> {
+                case SMOKING: {
                     setMixedColor(0x000000, 0x555555);
                     setAlphaF(1.0F);
                     if (rand.nextInt(32) == 0) extra(EnumParticleTypes.SMOKE_NORMAL, motion * 0.125D);
                     if (rand.nextInt(32) == 0) extra(EnumParticleTypes.SMOKE_LARGE, motion * 0.125D);
+                    break;
                 }
-                case HAUNTING -> {
+                case HAUNTING: {
                     setMixedColor(0x000000, 0x126568);
                     setAlphaF(1.0F);
                     if (rand.nextInt(128) == 0)
                         xy177.farmersfuturedelight.FarmerFutureDelight.proxy.spawnSoulFlameParticle(world, posX, posY, posZ);
                     if (rand.nextInt(32) == 0) extra(EnumParticleTypes.SMOKE_NORMAL, motion * .125D);
+                    break;
                 }
-                default -> { }
+                default: break;
             }
         }
         move(facing.getXOffset() * motion, facing.getYOffset() * motion, facing.getZOffset() * motion);

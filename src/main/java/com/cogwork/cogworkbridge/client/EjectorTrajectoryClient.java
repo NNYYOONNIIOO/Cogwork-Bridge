@@ -28,8 +28,63 @@ import net.minecraftforge.fml.relauncher.Side;
 public final class EjectorTrajectoryClient {
     private EjectorTrajectoryClient() { }
 
-    private record Preview(BlockPos origin, BlockPos target, EnumFacing facing,
-                           EjectorTileEntity.LaunchTrajectory trajectory, boolean valid) { }
+    private static final class Preview {
+        private final BlockPos origin;
+        private final BlockPos target;
+        private final EnumFacing facing;
+        private final EjectorTileEntity.LaunchTrajectory trajectory;
+        private final boolean valid;
+
+        private Preview(
+                BlockPos origin,
+                BlockPos target,
+                EnumFacing facing,
+                EjectorTileEntity.LaunchTrajectory trajectory,
+                boolean valid) {
+            this.origin = origin;
+            this.target = target;
+            this.facing = facing;
+            this.trajectory = trajectory;
+            this.valid = valid;
+        }
+
+        public BlockPos origin() { return origin; }
+        public BlockPos target() { return target; }
+        public EnumFacing facing() { return facing; }
+        public EjectorTileEntity.LaunchTrajectory trajectory() { return trajectory; }
+        public boolean valid() { return valid; }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Preview)) return false;
+            Preview that = (Preview) other;
+            return java.util.Objects.equals(origin, that.origin)
+                    && java.util.Objects.equals(target, that.target)
+                    && java.util.Objects.equals(facing, that.facing)
+                    && java.util.Objects.equals(trajectory, that.trajectory)
+                    && valid == that.valid;
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = java.util.Objects.hashCode(origin);
+            hash = 31 * hash + java.util.Objects.hashCode(target);
+            hash = 31 * hash + java.util.Objects.hashCode(facing);
+            hash = 31 * hash + java.util.Objects.hashCode(trajectory);
+            hash = 31 * hash + Boolean.hashCode(valid);
+            return hash;
+        }
+
+        @Override
+        public String toString() {
+            return "Preview[origin=" + origin
+                    + ", target=" + target
+                    + ", facing=" + facing
+                    + ", trajectory=" + trajectory
+                    + ", valid=" + valid + ']';
+        }
+    }
 
     private static Preview preview(Minecraft mc) {
         if (mc.world == null || mc.player == null || mc.currentScreen != null) return null;
@@ -40,8 +95,9 @@ public final class EjectorTrajectoryClient {
             ItemStack held = mc.player.getHeldItem(hand);
             if (held.getItem() == AllItems.WRENCH) {
                 TileEntity tile = mc.world.getTileEntity(selected);
-                if (tile instanceof EjectorTileEntity ejector
+                if (tile instanceof EjectorTileEntity
                         && mc.world.getBlockState(selected).getBlock() instanceof EjectorBlock) {
+                            EjectorTileEntity ejector = (EjectorTileEntity) tile;
                     EnumFacing facing = mc.world.getBlockState(selected).getValue(EjectorBlock.FACING);
                     return new Preview(selected, ejector.targetPosition(), facing, ejector.trajectory(), true);
                 }

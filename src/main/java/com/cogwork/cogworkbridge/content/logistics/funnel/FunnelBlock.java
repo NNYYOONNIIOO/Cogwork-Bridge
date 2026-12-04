@@ -67,8 +67,12 @@ public final class FunnelBlock extends BlockContainer {
         return getDefaultState().withProperty(FACING, side);
     }
     @Override public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack stack) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof FunnelTileEntity funnel)
-            funnel.setExtracting(!placer.isSneaking());
+        TileEntity funnelCandidate;
+        if (!world.isRemote && (funnelCandidate = world.getTileEntity(pos)) instanceof FunnelTileEntity)
+            {
+                FunnelTileEntity funnel = (FunnelTileEntity) funnelCandidate;
+                funnel.setExtracting(!placer.isSneaking());
+            }
     }
     @Override public IBlockState withRotation(IBlockState state, Rotation rotation) {
         return state.withProperty(FACING, rotation.rotate(state.getValue(FACING)));
@@ -77,17 +81,18 @@ public final class FunnelBlock extends BlockContainer {
         return state.withProperty(FACING, mirror.mirror(state.getValue(FACING)));
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        if (!(state instanceof IExtendedBlockState extended)) return state;
+        if (!(state instanceof IExtendedBlockState)) return state;
+        IExtendedBlockState extended = (IExtendedBlockState) state;
         TileEntity tile = world.getTileEntity(pos);
-        boolean extracting = !(tile instanceof FunnelTileEntity funnel) || funnel.isExtracting();
-        boolean powered = tile instanceof FunnelTileEntity funnel && funnel.isPowered();
+        boolean extracting = !(tile instanceof FunnelTileEntity) || ((FunnelTileEntity) tile).isExtracting();
+        boolean powered = tile instanceof FunnelTileEntity && ((FunnelTileEntity) tile).isPowered();
         EnumFacing face = state.getValue(FACING);
         TileEntity surface = world.getTileEntity(pos.down());
         if (face.getAxis().isHorizontal() && (surface instanceof BeltTileEntity || surface instanceof DepotTileEntity)) {
-            EnumFacing.Axis pathAxis = surface instanceof BeltTileEntity belt
-                    ? (belt.step().getX() == 0 ? EnumFacing.Axis.Z : EnumFacing.Axis.X) : EnumFacing.Axis.Y;
+            EnumFacing.Axis pathAxis = surface instanceof BeltTileEntity
+                    ? (((BeltTileEntity) surface).step().getX() == 0 ? EnumFacing.Axis.Z : EnumFacing.Axis.X) : EnumFacing.Axis.Y;
             String shape = face.getAxis() == pathAxis
-                    ? tile instanceof FunnelTileEntity funnel && funnel.isExtended() ? "extended" : "retracted"
+                    ? tile instanceof FunnelTileEntity && ((FunnelTileEntity) tile).isExtended() ? "extended" : "retracted"
                     : extracting ? "pushing" : "pulling";
             return extended.withProperty(MODEL, "belt_" + shape + "_" + (powered ? "powered" : "unpowered"));
         }
@@ -130,7 +135,9 @@ public final class FunnelBlock extends BlockContainer {
     }
 
     private static boolean isAlignedBelt(IBlockAccess world, BlockPos pos, EnumFacing facing) {
-        if (!facing.getAxis().isHorizontal() || !(world.getTileEntity(pos.down()) instanceof BeltTileEntity belt)) return false;
+        TileEntity beltCandidate;
+        if (!facing.getAxis().isHorizontal() || !((beltCandidate = world.getTileEntity(pos.down())) instanceof BeltTileEntity)) return false;
+        BeltTileEntity belt = (BeltTileEntity) beltCandidate;
         BlockPos step = belt.step();
         return (step.getX() != 0 ? EnumFacing.Axis.X : step.getZ() != 0 ? EnumFacing.Axis.Z : EnumFacing.Axis.Y)
                 == facing.getAxis();
@@ -141,7 +148,8 @@ public final class FunnelBlock extends BlockContainer {
         List<AxisAlignedBB> boxes = new ArrayList<>(6);
         if (isAlignedBelt(world, pos, facing)) {
             boxes.add(box16(2, -2, 14, 14, 14, 18));
-            boolean extended = world.getTileEntity(pos) instanceof FunnelTileEntity funnel && funnel.isExtended();
+            TileEntity funnelCandidate2;
+            boolean extended = (funnelCandidate2 = world.getTileEntity(pos)) instanceof FunnelTileEntity && ((FunnelTileEntity) funnelCandidate2).isExtended();
             if (extended) {
                 boxes.add(box16(3, -4, 10, 13, 13, 14));
                 boxes.add(box16(2, -4, 6, 14, 14, 10));
@@ -173,13 +181,18 @@ public final class FunnelBlock extends BlockContainer {
     }
 
     private static AxisAlignedBB itemCollisionShape(EnumFacing facing) {
-        return switch (facing) {
-            case NORTH -> box16(0, 0, 0, 16, 16, 4);
-            case SOUTH -> box16(0, 0, 12, 16, 16, 16);
-            case WEST -> box16(0, 0, 0, 4, 16, 16);
-            case EAST -> box16(12, 0, 0, 16, 16, 16);
-            default -> FULL_BLOCK_AABB;
-        };
+        switch (facing) {
+            case NORTH:
+                return box16(0, 0, 0, 16, 16, 4);
+            case SOUTH:
+                return box16(0, 0, 12, 16, 16, 16);
+            case WEST:
+                return box16(0, 0, 0, 4, 16, 16);
+            case EAST:
+                return box16(12, 0, 0, 16, 16, 16);
+            default:
+                return FULL_BLOCK_AABB;
+        }
     }
 
     private static List<AxisAlignedBB> rotateFromNorth(List<AxisAlignedBB> boxes, EnumFacing facing) {
@@ -206,12 +219,19 @@ public final class FunnelBlock extends BlockContainer {
                 maxX / 16D, maxY / 16D, maxZ / 16D);
     }
     @Override public void onEntityCollision(World world, BlockPos pos, IBlockState state, Entity entity) {
-        if (!world.isRemote && entity instanceof EntityItem item
-                && world.getTileEntity(pos) instanceof FunnelTileEntity funnel) funnel.acceptEntity(item);
+        TileEntity funnelCandidate3;
+        if (!world.isRemote && entity instanceof EntityItem
+                && (funnelCandidate3 = world.getTileEntity(pos)) instanceof FunnelTileEntity) {
+                    EntityItem item = (EntityItem) entity;
+                    FunnelTileEntity funnel = (FunnelTileEntity) funnelCandidate3;
+                    funnel.acceptEntity(item);
+                }
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float hitX, float hitY, float hitZ) {
-        if (!(world.getTileEntity(pos) instanceof FunnelTileEntity funnel)) return false;
+        TileEntity funnelCandidate4 = world.getTileEntity(pos);
+        if (!(funnelCandidate4 instanceof FunnelTileEntity)) return false;
+        FunnelTileEntity funnel = (FunnelTileEntity) funnelCandidate4;
         ItemStack held = player.getHeldItem(hand);
         if (held.getItem() == AllItems.WRENCH) return false;
         EnumFacing facing = state.getValue(FACING);
@@ -227,8 +247,9 @@ public final class FunnelBlock extends BlockContainer {
     public static boolean isFilterSlot(IBlockAccess world, BlockPos pos, IBlockState state, EnumFacing side,
                                        float hitX, float hitY, float hitZ) {
         EnumFacing facing = state.getValue(FACING);
+        TileEntity funnelCandidate5;
         if (facing.getAxis().isHorizontal() && isAlignedBelt(world, pos, facing)
-                && world.getTileEntity(pos) instanceof FunnelTileEntity funnel && funnel.isExtended()) {
+                && (funnelCandidate5 = world.getTileEntity(pos)) instanceof FunnelTileEntity && ((FunnelTileEntity) funnelCandidate5).isExtended()) {
             float lateral = facing.getAxis() == EnumFacing.Axis.X ? hitZ : hitX;
             float along = facing.getAxis() == EnumFacing.Axis.X ? hitX : hitZ;
             float center = 0.5F + (facing.getAxisDirection() == EnumFacing.AxisDirection.POSITIVE ? 1F : -1F) * 5F / 16F;
@@ -242,7 +263,9 @@ public final class FunnelBlock extends BlockContainer {
     }
 
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof FunnelTileEntity funnel) {
+        TileEntity funnelCandidate6;
+        if (!world.isRemote && (funnelCandidate6 = world.getTileEntity(pos)) instanceof FunnelTileEntity) {
+            FunnelTileEntity funnel = (FunnelTileEntity) funnelCandidate6;
             ItemStack filter = funnel.getFilter();
             if (ListFilterItem.isFilterItem(filter)) ItemTransfer.drop(world, pos, filter);
         }

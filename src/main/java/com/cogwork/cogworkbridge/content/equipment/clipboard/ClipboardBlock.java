@@ -58,18 +58,30 @@ public final class ClipboardBlock extends BlockContainer {
     @Override public boolean isFullCube(IBlockState state) { return false; }
     @Override public EnumBlockRenderType getRenderType(IBlockState state) { return EnumBlockRenderType.MODEL; }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (state.getValue(FACING)) {
-            case UP -> new AxisAlignedBB(.1875, 0, .0625, .8125, .125, .9375);
-            case DOWN -> new AxisAlignedBB(.1875, .875, .0625, .8125, 1, .9375);
-            case NORTH -> new AxisAlignedBB(.1875, .0625, .875, .8125, .9375, 1);
-            case SOUTH -> new AxisAlignedBB(.1875, .0625, 0, .8125, .9375, .125);
-            case WEST -> new AxisAlignedBB(.875, .0625, .1875, 1, .9375, .8125);
-            case EAST -> new AxisAlignedBB(0, .0625, .1875, .125, .9375, .8125);
-        };
+        switch (state.getValue(FACING)) {
+            case UP:
+                return new AxisAlignedBB(.1875, 0, .0625, .8125, .125, .9375);
+            case DOWN:
+                return new AxisAlignedBB(.1875, .875, .0625, .8125, 1, .9375);
+            case NORTH:
+                return new AxisAlignedBB(.1875, .0625, .875, .8125, .9375, 1);
+            case SOUTH:
+                return new AxisAlignedBB(.1875, .0625, 0, .8125, .9375, .125);
+            case WEST:
+                return new AxisAlignedBB(.875, .0625, .1875, 1, .9375, .8125);
+            case EAST:
+                return new AxisAlignedBB(0, .0625, .1875, .125, .9375, .8125);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase placer, ItemStack stack) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof ClipboardTileEntity clipboard)
-            clipboard.setContent(ClipboardData.fromItem(stack));
+        TileEntity clipboardCandidate;
+        if (!world.isRemote && (clipboardCandidate = world.getTileEntity(pos)) instanceof ClipboardTileEntity)
+            {
+                ClipboardTileEntity clipboard = (ClipboardTileEntity) clipboardCandidate;
+                clipboard.setContent(ClipboardData.fromItem(stack));
+            }
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                                EnumHand hand, EnumFacing side, float x, float y, float z) {
@@ -83,7 +95,10 @@ public final class ClipboardBlock extends BlockContainer {
     }
     private ItemStack savedStack(@Nullable TileEntity tile) {
         ItemStack result = new ItemStack(this);
-        if (tile instanceof ClipboardTileEntity clipboard) ClipboardData.toItem(result, clipboard.content());
+        if (tile instanceof ClipboardTileEntity) {
+            ClipboardTileEntity clipboard = (ClipboardTileEntity) tile;
+            ClipboardData.toItem(result, clipboard.content());
+        }
         return result;
     }
     @Override public void getDrops(NonNullList<ItemStack> drops, IBlockAccess world, BlockPos pos, IBlockState state, int fortune) {

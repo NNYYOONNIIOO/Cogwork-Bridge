@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.init.Blocks;
@@ -35,13 +36,15 @@ public final class BogeyRenderer extends TileEntitySpecialRenderer<BogeyTile> {
         for(String part:PARTS)for(ResourceLocation texture:model(part).getTextures())event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event){
-        var atlas=Minecraft.getMinecraft().getTextureMapBlocks();MODELS.clear();
+        TextureMap atlas=Minecraft.getMinecraft().getTextureMapBlocks();MODELS.clear();
         for(String part:PARTS)MODELS.put(part,model(part).bake(ModelRotation.X0_Y0,DefaultVertexFormats.BLOCK,
                 s->atlas.getAtlasSprite(s.toString())));
     }
     private static void part(String name){FastStateRendering.getInstance().renderFast(MODELS.get(name),Blocks.AIR.getDefaultState());}
     @Override public void render(BogeyTile tile,double x,double y,double z,float partial,int destroy,float alpha){
-        if(!(tile.getBlockType() instanceof BogeyBlock bogey))return;
+        Object candidateBogey = tile.getBlockType();
+        if(!(candidateBogey instanceof BogeyBlock))return;
+        BogeyBlock bogey = (BogeyBlock) candidateBogey;
         float wheelAngle=tile.wheelAngle(partial);
         GlStateManager.pushMatrix();GlStateManager.translate(x+.5D,y+.5D,z+.5D);
         if(tile.getBlockType().getStateFromMeta(tile.getBlockMetadata()).getValue(BogeyBlock.AXIS)==EnumFacing.Axis.X)

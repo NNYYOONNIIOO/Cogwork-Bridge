@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import com.google.common.collect.ImmutableSet;
 import com.cogwork.cogworkbridge.content.contraptions.glue.Direction;
 import com.cogwork.cogworkbridge.content.contraptions.glue.GridPos;
 
@@ -26,7 +27,7 @@ public final class ContraptionConnectivity {
             BiPredicate<GridPos, GridPos> connected,
             Predicate<GridPos> terminal,
             int limit) {
-        return connectedFrom(Set.of(root), present, connected, terminal, limit);
+        return connectedFrom(ImmutableSet.of(root), present, connected, terminal, limit);
     }
 
     public static Set<GridPos> connectedFrom(
@@ -36,7 +37,7 @@ public final class ContraptionConnectivity {
             Predicate<GridPos> terminal,
             int limit) {
         if (limit <= 0 || roots == null || roots.isEmpty()) {
-            return Set.of();
+            return ImmutableSet.of();
         }
 
         Deque<GridPos> frontier = new ArrayDeque<>();

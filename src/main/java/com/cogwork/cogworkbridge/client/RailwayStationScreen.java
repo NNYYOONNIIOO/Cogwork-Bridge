@@ -33,7 +33,8 @@ public final class RailwayStationScreen extends GuiScreen {
         this.pos=pos.toImmutable();this.initialMode=initialMode;this.draftName=draftName;
     }
     private RailwayTargetTile.Station station() {
-        return mc.world!=null&&mc.world.getTileEntity(pos) instanceof RailwayTargetTile.Station s?s:null;
+        Object candidateS;
+        return mc.world!=null&&(candidateS = mc.world.getTileEntity(pos)) instanceof RailwayTargetTile.Station?((RailwayTargetTile.Station) candidateS):null;
     }
     @Override public void initGui() {
         RailwayTargetTile.Station tile=station();
@@ -98,7 +99,7 @@ public final class RailwayStationScreen extends GuiScreen {
     @Override public void onGuiClosed() {
         Keyboard.enableRepeatEvents(false);
         if(!suppressClose)send(currentName(),assembling,false);
-        for(GuiButton button:buttonList)if(button instanceof CreateIconButton icon)icon.release();
+        for(GuiButton button:buttonList)if(button instanceof CreateIconButton)((CreateIconButton) button).release();
     }
     @Override public void drawScreen(int x,int y,float partial) {
         drawDefaultBackground();GlStateManager.color(1F,1F,1F,1F);

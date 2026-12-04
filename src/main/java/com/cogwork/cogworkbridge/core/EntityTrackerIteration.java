@@ -15,7 +15,7 @@ public final class EntityTrackerIteration {
         // Reentrant additions are already registered and will be ticked next
         // time. Removed entries must not send another spawn or movement packet.
         Iterator<T> snapshot = new ArrayList<>(entries).iterator();
-        return new Iterator<>() {
+        return new Iterator<T>() {
             private T next;
             private boolean ready;
             private T lastReturned;

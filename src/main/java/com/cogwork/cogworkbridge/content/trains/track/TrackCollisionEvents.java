@@ -28,10 +28,16 @@ public final class TrackCollisionEvents {
                 if(state.getBlock() instanceof TrackBlock) {
                     add(event,pos,TrackCollisionGeometry.straight(state.getValue(TrackBlock.SHAPE)));
                     TileEntity tile=event.getWorld().getTileEntity(pos);
-                    if(tile instanceof TrackTileEntity track)add(event,pos,track.curveCollision());
+                    if(tile instanceof TrackTileEntity){
+                        TrackTileEntity track = (TrackTileEntity) tile;
+                        add(event,pos,track.curveCollision());
+                    }
                 } else if(state.getBlock() instanceof FakeTrackBlock) {
                     TileEntity tile=event.getWorld().getTileEntity(pos);
-                    if(tile instanceof FakeTrackTile track)add(event,pos,track.curveCollision());
+                    if(tile instanceof FakeTrackTile){
+                        FakeTrackTile track = (FakeTrackTile) tile;
+                        add(event,pos,track.curveCollision());
+                    }
                 }
             }
         }

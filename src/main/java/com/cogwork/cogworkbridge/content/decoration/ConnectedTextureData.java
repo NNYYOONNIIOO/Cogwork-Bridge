@@ -80,7 +80,8 @@ public final class ConnectedTextureData {
     private static EnumFacing up(IBlockState state, EnumFacing face) {
         if (state.getBlock() == AllBlocks.BRASS_TUNNEL && face == EnumFacing.UP)
             return state.getValue(BeltTunnelBlock.AXIS) == EnumFacing.Axis.X ? EnumFacing.NORTH : EnumFacing.EAST;
-        if (state.getBlock() instanceof ChassisBlock chassis && !chassis.isRadial()) {
+        Block chassisCandidate = state.getBlock();
+        if (chassisCandidate instanceof ChassisBlock && !((ChassisBlock) chassisCandidate).isRadial()) {
             EnumFacing.Axis axis = state.getValue(ChassisBlock.AXIS);
             if (face.getAxis() != axis) return EnumFacing.getFacingFromAxis(EnumFacing.AxisDirection.POSITIVE, axis);
         }
@@ -95,7 +96,8 @@ public final class ConnectedTextureData {
     }
 
     private static EnumFacing right(IBlockState state, EnumFacing face) {
-        if (state.getBlock() instanceof ChassisBlock chassis && !chassis.isRadial()) {
+        Block chassisCandidate2 = state.getBlock();
+        if (chassisCandidate2 instanceof ChassisBlock && !((ChassisBlock) chassisCandidate2).isRadial()) {
             EnumFacing.Axis axis = state.getValue(ChassisBlock.AXIS);
             if (axis != face.getAxis() && axis.isHorizontal())
                 return face.getAxis().isHorizontal() ? EnumFacing.DOWN : axis == EnumFacing.Axis.X ? EnumFacing.NORTH : EnumFacing.EAST;
@@ -118,7 +120,8 @@ public final class ConnectedTextureData {
             if (axis == EnumFacing.Axis.Z)
                 return face != EnumFacing.NORTH && face.getAxisDirection() == EnumFacing.AxisDirection.NEGATIVE;
         }
-        if (state.getBlock() instanceof ChassisBlock chassis && !chassis.isRadial()) {
+        Block chassisCandidate3 = state.getBlock();
+        if (chassisCandidate3 instanceof ChassisBlock && !((ChassisBlock) chassisCandidate3).isRadial()) {
             EnumFacing.Axis axis = state.getValue(ChassisBlock.AXIS);
             return axis.isHorizontal() && (face.getAxis() == axis
                     ? face.getAxisDirection() == EnumFacing.AxisDirection.POSITIVE : face == EnumFacing.DOWN);
@@ -138,10 +141,12 @@ public final class ConnectedTextureData {
     }
 
     private static boolean flipHorizontal(IBlockState state, EnumFacing face) {
-        if (state.getBlock() instanceof ChassisBlock chassis && !chassis.isRadial()
+        Block chassisCandidate4 = state.getBlock();
+        if (chassisCandidate4 instanceof ChassisBlock && !((ChassisBlock) chassisCandidate4).isRadial()
                 && state.getValue(ChassisBlock.AXIS) == EnumFacing.Axis.X && face.getAxis().isHorizontal()
                 && face.getAxis() != EnumFacing.Axis.X) return true;
-        if (state.getBlock() instanceof EncasedCogwheelBlock cog && !cog.isLarge()) {
+        Block cogCandidate = state.getBlock();
+        if (cogCandidate instanceof EncasedCogwheelBlock && !((EncasedCogwheelBlock) cogCandidate).isLarge()) {
             EnumFacing.Axis axis = state.getValue(KineticBlock.AXIS);
             if (axis.isVertical() && face.getAxis().isHorizontal() || axis == EnumFacing.Axis.Z && face == EnumFacing.DOWN) return true;
         }
@@ -154,7 +159,8 @@ public final class ConnectedTextureData {
             if (axis == EnumFacing.Axis.X && face == EnumFacing.NORTH
                     || axis == EnumFacing.Axis.Z && face == EnumFacing.WEST) return false;
         }
-        if (state.getBlock() instanceof EncasedCogwheelBlock cog && !cog.isLarge()
+        Block cogCandidate2 = state.getBlock();
+        if (cogCandidate2 instanceof EncasedCogwheelBlock && !((EncasedCogwheelBlock) cogCandidate2).isLarge()
                 && state.getValue(KineticBlock.AXIS) == EnumFacing.Axis.X && face.getAxis() == EnumFacing.Axis.Z)
             return face != EnumFacing.SOUTH;
         return reverse(state, face);
@@ -188,7 +194,7 @@ public final class ConnectedTextureData {
             if (other.getBlock() != block) return false;
             return world.getBlockState(otherPos.offset(face)).getBlock() != block;
         }
-        if (block instanceof ChassisBlock chassis && !chassis.isRadial())
+        if (block instanceof ChassisBlock && !((ChassisBlock) block).isRadial())
             return block == other.getBlock() && state.getValue(ChassisBlock.AXIS) == other.getValue(ChassisBlock.AXIS);
         if (block == AllBlocks.BRASS_TUNNEL) {
             if (face != EnumFacing.UP || other.getBlock() != block || state.getValue(BeltTunnelBlock.AXIS) != other.getValue(BeltTunnelBlock.AXIS)) return false;
@@ -198,16 +204,21 @@ public final class ConnectedTextureData {
         }
         if (block instanceof MechanicalCrafterBlock) {
             if (block != other.getBlock() || state.getValue(MechanicalCrafterBlock.FACING) != other.getValue(MechanicalCrafterBlock.FACING)) return false;
-            if (!(world.getTileEntity(pos) instanceof MechanicalCrafterTileEntity current)
-                    || !(world.getTileEntity(otherPos) instanceof MechanicalCrafterTileEntity target)) return false;
+            TileEntity currentCandidate = world.getTileEntity(pos);
+            TileEntity targetCandidate;
+            if (!(currentCandidate instanceof MechanicalCrafterTileEntity)
+                    || !((targetCandidate = world.getTileEntity(otherPos)) instanceof MechanicalCrafterTileEntity)) return false;
+            MechanicalCrafterTileEntity current = (MechanicalCrafterTileEntity) currentCandidate;
+            MechanicalCrafterTileEntity target = (MechanicalCrafterTileEntity) targetCandidate;
             EnumFacing facing = state.getValue(MechanicalCrafterBlock.FACING);
             return pos.offset(current.getPointing().relativeTo(facing)).equals(otherPos)
                     || otherPos.offset(target.getPointing().relativeTo(facing)).equals(pos);
         }
-        if (block instanceof EncasedCogwheelBlock cog && !cog.isLarge() && face.getAxis() != state.getValue(KineticBlock.AXIS)) {
+        if (block instanceof EncasedCogwheelBlock && !((EncasedCogwheelBlock) block).isLarge() && face.getAxis() != state.getValue(KineticBlock.AXIS)) {
             if (block == other.getBlock() && other.getValue(KineticBlock.AXIS) == state.getValue(KineticBlock.AXIS)) return true;
             IBlockState inFront = world.getBlockState(otherPos.offset(face));
-            return inFront.getBlock() instanceof CogwheelBlock wheel && wheel.isLarge()
+            Block wheelCandidate = inFront.getBlock();
+            return wheelCandidate instanceof CogwheelBlock && ((CogwheelBlock) wheelCandidate).isLarge()
                     && inFront.getValue(KineticBlock.AXIS) == state.getValue(KineticBlock.AXIS);
         }
         int casing = casingType(state);
@@ -241,11 +252,11 @@ public final class ConnectedTextureData {
         if (block instanceof EncasedCogwheelBlock) {
             if (face.getAxis() != state.getValue(KineticBlock.AXIS)) return false;
             TileEntity tile = world.getTileEntity(pos);
-            return !(tile instanceof EncasedCogwheelTileEntity cog) || !cog.isOpen(face);
+            return !(tile instanceof EncasedCogwheelTileEntity) || !((EncasedCogwheelTileEntity) tile).isOpen(face);
         }
         if (block == AllBlocks.ENCASED_FLUID_PIPE) {
             TileEntity tile = world.getTileEntity(pos);
-            return !(tile instanceof FluidPipeTileEntity pipe) || !pipe.hasConnection(face);
+            return !(tile instanceof FluidPipeTileEntity) || !((FluidPipeTileEntity) tile).hasConnection(face);
         }
         return true;
     }

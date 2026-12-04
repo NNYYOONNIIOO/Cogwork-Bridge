@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.processing.press;
 
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
 import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 import com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes;
 import com.cogwork.cogworkbridge.content.processing.AssemblyLineRecipes;
@@ -14,15 +15,15 @@ public final class PressingRecipes {
     private PressingRecipes() { }
 
     public static ItemStack result(ItemStack input) {
-        var assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.PRESS, input, ItemStack.EMPTY, null);
+        ScriptedAssemblyRecipes.Match assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.PRESS, input, ItemStack.EMPTY, null);
         if (assembly != null) return assembly.result(null);
         if (ScriptedAssemblyRecipes.inProgress(input)) return ItemStack.EMPTY;
-        var recipe = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("pressing", input);
+        UpstreamProcessingRecipes.Recipe recipe = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("pressing", input);
         if (recipe != null) return recipe.outputs().get(0).stack().copy();
         return RecipeControl.fallback("pressing", input, ItemStack.EMPTY, builtinResult(input));
     }
     public static ItemStack finish(ItemStack input, java.util.Random random) {
-        var assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.PRESS, input, ItemStack.EMPTY, null);
+        ScriptedAssemblyRecipes.Match assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.PRESS, input, ItemStack.EMPTY, null);
         return assembly == null ? result(input) : assembly.result(random);
     }
     private static ItemStack builtinResult(ItemStack input) {

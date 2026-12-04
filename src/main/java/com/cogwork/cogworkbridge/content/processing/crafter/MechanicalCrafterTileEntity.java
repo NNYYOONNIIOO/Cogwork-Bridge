@@ -1,5 +1,10 @@
 package com.cogwork.cogworkbridge.content.processing.crafter;
 
+import com.google.common.collect.ImmutableList;
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import java.util.Objects;
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
+import net.minecraft.block.state.IBlockState;
 import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
@@ -68,7 +73,13 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
     public net.minecraftforge.items.IItemHandler tutorialInventory() {
         java.util.List<MechanicalCrafterTileEntity> inputs = new java.util.ArrayList<>();
         java.util.Set<BlockPos> group = new java.util.LinkedHashSet<>(tutorialInputGroup); group.add(pos);
-        for (BlockPos at : group) if (world.getTileEntity(at) instanceof MechanicalCrafterTileEntity crafter) inputs.add(crafter);
+        for (BlockPos at : group) {
+            TileEntity crafterCandidate = world.getTileEntity(at);
+            if (crafterCandidate instanceof MechanicalCrafterTileEntity) {
+            MechanicalCrafterTileEntity crafter = (MechanicalCrafterTileEntity) crafterCandidate;
+            inputs.add(crafter);
+        }
+        }
         return new net.minecraftforge.items.IItemHandlerModifiable() {
             @Override public int getSlots() { return inputs.size(); }
             @Override public ItemStack getStackInSlot(int slot) { return slot >= 0 && slot < inputs.size() ? inputs.get(slot).input.copy() : ItemStack.EMPTY; }
@@ -93,8 +104,12 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
         if (world == null || !world.isRemote || other.world != world) return;
         java.util.Set<BlockPos> group = new java.util.LinkedHashSet<>(tutorialInputGroup);
         group.add(pos); group.add(other.pos); group.addAll(other.tutorialInputGroup);
-        for (BlockPos at : group) if (world.getTileEntity(at) instanceof MechanicalCrafterTileEntity crafter) {
+        for (BlockPos at : group) {
+            TileEntity crafterCandidate2 = world.getTileEntity(at);
+            if (crafterCandidate2 instanceof MechanicalCrafterTileEntity) {
+            MechanicalCrafterTileEntity crafter = (MechanicalCrafterTileEntity) crafterCandidate2;
             crafter.tutorialInputGroup.clear(); crafter.tutorialInputGroup.addAll(group);
+        }
         }
     }
     public void setTutorialResult(ItemStack result) { if (world != null && world.isRemote) tutorialResult = result.copy(); }
@@ -122,7 +137,7 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
         if (result.isEmpty()) return;
         craftProgress = previousCraftProgress = 0;
         updateCraftAnimation(crafters, outlet, grid, layout, (layout.exportStages + 2) * (1000F / 64F),
-                java.util.List.of(result));
+                ImmutableList.of(result));
     }
     /** Ponder has a client world, so its crafters must perform the virtual recipe themselves. */
     private void tickTutorialRecipe() {
@@ -191,7 +206,43 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
     public boolean hasInput() { return !input.isEmpty() || !pausedIngredients.isEmpty(); }
     public List<PausedIngredient> getPausedIngredients() { return java.util.Collections.unmodifiableList(pausedIngredients); }
     /** Recipe position relative to the crafter currently holding the stack. */
-    public record PausedIngredient(BlockPos originOffset, ItemStack stack, Vec3d renderOffset) { }
+    public static final class PausedIngredient {
+        private final BlockPos originOffset;
+        private final ItemStack stack;
+        private final Vec3d renderOffset;
+
+        public PausedIngredient(BlockPos originOffset, ItemStack stack, Vec3d renderOffset) {
+            this.originOffset = originOffset;
+            this.stack = stack;
+            this.renderOffset = renderOffset;
+        }
+
+        public BlockPos originOffset() { return originOffset; }
+        public ItemStack stack() { return stack; }
+        public Vec3d renderOffset() { return renderOffset; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof PausedIngredient)) return false;
+            PausedIngredient other = (PausedIngredient) obj;
+            return Objects.equals(originOffset, other.originOffset)
+                    && Objects.equals(stack, other.stack)
+                    && Objects.equals(renderOffset, other.renderOffset);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(originOffset);
+            result = 31 * result + Objects.hashCode(stack);
+            return 31 * result + Objects.hashCode(renderOffset);
+        }
+
+        @Override
+        public String toString() {
+            return "PausedIngredient[originOffset=" + originOffset + ", stack=" + stack + ", renderOffset=" + renderOffset + "]";
+        }
+    }
     public boolean hasCraftAnimation() { return craftDuration > 0.0F && craftProgress > 0.0F; }
     public boolean isCraftAnimationPrimary() { return craftAnimationPrimary; }
     public ItemStack getCraftPreview() { return craftPreview; }
@@ -214,7 +265,8 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
         for (int hop = 0; hop < craftNetworkSize && !current.craftAnimationPrimary; hop++) {
             EnumFacing direction = current.outputFacing();
             TileEntity next = world.getTileEntity(current.pos.offset(direction));
-            if (!(next instanceof MechanicalCrafterTileEntity target)) break;
+            if (!(next instanceof MechanicalCrafterTileEntity)) break;
+            MechanicalCrafterTileEntity target = (MechanicalCrafterTileEntity) next;
             float fraction = MathHelper.clamp(stage - current.craftStartStage, 0.0F, 1.0F);
             Vec3d currentPos = new Vec3d(current.pos);
             Vec3d grouped = currentPos.add(origin.subtract(currentPos).scale(0.25D));
@@ -345,15 +397,18 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
         if (world == null || !(world.getBlockState(pos).getBlock() instanceof MechanicalCrafterBlock)) {
             return EnumFacing.DOWN;
         }
-        var state = world.getBlockState(pos);
+        IBlockState state = world.getBlockState(pos);
         return pointing.relativeTo(state.getValue(MechanicalCrafterBlock.FACING));
     }
 
     private float workingSpeed() {
         float speed = getSpeed();
-        if (speed == 0.0F && world instanceof FakeWorld fake
-                && fake.getMobileChunk() != null
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity contraption) {
+        World fakeCandidate;
+        EntityMovingWorld contraptionCandidate;
+        if (speed == 0.0F && (fakeCandidate = world) instanceof FakeWorld
+                && ((FakeWorld) fakeCandidate).getMobileChunk() != null
+                && (contraptionCandidate = ((FakeWorld) fakeCandidate).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity contraption = (BearingContraptionEntity) contraptionCandidate;
             speed = contraption.getSpeed();
         }
         return speed;
@@ -469,8 +524,8 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
             for (PausedIngredient ingredient : holder.pausedIngredients) {
                 BlockPos originPos = holder.pos.add(ingredient.originOffset());
                 TileEntity tile = world.getTileEntity(originPos);
-                if (!(tile instanceof MechanicalCrafterTileEntity origin)
-                        || !connected.contains(origin) || !origin.input.isEmpty()
+                if (!(tile instanceof MechanicalCrafterTileEntity)
+                        || !connected.contains(((MechanicalCrafterTileEntity) tile)) || !((MechanicalCrafterTileEntity) tile).input.isEmpty()
                         || !claimed.add(originPos)) return false;
             }
         }
@@ -614,7 +669,8 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
                 BlockPos neighborPos = current.pos.offset(side);
                 if (!world.isBlockLoaded(neighborPos) || found.containsKey(neighborPos)) continue;
                 TileEntity tile = world.getTileEntity(neighborPos);
-                if (!(tile instanceof MechanicalCrafterTileEntity other) || other.facing() != rootFacing) continue;
+                if (!(tile instanceof MechanicalCrafterTileEntity) || ((MechanicalCrafterTileEntity) tile).facing() != rootFacing) continue;
+                MechanicalCrafterTileEntity other = (MechanicalCrafterTileEntity) tile;
                 if (current.outputFacing() != side && other.outputFacing() != side.getOpposite()) continue;
                 found.put(neighborPos.toImmutable(), other);
                 queue.addLast(other);
@@ -677,9 +733,13 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
         Vec3d origin = new Vec3d(outlet.pos).add(0.5D, 0.5D, 0.5D)
                 .add(front.getXOffset() * 0.75D, front.getYOffset() * 0.75D, front.getZOffset() * 0.75D);
         World dropWorld = world;
-        if (world instanceof FakeWorld fake) {
+        World fakeCandidate2 = world;
+        if (fakeCandidate2 instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate2;
             dropWorld = fake.getParentWorld();
-            if (fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity contraption) {
+            EntityMovingWorld contraptionCandidate2 = fake.getMobileChunk().getEntityMovingWorld();
+            if (contraptionCandidate2 instanceof BearingContraptionEntity) {
+                BearingContraptionEntity contraption = (BearingContraptionEntity) contraptionCandidate2;
                 BlockPos anchor = contraption.getAnchor();
                 origin = contraption.localToWorld(origin.add(anchor.getX(), anchor.getY(), anchor.getZ()));
             } else {
@@ -743,7 +803,7 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
 
     @Nullable
     private CraftPlan findPlan(Grid grid) {
-        for (var mechanical : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.mechanicalCrafting()) {
+        for (UpstreamProcessingRecipes.MechanicalRecipe mechanical : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.mechanicalCrafting()) {
             if (mechanical.matches(grid.inventory)) return new CraftPlan(java.util.Collections.singletonList(mechanical.result().copy()));
         }
         IRecipe recipe = CraftingManager.findMatchingRecipe(grid.inventory, world);
@@ -752,10 +812,10 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
         if (result.isEmpty()) return null;
         List<List<ItemStack>> inputs = new ArrayList<>();
         for (int i = 0; i < grid.inventory.getSizeInventory(); i++) {
-            ItemStack stack = grid.inventory.getStackInSlot(i); if (!stack.isEmpty()) inputs.add(java.util.List.of(stack));
+            ItemStack stack = grid.inventory.getStackInSlot(i); if (!stack.isEmpty()) inputs.add(ImmutableList.of(stack));
         }
         if (!RecipeControl.allowed(new RecipeControl.View("mechanical_crafting", recipe.getRegistryName() == null ? "" : recipe.getRegistryName().toString(),
-                inputs, java.util.List.of(), java.util.List.of(result), java.util.List.of(), null))) return null;
+                inputs, ImmutableList.of(), ImmutableList.of(result), ImmutableList.of(), null))) return null;
         List<ItemStack> results = new ArrayList<>();
         results.add(result.copy());
         for (ItemStack remainder : recipe.getRemainingItems(grid.inventory)) {
@@ -814,9 +874,97 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
         return true;
     }
 
-    private record AnimationLayout(Map<MechanicalCrafterTileEntity, Integer> stages, int exportStages) { }
-    private record Grid(InventoryCrafting inventory, Map<Integer, MechanicalCrafterTileEntity> cells) { }
-    private record CraftPlan(List<ItemStack> results) { }
+    private static final class AnimationLayout {
+        private final Map<MechanicalCrafterTileEntity, Integer> stages;
+        private final int exportStages;
+
+        private AnimationLayout(Map<MechanicalCrafterTileEntity, Integer> stages, int exportStages) {
+            this.stages = stages;
+            this.exportStages = exportStages;
+        }
+
+        public Map<MechanicalCrafterTileEntity, Integer> stages() { return stages; }
+        public int exportStages() { return exportStages; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof AnimationLayout)) return false;
+            AnimationLayout other = (AnimationLayout) obj;
+            return Objects.equals(stages, other.stages)
+                    && exportStages == other.exportStages;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(stages);
+            return 31 * result + exportStages;
+        }
+
+        @Override
+        public String toString() {
+            return "AnimationLayout[stages=" + stages + ", exportStages=" + exportStages + "]";
+        }
+    }
+    private static final class Grid {
+        private final InventoryCrafting inventory;
+        private final Map<Integer, MechanicalCrafterTileEntity> cells;
+
+        private Grid(InventoryCrafting inventory, Map<Integer, MechanicalCrafterTileEntity> cells) {
+            this.inventory = inventory;
+            this.cells = cells;
+        }
+
+        public InventoryCrafting inventory() { return inventory; }
+        public Map<Integer, MechanicalCrafterTileEntity> cells() { return cells; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Grid)) return false;
+            Grid other = (Grid) obj;
+            return Objects.equals(inventory, other.inventory)
+                    && Objects.equals(cells, other.cells);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(inventory);
+            return 31 * result + Objects.hashCode(cells);
+        }
+
+        @Override
+        public String toString() {
+            return "Grid[inventory=" + inventory + ", cells=" + cells + "]";
+        }
+    }
+    private static final class CraftPlan {
+        private final List<ItemStack> results;
+
+        private CraftPlan(List<ItemStack> results) {
+            this.results = results;
+        }
+
+        public List<ItemStack> results() { return results; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof CraftPlan)) return false;
+            CraftPlan other = (CraftPlan) obj;
+            return Objects.equals(results, other.results);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hashCode(results);
+        }
+
+        @Override
+        public String toString() {
+            return "CraftPlan[results=" + results + "]";
+        }
+    }
 
     @Override
     public boolean hasCapability(Capability<?> capability, @Nullable EnumFacing side) {

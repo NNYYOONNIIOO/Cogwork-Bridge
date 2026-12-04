@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.logistics.packagebox;
 
+import net.minecraft.inventory.Container;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
@@ -17,8 +18,10 @@ public final class PackageFilterPacket implements IMessage {
         @Override public IMessage onMessage(PackageFilterPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
-                if (message.address.length() > 25 || !(player.openContainer instanceof PackageFilterContainer filter)
-                        || filter.windowId != message.window || !filter.canInteractWith(player)) return;
+                Container filterCandidate;
+                if (message.address.length() > 25 || !((filterCandidate = player.openContainer) instanceof PackageFilterContainer)
+                        || ((PackageFilterContainer) filterCandidate).windowId != message.window || !((PackageFilterContainer) filterCandidate).canInteractWith(player)) return;
+                PackageFilterContainer filter = (PackageFilterContainer) filterCandidate;
                 filter.setAddress(message.address);
             });
             return null;

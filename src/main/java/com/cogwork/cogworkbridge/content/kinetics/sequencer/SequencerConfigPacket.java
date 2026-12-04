@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.sequencer;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.content.kinetics.config.KineticMachineConfig;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -62,8 +63,10 @@ public final class SequencerConfigPacket implements IMessage {
         public IMessage onMessage(SequencerConfigPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             player.getServerWorld().addScheduledTask(() -> {
+                TileEntity tileCandidate;
                 if (message.valid && KineticMachineConfig.mayConfigure(player, message.pos)
-                        && player.world.getTileEntity(message.pos) instanceof SequencedGearshiftTileEntity tile) {
+                        && (tileCandidate = player.world.getTileEntity(message.pos)) instanceof SequencedGearshiftTileEntity) {
+                            SequencedGearshiftTileEntity tile = (SequencedGearshiftTileEntity) tileCandidate;
                     tile.setInstructions(message.instructions);
                 }
             });

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import com.google.common.collect.ImmutableList;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.registry.ModCreativeTab;
 import net.minecraft.entity.player.EntityPlayer;
@@ -102,7 +103,7 @@ public final class ListFilterItem extends Item {
                 }
                 if (allMatch) {
                     ItemStack filter = new ItemStack(com.cogwork.cogworkbridge.registry.AllItems.ATTRIBUTE_FILTER);
-                    AttributeFilterItem.write(filter, 0, java.util.List.of(new AttributeFilterItem.Attribute("ore", net.minecraftforge.oredict.OreDictionary.getOreName(oreId), false)));
+                    AttributeFilterItem.write(filter, 0, ImmutableList.of(new AttributeFilterItem.Attribute("ore", net.minecraftforge.oredict.OreDictionary.getOreName(oreId), false)));
                     return filter;
                 }
             }

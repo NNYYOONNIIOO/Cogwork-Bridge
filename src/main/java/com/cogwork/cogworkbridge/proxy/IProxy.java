@@ -12,6 +12,10 @@ import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
+/**
+ * Physical-side boundary: this interface is also loaded by a dedicated server,
+ * so its method descriptors must use common types, including GUI return values.
+ */
 public interface IProxy {
     IMessage handleClientMessage(IMessage message, MessageContext context);
     void updateLecternControl(com.cogwork.cogworkbridge.content.redstone.LecternControllerTileEntity tile);

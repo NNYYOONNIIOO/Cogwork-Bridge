@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.client.model;
 
+import com.google.common.collect.ImmutableList;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -58,8 +60,8 @@ public final class OcclusionGeometry {
     }
 
     private static List<Box> solidBoxes(IBakedModel model, @Nullable IBlockState state) {
-        if (model instanceof GeometryModel geometry) return geometry.solids;
-        if (model.isBuiltInRenderer()) return List.of();
+        if (model instanceof GeometryModel) return ((GeometryModel) model).solids;
+        if (model.isBuiltInRenderer()) return Collections.emptyList();
         Set<Rectangle> opaque = new HashSet<>();
         for (int bucket = 0; bucket < 7; bucket++) {
             for (BakedQuad quad : model.getQuads(state, bucket == 6 ? null : EnumFacing.VALUES[bucket], 0L)) {
@@ -83,8 +85,8 @@ public final class OcclusionGeometry {
         boolean changed = false;
         for (int bucket = 0; bucket < 7; bucket++) for (BakedQuad quad : buckets.get(bucket)) {
             Face face = Face.read(quad);
-            List<BakedQuad> pieces = face == null ? List.of(quad) : face.outside(boxes);
-            changed |= pieces.size() != 1 || pieces.getFirst() != quad;
+            List<BakedQuad> pieces = face == null ? Collections.singletonList(quad) : face.outside(boxes);
+            changed |= pieces.size() != 1 || pieces.get(0) != quad;
             int destination = bucket;
             // Legacy upstream JSONs often leave boundary surfaces in the unculled bucket.
             // Preserve explicit cull directions; infer only an outward unit-block boundary.
@@ -277,9 +279,117 @@ public final class OcclusionGeometry {
         return boxes;
     }
 
-    private record Rectangle(int axis, boolean positive, long plane, long u0, long u1, long v0, long v1) { }
+    private static final class Rectangle {
+        private final int axis;
+        private final boolean positive;
+        private final long plane;
+        private final long u0;
+        private final long u1;
+        private final long v0;
+        private final long v1;
 
-    private record Patch(double u0, double u1, double v0, double v1) {
+        private Rectangle(int axis, boolean positive, long plane, long u0, long u1, long v0, long v1) {
+            this.axis = axis;
+            this.positive = positive;
+            this.plane = plane;
+            this.u0 = u0;
+            this.u1 = u1;
+            this.v0 = v0;
+            this.v1 = v1;
+        }
+
+        public int axis() { return axis; }
+        public boolean positive() { return positive; }
+        public long plane() { return plane; }
+        public long u0() { return u0; }
+        public long u1() { return u1; }
+        public long v0() { return v0; }
+        public long v1() { return v1; }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Rectangle)) return false;
+            Rectangle that = (Rectangle) other;
+            return axis == that.axis
+                    && positive == that.positive
+                    && plane == that.plane
+                    && u0 == that.u0
+                    && u1 == that.u1
+                    && v0 == that.v0
+                    && v1 == that.v1;
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = Integer.hashCode(axis);
+            hash = 31 * hash + Boolean.hashCode(positive);
+            hash = 31 * hash + Long.hashCode(plane);
+            hash = 31 * hash + Long.hashCode(u0);
+            hash = 31 * hash + Long.hashCode(u1);
+            hash = 31 * hash + Long.hashCode(v0);
+            hash = 31 * hash + Long.hashCode(v1);
+            return hash;
+        }
+
+        @Override
+        public String toString() {
+            return "Rectangle[axis=" + axis
+                    + ", positive=" + positive
+                    + ", plane=" + plane
+                    + ", u0=" + u0
+                    + ", u1=" + u1
+                    + ", v0=" + v0
+                    + ", v1=" + v1 + ']';
+        }
+    }
+
+    private static final class Patch {
+        private final double u0;
+        private final double u1;
+        private final double v0;
+        private final double v1;
+
+        private Patch(double u0, double u1, double v0, double v1) {
+            this.u0 = u0;
+            this.u1 = u1;
+            this.v0 = v0;
+            this.v1 = v1;
+        }
+
+        public double u0() { return u0; }
+        public double u1() { return u1; }
+        public double v0() { return v0; }
+        public double v1() { return v1; }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Patch)) return false;
+            Patch that = (Patch) other;
+            return Double.compare(u0, that.u0) == 0
+                    && Double.compare(u1, that.u1) == 0
+                    && Double.compare(v0, that.v0) == 0
+                    && Double.compare(v1, that.v1) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = Double.hashCode(u0);
+            hash = 31 * hash + Double.hashCode(u1);
+            hash = 31 * hash + Double.hashCode(v0);
+            hash = 31 * hash + Double.hashCode(v1);
+            return hash;
+        }
+
+        @Override
+        public String toString() {
+            return "Patch[u0=" + u0
+                    + ", u1=" + u1
+                    + ", v0=" + v0
+                    + ", v1=" + v1 + ']';
+        }
+
         private void subtract(double cutU0, double cutU1, double cutV0, double cutV1, List<Patch> output) {
             double left = Math.max(u0, cutU0), right = Math.min(u1, cutU1);
             double bottom = Math.max(v0, cutV0), top = Math.min(v1, cutV1);
@@ -291,7 +401,40 @@ public final class OcclusionGeometry {
         }
     }
 
-    private record Box(double[] low, double[] high) {
+    private static final class Box {
+        private final double[] low;
+        private final double[] high;
+
+        private Box(double[] low, double[] high) {
+            this.low = low;
+            this.high = high;
+        }
+
+        public double[] low() { return low; }
+        public double[] high() { return high; }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Box)) return false;
+            Box that = (Box) other;
+            return java.util.Objects.equals(low, that.low)
+                    && java.util.Objects.equals(high, that.high);
+        }
+
+        @Override
+        public int hashCode() {
+            int hash = java.util.Objects.hashCode(low);
+            hash = 31 * hash + java.util.Objects.hashCode(high);
+            return hash;
+        }
+
+        @Override
+        public String toString() {
+            return "Box[low=" + low
+                    + ", high=" + high + ']';
+        }
+
         private boolean hidesRotating(Face face, int axis) {
             double front = face.center[axis] + face.normal[axis] * EPSILON * 2;
             if (front <= low[axis] || front >= high[axis]) return false;
@@ -334,12 +477,12 @@ public final class OcclusionGeometry {
         private List<BakedQuad> outside(List<Box> boxes) {
             Rectangle rectangle = rectangle();
             if (rectangle == null) {
-                for (Box box : boxes) if (box.hides(this)) return List.of();
-                return List.of(quad);
+                for (Box box : boxes) if (box.hides(this)) return Collections.emptyList();
+                return Collections.singletonList(quad);
             }
             int a = rectangle.axis, u = (a + 1) % 3, v = (a + 2) % 3;
             Patch whole = new Patch(low[u], high[u], low[v], high[v]);
-            List<Patch> patches = List.of(whole);
+            List<Patch> patches = Collections.singletonList(whole);
             for (Box box : boxes) {
                 // A face's own outward surface must survive; a touching inward surface can go.
                 double probe = center[a] + normal[a] * EPSILON * 2D;
@@ -347,9 +490,9 @@ public final class OcclusionGeometry {
                 List<Patch> next = new ArrayList<>();
                 for (Patch patch : patches) patch.subtract(box.low[u], box.high[u], box.low[v], box.high[v], next);
                 patches = next;
-                if (patches.isEmpty()) return List.of();
+                if (patches.isEmpty()) return Collections.emptyList();
             }
-            if (patches.size() == 1 && patches.getFirst() == whole) return List.of(quad);
+            if (patches.size() == 1 && patches.get(0) == whole) return Collections.singletonList(quad);
             List<BakedQuad> result = new ArrayList<>(patches.size());
             for (Patch patch : patches) result.add(slice(patch, u, v));
             return result;
@@ -446,7 +589,7 @@ public final class OcclusionGeometry {
         private GeometryModel(IBakedModel original, List<List<BakedQuad>> faces, List<Box> solids) {
             super(original);
             this.faces = faces;
-            this.solids = List.copyOf(solids);
+            this.solids = ImmutableList.copyOf(solids);
         }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
             return faces.get(side == null ? 6 : side.getIndex());

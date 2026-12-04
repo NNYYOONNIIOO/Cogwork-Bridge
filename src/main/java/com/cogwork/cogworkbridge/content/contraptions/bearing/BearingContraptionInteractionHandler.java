@@ -189,8 +189,8 @@ public final class BearingContraptionInteractionHandler {
 
     private static BearingContraptionEntity findEntity(World world, int entityId) {
         net.minecraft.entity.Entity entity = world.getEntityByID(entityId);
-        return entity instanceof BearingContraptionEntity contraption
-                && contraption.hasContraptionData() ? contraption : null;
+        return entity instanceof BearingContraptionEntity
+                && ((BearingContraptionEntity) entity).hasContraptionData() ? ((BearingContraptionEntity) entity) : null;
     }
 
     static void keepCarriedGuiValid(EntityPlayerMP player) {

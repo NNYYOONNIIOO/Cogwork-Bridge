@@ -46,10 +46,12 @@ public final class MechanicalPloughTileEntity extends TileEntity {
 
     public boolean tickMovingStep(BearingContraptionEntity contraption,
                                   float fromAngle, float toAngle, float bearingSpeed) {
-        if (world == null || !(contraption.world instanceof WorldServer realWorld)) {
+        World realWorldCandidate;
+        if (world == null || !((realWorldCandidate = contraption.world) instanceof WorldServer)) {
             stopMoving();
             return false;
         }
+        WorldServer realWorld = (WorldServer) realWorldCandidate;
         IBlockState state = world.getBlockState(pos);
         if (!(state.getBlock() instanceof MechanicalPloughBlock)) {
             stopMoving();
@@ -185,7 +187,7 @@ public final class MechanicalPloughTileEntity extends TileEntity {
             }
             entity.addVelocity(boost.x, boost.y, boost.z);
             entity.velocityChanged = true;
-            if (entity instanceof net.minecraft.entity.item.EntityFallingBlock falling && falling.getBlock().getBlock() == Blocks.ANVIL
+            if (entity instanceof net.minecraft.entity.item.EntityFallingBlock && ((net.minecraft.entity.item.EntityFallingBlock) entity).getBlock().getBlock() == Blocks.ANVIL
                     && new Vec3d(entity.motionX, entity.motionY, entity.motionZ).length() >= .25D)
                 for (net.minecraft.entity.player.EntityPlayer player : realWorld.getEntitiesWithinAABB(net.minecraft.entity.player.EntityPlayer.class, new AxisAlignedBB(target).grow(32)))
                     com.cogwork.cogworkbridge.content.advancement.AllAdvancements.award(player, "anvil_plough");

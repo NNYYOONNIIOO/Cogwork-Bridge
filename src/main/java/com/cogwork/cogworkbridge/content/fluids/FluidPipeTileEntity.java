@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import net.minecraft.block.Block;
+import java.util.Objects;
 import net.minecraft.block.BlockLiquid;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
@@ -65,7 +67,43 @@ public class FluidPipeTileEntity extends CogworkTileEntity implements ITickable,
         return new FlowView(flow.fluid.copy(), flow.inbound, progress);
     }
 
-    public record FlowView(FluidStack fluid, boolean inbound, float progress) {}
+    public static final class FlowView {
+        private final FluidStack fluid;
+        private final boolean inbound;
+        private final float progress;
+
+        public FlowView(FluidStack fluid, boolean inbound, float progress) {
+            this.fluid = fluid;
+            this.inbound = inbound;
+            this.progress = progress;
+        }
+
+        public FluidStack fluid() { return fluid; }
+        public boolean inbound() { return inbound; }
+        public float progress() { return progress; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof FlowView)) return false;
+            FlowView other = (FlowView) obj;
+            return Objects.equals(fluid, other.fluid)
+                    && inbound == other.inbound
+                    && Float.compare(progress, other.progress) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(fluid);
+            result = 31 * result + Boolean.hashCode(inbound);
+            return 31 * result + Float.hashCode(progress);
+        }
+
+        @Override
+        public String toString() {
+            return "FlowView[fluid=" + fluid + ", inbound=" + inbound + ", progress=" + progress + "]";
+        }
+    }
 
     void setDisplayedFluid(@Nullable FluidStack next) {
         if (displayedFluid == null ? next == null : next != null && displayedFluid.isFluidEqual(next)) return;
@@ -141,20 +179,26 @@ public class FluidPipeTileEntity extends CogworkTileEntity implements ITickable,
     private boolean canConnectToNeighbor(BlockPos neighborPos, EnumFacing side) {
         if (!world.isBlockLoaded(neighborPos)) return false;
         IBlockState state = world.getBlockState(neighborPos);
-        if (state.getBlock() instanceof FluidPipeBlock pipe) {
+        Block pipeCandidate = state.getBlock();
+        if (pipeCandidate instanceof FluidPipeBlock) {
+            FluidPipeBlock pipe = (FluidPipeBlock) pipeCandidate;
             return pipe.allowsAxis(state, side.getAxis());
         }
-        if (state.getBlock() instanceof FluidValveBlock valve) {
+        if (state.getBlock() instanceof FluidValveBlock) {
             return FluidValveBlock.getPipeAxis(state) == side.getAxis();
         }
-        if (state.getBlock() instanceof MechanicalPumpBlock pump) {
+        if (state.getBlock() instanceof MechanicalPumpBlock) {
             return state.getValue(MechanicalPumpBlock.FACING).getAxis() == side.getAxis();
         }
         TileEntity neighbor = world.getTileEntity(neighborPos);
         if (neighbor != null && neighbor.hasCapability(
                 CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side.getOpposite())) return true;
         if (state.getBlock() == Blocks.CAULDRON) return true;
-        if (state.getBlock() instanceof IFluidBlock fluid) return fluid.canDrain(world, neighborPos);
+        Block fluidCandidate = state.getBlock();
+        if (fluidCandidate instanceof IFluidBlock) {
+            IFluidBlock fluid = (IFluidBlock) fluidCandidate;
+            return fluid.canDrain(world, neighborPos);
+        }
         return isSourceFluid(state);
     }
 

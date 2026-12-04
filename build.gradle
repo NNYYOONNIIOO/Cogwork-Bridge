@@ -1,246 +1,180 @@
-plugins {
-    id 'java'
-    id 'java-library'
-    id 'maven-publish'
-    id 'com.gradleup.shadow' version '9.6.1'
-    id 'org.jetbrains.gradle.plugin.idea-ext' version '1.4.1'
-    id 'xyz.wagyourtail.unimined' version '1.4.43-kappa'
-    id 'net.kyori.blossom' version '2.2.0'
+buildscript {
+    repositories {
+        maven { url = 'https://maven.minecraftforge.net/' }
+        mavenCentral()
+    }
+    dependencies {
+        // The 2864 MDK uses the ForgeGradle 3 userdev3 pipeline. Pin the version.
+        classpath 'net.minecraftforge.gradle:ForgeGradle:3.0.197'
+    }
 }
 
-import org.jetbrains.gradle.ext.Gradle
+apply plugin: 'net.minecraftforge.gradle'
 
-ext {
-    //noinspection GroovyAssignabilityCheck
-    access_transformer_locations = "${mod_id}_at.cfg"
+if (JavaVersion.current() != JavaVersion.VERSION_1_8) {
+    throw new GradleException('Use a JDK 8 (JAVA_HOME) with the Forge 2864 MDK/Gradle 5.6.4.')
 }
 
-version = mod_version
 group = root_package
+version = mod_version
+archivesBaseName = "${mod_id}-forge"
+sourceCompatibility = targetCompatibility = JavaVersion.VERSION_1_8
 
-base {
-    archivesName = mod_id
-}
+final String accessTransformerName = "${mod_id}_at.cfg"
+final String corePlugin = 'com.cogwork.cogworkbridge.core.CogworkBridgeCore'
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
-    }
-    if (generate_sources_jar.toBoolean()) {
-        withSourcesJar()
-    }
-    if (generate_javadocs_jar.toBoolean()) {
-        withJavadocJar()
-    }
-}
-
-configurations {
-    contain
-    implementation.extendsFrom(contain)
-    modCompileOnly
-    compileOnly.extendsFrom(modCompileOnly)
-    modRuntimeOnly
-    runtimeOnly.extendsFrom(modRuntimeOnly)
-}
-
-def remapTaskName = enable_shadow.toBoolean() ? "remapShadowJar" : "remapJar"
-
-//noinspection GroovyAssignabilityCheck
-unimined.minecraft {
-    version "1.12.2"
-
-    mappings {
-        mcp("stable", "39-1.12")
-    }
-
-    cleanroom {
-        if (use_access_transformer.toBoolean()) {
-            accessTransformer "${rootProject.projectDir}/src/main/resources/$access_transformer_locations"
+minecraft {
+    mappings channel: 'stable', version: mcp_mappings
+    accessTransformer = file("src/main/resources/META-INF/${accessTransformerName}")
+    runs {
+        client {
+            workingDirectory project.file('run/client')
+            property 'fml.coreMods.load', corePlugin
         }
-        loader "0.6.13-alpha"
-        runs.all {
-            args += ['--username', minecraft_username]
-            def extraArgs = extra_jvm_args
-            if (extraArgs != null && !extraArgs.trim().isEmpty()) {
-                jvmArgs += extraArgs.split { "\\s+" }.toList()
-            }
-            if (enable_foundation_debug.toBoolean()) {
-                systemProperty("foundation.dump", "true")
-                systemProperty("foundation.verbose", "true")
-            }
-            if (is_coremod.toBoolean()) {
-                systemProperty("fml.coreMods.load", coremod_plugin_class_name)
-            }
-            return
+        server {
+            workingDirectory project.file('run/server')
+            property 'fml.coreMods.load', corePlugin
         }
     }
-
-    defaultRemapJar = false
-
-    String jarTaskName = enable_shadow.toBoolean() ? "shadowJar" : "jar"
-
-    remap(tasks.named(jarTaskName).get())
-
-    mods {
-        remap(configurations.modCompileOnly)
-        remap(configurations.modRuntimeOnly)
-    }
-}
-
-// Remove the annoying blue icon by Unimined
-tasks.matching { it.name == 'genIntellijRuns' }.configureEach {
-    enabled = false
 }
 
 dependencies {
-    if (use_asset_mover.toBoolean()) {
-        implementation "com.cleanroommc:assetmover:${asset_mover_version}"
-    }
-    if (enable_junit_testing.toBoolean()) {
-        testImplementation 'org.junit.jupiter:junit-jupiter:6.0.3'
-        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    }
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.3'
 }
-
 apply from: 'gradle/scripts/dependencies.gradle'
-
-processResources {
-    rename '(.+_at.cfg)', 'META-INF/$1'
-    from('LICENSE') {
-        into 'META-INF/licenses'
-        rename { 'CogworkBridge-LICENSE.txt' }
-    }
-}
-
-tasks.matching { it.name == 'sourcesJar' }.configureEach {
-    from('LICENSE') {
-        into 'META-INF/licenses'
-        rename { 'CogworkBridge-LICENSE.txt' }
-    }
-}
-
-sourceSets {
-    main {
-        blossom {
-            javaSources {
-                property('mod_id', mod_id)
-                property('mod_name', mod_name)
-                property('mod_version', mod_version)
-                property('package', "${root_package}.${mod_id}")
-            }
-            resources {
-                property('mod_id', mod_id)
-                property('mod_name', mod_name)
-                property('mod_version', mod_version)
-                property('mod_description', mod_description)
-                property('mod_authors', mod_authors.toString().split(',').findAll { !it.isBlank() }.collect { "\"${it.strip()}\"" }.join(', '))
-                property('mod_credits', mod_credits)
-                property('mod_url', mod_url)
-                property('mod_update_json', mod_update_json)
-                property('mod_logo_path', mod_logo_path)
-                property('mod_issue_tracker', mod_issue_tracker)
-            }
-        }
-    }
-}
-
-idea {
-    module {
-        inheritOutputDirs = true
-    }
-    project {
-        settings {
-            runConfigurations {
-                '1. Build'(Gradle) {
-                    taskNames = ["build"]
-                }
-                '2. Run Client'(Gradle) {
-                    taskNames = ["runClient"]
-                }
-                '3. Run Server'(Gradle) {
-                    taskNames = ["runServer"]
-                }
-            }
-            compiler.javac {
-                afterEvaluate {
-                    javacAdditionalOptions = '-encoding utf8'
-                    moduleJavacAdditionalOptions = [
-                            (project.name + '.main'): tasks.compileJava.options.compilerArgs.collect { "\"${it}\"" }.join(' ')
-                    ]
-                }
-            }
-            taskTriggers {
-                beforeSync tasks.named("genSources")
-            }
-        }
-    }
-}
-
-if (!enable_shadow.toBoolean()) {
-    shadowJar.enabled = false
-}
-
-compileJava {
-    sourceCompatibility = targetCompatibility = JavaVersion.VERSION_25
-}
-
-jar {
-    archiveClassifier = 'dev'
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    if (configurations.contain.size() > 0) {
-        into('/') {
-            from configurations.contain
-        }
-    }
-    doFirst {
-        manifest {
-            def attribute_map = [:]
-            attribute_map['ModType'] = "CRL"
-            if (configurations.contain.size() > 0) {
-                attribute_map['ContainedDeps'] = configurations.contain.collect { it.name }.join(' ')
-                attribute_map['NonModDeps'] = true
-            }
-            if (is_coremod.toBoolean()) {
-                attribute_map['FMLCorePlugin'] = coremod_plugin_class_name
-                if (coremod_includes_mod.toBoolean()) {
-                    attribute_map['FMLCorePluginContainsFMLMod'] = true
-                }
-            }
-            if (use_access_transformer.toBoolean()) {
-                attribute_map['FMLAT'] = access_transformer_locations
-            }
-            attributes(attribute_map)
-        }
-    }
-    finalizedBy(tasks.named(remapTaskName).get())
-}
-
-
-shadowJar {
-    //noinspection GroovyAssignabilityCheck,GroovyAccessibility
-    configurations = [project.configurations.shadow]
-    archiveClassifier = "shadow"
-}
-
-compileTestJava {
-    sourceCompatibility = targetCompatibility = JavaVersion.VERSION_25
-}
-
-test {
-    useJUnitPlatform()
-    javaLauncher.set(javaToolchains.launcherFor {
-        languageVersion = JavaLanguageVersion.of(25)
-    })
-    if (show_testing_output.toBoolean()) {
-        testLogging {
-            showStandardStreams = true
-        }
-    }
-}
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
-apply from: 'gradle/scripts/publishing.gradle'
-apply from: 'gradle/scripts/extra.gradle'
+def replaceTemplate = { Map replacements ->
+    return { String line ->
+        replacements.each { k, v -> line = line.replace("{{ ${k} }}", v.toString()) }
+        line
+    }
+}
+
+def javaTokens = [package: "${root_package}.${mod_id}", mod_id: mod_id, mod_name: mod_name, mod_version: mod_version]
+def metadataTokens = ['mod_id', 'mod_name', 'mod_version', 'mod_description', 'mod_credits', 'mod_url',
+                      'mod_update_json', 'mod_logo_path', 'mod_issue_tracker'].collectEntries { key ->
+    // The placeholders already sit inside JSON string literals.
+    def json = groovy.json.JsonOutput.toJson(project.property(key).toString())
+    [(key): json.substring(1, json.length() - 1)]
+}
+metadataTokens.mod_authors = mod_authors.split(',').collect { it.trim() }.findAll { it }.collect {
+    groovy.json.JsonOutput.toJson(it)
+}.join(', ')
+
+def generateReference = tasks.register('generateReference', Copy) {
+    inputs.properties(javaTokens)
+    from('src/main/java-templates')
+    into(layout.buildDirectory.dir('generated/sources/reference'))
+    filteringCharset = 'UTF-8'
+    filter(replaceTemplate(javaTokens))
+}
+sourceSets.main.java.srcDir(generateReference)
+compileJava.dependsOn(generateReference)
+
+processResources {
+    // Preserve the baseline extracts in the checkout, not in the runtime distribution.
+    exclude 'data/cogworkbridge/upstream_processing.json', 'data/cogworkbridge/upstream_mechanical_crafting.json'
+    inputs.properties(metadataTokens)
+    from('src/main/resource-templates') {
+        filteringCharset = 'UTF-8'
+        filter(replaceTemplate(metadataTokens))
+    }
+    from('LICENSE') {
+        into 'META-INF/licenses'
+        rename { 'CogworkBridge-LICENSE.txt' }
+    }
+}
+
+// Forge 1.12.2 dev launches look for mod metadata beside the compiled classes.
+sourceSets.each { set ->
+    def dir = layout.buildDirectory.dir("sourcesSets/${set.name}").get().asFile
+    set.output.resourcesDir = dir
+    set.java.outputDir = dir
+}
+
+test {
+    useJUnitPlatform()
+}
+
+def includePonderAdapter = project.ext.forgePonderAdapterEnabled
+def ponderAdapterPath = 'com/cogwork/cogworkbridge/compat/ponder/'
+
+jar {
+    // Exclude stale adapter outputs when building with -PforgePonder=false.
+    if (!includePonderAdapter) exclude "${ponderAdapterPath}**"
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    manifest {
+        attributes(
+            'FMLCorePlugin': corePlugin,
+            'FMLCorePluginContainsFMLMod': 'true',
+            'FMLAT': accessTransformerName,
+            'Implementation-Title': mod_name,
+            'Implementation-Version': mod_version
+        )
+    }
+    finalizedBy('reobfJar')
+}
+
+tasks.register('verifyForgeJar') {
+    group = 'verification'
+    description = 'Checks the reobfuscated distribution for Java 8 bytecode, Forge metadata, and archive boundaries.'
+    dependsOn 'jar', 'reobfJar'
+    doLast {
+        File artifact = jar.archiveFile.get().asFile
+        def zip = new java.util.jar.JarFile(artifact)
+        try {
+            def attributes = zip.manifest.mainAttributes
+            if (attributes.getValue('FMLCorePlugin') != corePlugin ||
+                attributes.getValue('FMLCorePluginContainsFMLMod') != 'true' ||
+                attributes.getValue('FMLAT') != accessTransformerName ||
+                ['ModType', 'ContainedDeps', 'MixinConfigs', 'TweakClass'].any { attributes.getValue(it) != null }) {
+                throw new GradleException('Invalid Forge-only distribution manifest')
+            }
+            ['mcmod.info', 'pack.mcmeta', "META-INF/${accessTransformerName}",
+             'META-INF/licenses/CogworkBridge-LICENSE.txt', 'META-INF/licenses/THIRD-PARTY-NOTICES.txt'].each {
+                 if (zip.getEntry(it.toString()) == null) throw new GradleException("Missing distribution entry: ${it}")
+            }
+            def ponderAdapter = zip.getEntry("${ponderAdapterPath}CogworkPonder.class")
+            if ((ponderAdapter != null) != includePonderAdapter) {
+                throw new GradleException('Ponder adapter does not match -PforgePonder (enabled by default). Try a clean build.')
+            }
+            int classCount = 0
+            zip.entries().each { entry ->
+                String name = entry.name
+                if (!includePonderAdapter && !entry.isDirectory() && name.startsWith(ponderAdapterPath)) {
+                    throw new GradleException("Unexpected Ponder adapter output with -PforgePonder=false: ${name}")
+                }
+                if (name ==~ /(?i).*(\.jar|\.meta)$/ || name.startsWith('assets/create/') || name.startsWith('assets/ponder_legacy/') ||
+                    name.startsWith('data/create/') || name.startsWith('com/simibubi/create/') ||
+                    ['net/createmod/', 'mezz/jei/', 'crafttweaker/', 'stanhebben/zenscript/',
+                     'xy177/farmersfuturedelight/', 'me/towdium/jecharacters/'].any { name.startsWith(it) } ||
+                    name in ['data/cogworkbridge/upstream_processing.json',
+                             'data/cogworkbridge/upstream_mechanical_crafting.json', 'META-INF/neoforge.mods.toml']) {
+                    throw new GradleException("Unexpected upstream or embedded archive content: ${name}")
+                }
+                if (name.endsWith('.class')) {
+                    classCount++
+                    new DataInputStream(zip.getInputStream(entry)).withCloseable { input ->
+                        int magic = input.readInt()
+                        input.readUnsignedShort()
+                        int major = input.readUnsignedShort()
+                        if (magic != (int) 0xcafebabe || major > 52) {
+                            throw new GradleException("Non-Java 8 class in distribution: ${name} (major ${major})")
+                        }
+                    }
+                }
+            }
+            if (!classCount) throw new GradleException('Distribution contains no Java classes')
+            logger.lifecycle("Verified ${classCount} Java 8-compatible classes in ${artifact.name}")
+        } finally {
+            zip.close()
+        }
+    }
+}
+check.dependsOn('verifyForgeJar')

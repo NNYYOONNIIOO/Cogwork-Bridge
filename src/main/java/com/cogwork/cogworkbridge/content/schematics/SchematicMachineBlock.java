@@ -42,7 +42,8 @@ public final class SchematicMachineBlock extends BlockContainer {
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
         TileEntity tile = world.getTileEntity(pos);
-        if (tile instanceof SchematicInventoryTile inventory) {
+        if (tile instanceof SchematicInventoryTile) {
+            SchematicInventoryTile inventory = (SchematicInventoryTile) tile;
             for (int i = 0; i < inventory.items().getSlots(); i++) {
                 ItemStack stack = inventory.items().getStackInSlot(i);
                 if (!stack.isEmpty()) net.minecraft.inventory.InventoryHelper.spawnItemStack(world, pos.getX(), pos.getY(), pos.getZ(), stack);

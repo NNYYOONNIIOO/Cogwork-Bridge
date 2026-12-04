@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import net.minecraft.nbt.NBTTagCompound;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -16,7 +17,7 @@ public final class TrainSchedulePacket implements IMessage {
         buf.writeByte(slot);ByteBufUtils.writeTag(buf,schedule.write());
     }
     @Override public void fromBytes(ByteBuf buf) {
-        slot=buf.readUnsignedByte();var tag=ByteBufUtils.readTag(buf);schedule=TrainSchedule.read(tag==null?new net.minecraft.nbt.NBTTagCompound():tag);
+        slot=buf.readUnsignedByte();NBTTagCompound tag=ByteBufUtils.readTag(buf);schedule=TrainSchedule.read(tag==null?new net.minecraft.nbt.NBTTagCompound():tag);
     }
     public static final class Handler implements IMessageHandler<TrainSchedulePacket,IMessage> {
         @Override public IMessage onMessage(TrainSchedulePacket msg,MessageContext context) {

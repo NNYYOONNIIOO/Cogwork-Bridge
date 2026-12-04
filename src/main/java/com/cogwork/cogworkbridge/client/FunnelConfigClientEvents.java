@@ -34,8 +34,12 @@ public final class FunnelConfigClientEvents {
                 || side != hit.sideHit || mc.player.isSneaking()
                 || !mc.player.getHeldItemMainhand().isEmpty() || !mc.player.getHeldItemOffhand().isEmpty()) return false;
         Vec3d local = hit.hitVec.subtract(pos.getX(), pos.getY(), pos.getZ());
-        if (mc.world.getTileEntity(pos) instanceof com.cogwork.cogworkbridge.content.logistics.table.TableClothTileEntity cloth)
+        Object candidateCloth = mc.world.getTileEntity(pos);
+        if (candidateCloth instanceof com.cogwork.cogworkbridge.content.logistics.table.TableClothTileEntity)
+            {
+            com.cogwork.cogworkbridge.content.logistics.table.TableClothTileEntity cloth = (com.cogwork.cogworkbridge.content.logistics.table.TableClothTileEntity) candidateCloth;
             return cloth.maySetPrice(mc.player) && com.cogwork.cogworkbridge.content.logistics.table.TableClothBlock.targetsPrice(mc.world,pos,cloth,local);
+        }
         if (mc.world.getTileEntity(pos) instanceof BrassTunnelTileEntity) {
             if (side == EnumFacing.UP)
                 return Math.abs(local.x - 0.5D) <= 0.2D && Math.abs(local.z - 0.5D) <= 0.2D;

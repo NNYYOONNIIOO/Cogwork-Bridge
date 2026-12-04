@@ -51,7 +51,9 @@ public class HandCrankBlock extends KineticBlock {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float x, float y, float z) {
         if (player.isSpectator()) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof HandCrankTileEntity crank) {
+        TileEntity crankCandidate;
+        if (!world.isRemote && (crankCandidate = world.getTileEntity(pos)) instanceof HandCrankTileEntity) {
+            HandCrankTileEntity crank = (HandCrankTileEntity) crankCandidate;
             crank.turn(player.isSneaking());
             if (!(crank instanceof ValveHandleTileEntity)) {
                 player.addExhaustion(.32F);

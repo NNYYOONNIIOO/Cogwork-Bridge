@@ -13,7 +13,9 @@ public final class BellRenderer extends TileEntitySpecialRenderer<BellTileEntity
     @Override public void render(BellTileEntity bell, double x, double y, double z, float partial, int destroy, float alpha) {
         if (bell.getWorld() == null) return;
         IBlockState state = bell.getWorld().getBlockState(bell.getPos());
-        if (!(state.getBlock() instanceof BellBlock block)) return;
+        Object candidateBlock = state.getBlock();
+        if (!(candidateBlock instanceof BellBlock)) return;
+        BellBlock block = (BellBlock) candidateBlock;
         GlStateManager.pushMatrix();
         GlStateManager.translate(x + .5D, y + .5D, z + .5D);
         if (bell.ticks() < 74) {

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.contraptions.mounted;
 
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockRailBase;
 import net.minecraft.block.state.IBlockState;
@@ -29,8 +30,10 @@ public final class CartAssemblerItem extends ItemBlock {
     }
 
     private static boolean isSupportedRail(World world, BlockPos pos, IBlockState state) {
-        if (!(state.getBlock() instanceof BlockRailBase rail)
+        Block railCandidate = state.getBlock();
+        if (!(railCandidate instanceof BlockRailBase)
                 || CartAssemblerTileEntity.railTypeFor(state.getBlock()) < 0) return false;
+        BlockRailBase rail = (BlockRailBase) railCandidate;
         BlockRailBase.EnumRailDirection shape = rail.getRailDirection(world, pos, state, null);
         return shape == BlockRailBase.EnumRailDirection.NORTH_SOUTH
                 || shape == BlockRailBase.EnumRailDirection.EAST_WEST;
@@ -52,7 +55,9 @@ public final class CartAssemblerItem extends ItemBlock {
         if (world.isRemote) return EnumActionResult.SUCCESS;
         IBlockState assembler = block.getDefaultState().withProperty(CartAssemblerBlock.SHAPE, shape);
         if (!world.setBlockState(pos, assembler, 3)) return EnumActionResult.FAIL;
-        if (world.getTileEntity(pos) instanceof CartAssemblerTileEntity tile) {
+        TileEntity tileCandidate = world.getTileEntity(pos);
+        if (tileCandidate instanceof CartAssemblerTileEntity) {
+            CartAssemblerTileEntity tile = (CartAssemblerTileEntity) tileCandidate;
             tile.setBackwards(backwards);
             tile.setRailType(type);
         }

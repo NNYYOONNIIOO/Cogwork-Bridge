@@ -1,5 +1,9 @@
 package com.cogwork.cogworkbridge.content.processing.mixer;
 
+import com.google.common.collect.ImmutableList;
+import net.minecraft.tileentity.TileEntity;
+import java.util.Objects;
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
 import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 
 import com.cogwork.cogworkbridge.content.processing.basin.BasinTileEntity;
@@ -16,8 +20,65 @@ import java.util.Collections;
 /** Upstream alloy mixing recipes using the 1.12 ore dictionary. */
 public final class MixingRecipes {
     private MixingRecipes() { }
-    public record Plan(String id, int[] counts, ItemStack result, int water, net.minecraftforge.fluids.FluidStack fluidOutput,
-                       java.util.List<net.minecraftforge.fluids.FluidStack> fluidInputs) {
+    public static final class Plan {
+        private final String id;
+        private final int[] counts;
+        private final ItemStack result;
+        private final int water;
+        private final net.minecraftforge.fluids.FluidStack fluidOutput;
+        private final java.util.List<net.minecraftforge.fluids.FluidStack> fluidInputs;
+
+        public Plan(
+            String id,
+            int[] counts,
+            ItemStack result,
+            int water,
+            net.minecraftforge.fluids.FluidStack fluidOutput,
+            java.util.List<net.minecraftforge.fluids.FluidStack> fluidInputs) {
+            this.id = id;
+            this.counts = counts;
+            this.result = result;
+            this.water = water;
+            this.fluidOutput = fluidOutput;
+            this.fluidInputs = fluidInputs;
+        }
+
+        public String id() { return id; }
+        public int[] counts() { return counts; }
+        public ItemStack result() { return result; }
+        public int water() { return water; }
+        public net.minecraftforge.fluids.FluidStack fluidOutput() { return fluidOutput; }
+        public java.util.List<net.minecraftforge.fluids.FluidStack> fluidInputs() { return fluidInputs; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Plan)) return false;
+            Plan other = (Plan) obj;
+            return Objects.equals(id, other.id)
+                    && Objects.equals(counts, other.counts)
+                    && Objects.equals(result, other.result)
+                    && water == other.water
+                    && Objects.equals(fluidOutput, other.fluidOutput)
+                    && Objects.equals(fluidInputs, other.fluidInputs);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(id);
+            result = 31 * result + Objects.hashCode(counts);
+            result = 31 * result + Objects.hashCode(this.result);
+            result = 31 * result + water;
+            result = 31 * result + Objects.hashCode(fluidOutput);
+            return 31 * result + Objects.hashCode(fluidInputs);
+        }
+
+        @Override
+        public String toString() {
+            return "Plan[id=" + id + ", counts=" + counts + ", result=" + result + ", water=" + water
+                    + ", fluidOutput=" + fluidOutput + ", fluidInputs=" + fluidInputs + "]";
+        }
+
         public Plan(String id, int[] counts, ItemStack result, int water) { this(id, counts, result, water, null, Collections.emptyList()); }
         public Plan(String id, int[] counts, ItemStack result, int water, net.minecraftforge.fluids.FluidStack fluidOutput) {
             this(id, counts, result, water, fluidOutput, Collections.emptyList());
@@ -37,12 +98,12 @@ public final class MixingRecipes {
     public static boolean allowed(BasinTileEntity basin, Plan plan) {
         java.util.List<java.util.List<ItemStack>> inputs = new java.util.ArrayList<>();
         for (int i = 0; i < plan.counts().length; i++) if (plan.counts()[i] > 0) {
-            ItemStack stack = basin.getInputItems().getStackInSlot(i).copy(); stack.setCount(plan.counts()[i]); inputs.add(java.util.List.of(stack));
+            ItemStack stack = basin.getInputItems().getStackInSlot(i).copy(); stack.setCount(plan.counts()[i]); inputs.add(ImmutableList.of(stack));
         }
         java.util.List<net.minecraftforge.fluids.FluidStack> fluids = new java.util.ArrayList<>(plan.fluidInputs());
         if (plan.water() > 0) fluids.add(new net.minecraftforge.fluids.FluidStack(net.minecraftforge.fluids.FluidRegistry.WATER, plan.water()));
-        return RecipeControl.allowed(new RecipeControl.View("mixing", "cogworkbridge:" + plan.id(), inputs, java.util.List.of(),
-                plan.result().isEmpty() ? java.util.List.of() : java.util.List.of(plan.result()), fluids, plan.fluidOutput()));
+        return RecipeControl.allowed(new RecipeControl.View("mixing", "cogworkbridge:" + plan.id(), inputs, ImmutableList.of(),
+                plan.result().isEmpty() ? ImmutableList.of() : ImmutableList.of(plan.result()), fluids, plan.fluidOutput()));
     }
     private static Plan findBuiltin(World world, BlockPos basinPos, BasinTileEntity basin) {
         int andesite = -1, iron = -1, zincNugget = -1, copper = -1, zinc = -1, cobblestone = -1;
@@ -72,18 +133,21 @@ public final class MixingRecipes {
             Plan plan = plan(basin, "andesite_alloy", andesite, iron >= 0 ? iron : zincNugget);
             if (plan != null && allowed(basin, plan)) return plan;
         }
-        if (copper >= 0 && zinc >= 0 && world.getTileEntity(basinPos.down()) instanceof BlazeBurnerTileEntity burner && burner.getProcessingHeat() >= 1) {
+        TileEntity burnerCandidate;
+        if (copper >= 0 && zinc >= 0 && (burnerCandidate = world.getTileEntity(basinPos.down())) instanceof BlazeBurnerTileEntity && ((BlazeBurnerTileEntity) burnerCandidate).getProcessingHeat() >= 1) {
             Plan plan = plan(basin, "brass_ingot", copper, zinc);
             if (plan != null && allowed(basin, plan)) return plan;
         }
-        if (cobblestone >= 0 && world.getTileEntity(basinPos.down()) instanceof BlazeBurnerTileEntity burner && burner.getProcessingHeat() >= 2) {
+        TileEntity burnerCandidate2;
+        if (cobblestone >= 0 && (burnerCandidate2 = world.getTileEntity(basinPos.down())) instanceof BlazeBurnerTileEntity && ((BlazeBurnerTileEntity) burnerCandidate2).getProcessingHeat() >= 2) {
             int[] counts = new int[basin.getInputItems().getSlots()]; counts[cobblestone] = 1;
             net.minecraftforge.fluids.FluidStack lava = new net.minecraftforge.fluids.FluidStack(net.minecraftforge.fluids.FluidRegistry.LAVA, 50);
             if (basin.fillOutput(lava, false) == lava.amount && basin.processBatch(counts, Collections.emptyList(), true)
                     && allowed(basin, new Plan("lava_from_cobble", counts, ItemStack.EMPTY, 0, lava)))
                 return new Plan("lava_from_cobble", counts, ItemStack.EMPTY, 0, lava);
         }
-        int heat = world.getTileEntity(basinPos.down()) instanceof BlazeBurnerTileEntity burner ? burner.getProcessingHeat() : 0;
+        TileEntity burnerCandidate3;
+        int heat = (burnerCandidate3 = world.getTileEntity(basinPos.down())) instanceof BlazeBurnerTileEntity ? ((BlazeBurnerTileEntity) burnerCandidate3).getProcessingHeat() : 0;
         if (heat >= 1) {
             Plan brewing = com.cogwork.cogworkbridge.content.fluids.PotionMixingRecipes.find(basin);
             if (brewing != null) return brewing;
@@ -91,8 +155,9 @@ public final class MixingRecipes {
         return null;
     }
     private static Plan findUpstream(World world, BlockPos basinPos, BasinTileEntity basin) {
-        int heat = world.getTileEntity(basinPos.down()) instanceof BlazeBurnerTileEntity burner ? burner.getProcessingHeat() : 0;
-        for (var recipe : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.mixing()) {
+        TileEntity burnerCandidate4;
+        int heat = (burnerCandidate4 = world.getTileEntity(basinPos.down())) instanceof BlazeBurnerTileEntity ? ((BlazeBurnerTileEntity) burnerCandidate4).getProcessingHeat() : 0;
+        for (UpstreamProcessingRecipes.MixingRecipe recipe : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.mixing()) {
             if (heat < recipe.heat()) continue;
             int[] counts = matchItems(basin, recipe.items());
             if (counts == null) continue;

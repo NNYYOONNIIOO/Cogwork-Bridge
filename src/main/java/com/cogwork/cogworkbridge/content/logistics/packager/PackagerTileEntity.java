@@ -1,5 +1,9 @@
 package com.cogwork.cogworkbridge.content.logistics.packager;
 
+import net.minecraft.world.World;
+import java.util.Iterator;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.util.text.ITextComponent;
 import com.cogwork.cogworkbridge.content.logistics.packagebox.PackageItem;
 import com.cogwork.cogworkbridge.content.logistics.transport.ItemTransfer;
 import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
@@ -84,9 +88,10 @@ public class PackagerTileEntity extends CogworkTileEntity implements ITickable, 
     protected String signAddress() {
         for (EnumFacing facing : EnumFacing.values()) {
             TileEntity tile = world.getTileEntity(pos.offset(facing));
-            if (!(tile instanceof TileEntitySign sign)) continue;
+            if (!(tile instanceof TileEntitySign)) continue;
+            TileEntitySign sign = (TileEntitySign) tile;
             StringBuilder result = new StringBuilder();
-            for (var line : sign.signText) {
+            for (ITextComponent line : sign.signText) {
                 String text = line.getUnformattedText().trim();
                 if (!text.isEmpty()) { if (result.length() > 0) result.append(' '); result.append(text); }
             }
@@ -173,7 +178,7 @@ public class PackagerTileEntity extends CogworkTileEntity implements ITickable, 
         IItemHandler inventory = target();
         for (ItemStack parcel : staged) {
             boolean removed = false;
-            for (var iterator = queued.iterator(); iterator.hasNext();) {
+            for (Iterator<ItemStack> iterator = queued.iterator(); iterator.hasNext();) {
                 if (iterator.next() == parcel) { iterator.remove(); removed = true; break; }
             }
             if (!removed) continue;
@@ -215,7 +220,9 @@ public class PackagerTileEntity extends CogworkTileEntity implements ITickable, 
         if (!box.isEmpty() || !queued.isEmpty() || parcel.isEmpty() || parcel.getCount() != 1
                 || !acceptsAddress(parcel) || animation > 0) return parcel;
         java.util.List<ItemStack> pattern = StockOrder.readPattern(PackageItem.orderContext(parcel).getTagList("Craft", 10));
-        if (!pattern.isEmpty() && world.getTileEntity(inventoryPosition()) instanceof com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterTileEntity crafter) {
+        TileEntity crafterCandidate;
+        if (!pattern.isEmpty() && (crafterCandidate = world.getTileEntity(inventoryPosition())) instanceof com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterTileEntity) {
+            com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterTileEntity crafter = (com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterTileEntity) crafterCandidate;
             if (animation > 0 || !crafter.acceptRecipePackage(pattern, PackageItem.contents(parcel), simulate)) return parcel;
             if (!simulate) startAnimation(true, parcel);
             return ItemStack.EMPTY;
@@ -258,8 +265,12 @@ public class PackagerTileEntity extends CogworkTileEntity implements ITickable, 
     }
     protected void changed() {
         markDirty(); if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().markTileDirty(pos);
-        else { var state = world.getBlockState(pos); world.notifyBlockUpdate(pos, state, state, 2); world.updateComparatorOutputLevel(pos, state.getBlock()); }
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
+            fake.getMobileChunk().markTileDirty(pos);
+        }
+        else { IBlockState state = world.getBlockState(pos); world.notifyBlockUpdate(pos, state, state, 2); world.updateComparatorOutputLevel(pos, state.getBlock()); }
     }
     @Override public int getSlots() { return 1; }
     @Override public ItemStack getStackInSlot(int slot) { return slot == 0 && !pendingUnpack ? box : ItemStack.EMPTY; }

@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld;
 import com.cogwork.cogworkbridge.content.logistics.belt.BeltTileEntity;
@@ -145,13 +147,20 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
 
     public void dropHeldItem() {
         if (world == null || world.isRemote || heldItem.isEmpty()) return;
-        if (world instanceof ContraptionWorld local) {
+        World localCandidate = world;
+        if (localCandidate instanceof ContraptionWorld) {
+            ContraptionWorld local = (ContraptionWorld) localCandidate;
             local.spawnCapturedDrop(pos, heldItem);
-        } else if (world instanceof FakeWorld fake
-                && fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity entity) {
+        } else {
+            World fakeCandidate = world;
+            EntityMovingWorld entityCandidate;
+            if (fakeCandidate instanceof FakeWorld
+                && (entityCandidate = ((FakeWorld) fakeCandidate).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate;
             entity.spawnDrop(pos, java.util.Collections.singletonList(heldItem));
         } else if (!(world instanceof FakeWorld)) {
             net.minecraft.inventory.InventoryHelper.spawnItemStack(world, pos.getX(), pos.getY(), pos.getZ(), heldItem);
+        }
         }
         heldItem = ItemStack.EMPTY;
     }
@@ -175,7 +184,8 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
     private void exportItem() {
         if (!world.isBlockLoaded(pos.offset(travelDirection))) return;
         TileEntity target = world.getTileEntity(pos.offset(travelDirection));
-        if (target instanceof BeltTileEntity belt) {
+        if (target instanceof BeltTileEntity) {
+            BeltTileEntity belt = (BeltTileEntity) target;
             int previousCount = heldItem.getCount();
             ItemStack remainder = belt.insertFrom(travelDirection, heldItem, false);
             if (remainder.getCount() != previousCount) {
@@ -203,8 +213,12 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
         Vec3d motion = new Vec3d(travelDirection.getXOffset() * MOVEMENT_PER_TICK, 0.125D,
                 travelDirection.getZOffset() * MOVEMENT_PER_TICK);
         net.minecraft.world.World destination = world;
-        if (world instanceof FakeWorld fake) {
-            if (!(fake.getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity entity)) return;
+        World fakeCandidate2 = world;
+        if (fakeCandidate2 instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate2;
+            EntityMovingWorld entityCandidate2 = fake.getMobileChunk().getEntityMovingWorld();
+            if (!(entityCandidate2 instanceof BearingContraptionEntity)) return;
+            BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate2;
             position = entity.localToWorld(position.add(entity.getAnchor().getX(),
                     entity.getAnchor().getY(), entity.getAnchor().getZ()));
             motion = entity.localFacingVectorToWorld(travelDirection).scale(MOVEMENT_PER_TICK)

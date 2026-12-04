@@ -15,7 +15,9 @@ public final class GaugeRenderer extends TileEntitySpecialRenderer<GaugeTileEnti
         if (tile.getWorld() == null) return;
         IBlockState state = tile.getContraptionRenderState() == null ? tile.getWorld().getBlockState(tile.getPos())
                 : tile.getContraptionRenderState();
-        if (!(state.getBlock() instanceof GaugeBlock block)) return;
+        Object candidateBlock = state.getBlock();
+        if (!(candidateBlock instanceof GaugeBlock)) return;
+        GaugeBlock block = (GaugeBlock) candidateBlock;
         EnumFacing.Axis axis = block.getAxis(state);
         EnumFacing facing = state.getValue(GaugeBlock.FACING);
         BlockPos renderPos = tile.getContraptionRenderPos() == null ? tile.getPos() : tile.getContraptionRenderPos();
@@ -28,7 +30,14 @@ public final class GaugeRenderer extends TileEntitySpecialRenderer<GaugeTileEnti
             if (face == facing.getOpposite() || face.getAxis() == axis || axis == EnumFacing.Axis.Y && face != facing) continue;
             GlStateManager.pushMatrix();
             GlStateManager.translate(.5D, .5D, .5D);
-            GlStateManager.rotate(switch (face) { case NORTH -> 90F; case SOUTH -> -90F; case WEST -> 180F; default -> 0F; }, 0, 1, 0);
+            float rotation;
+            switch (face) {
+                case NORTH: rotation = 90F; break;
+                case SOUTH: rotation = -90F; break;
+                case WEST: rotation = 180F; break;
+                default: rotation = 0F; break;
+            }
+            GlStateManager.rotate(rotation, 0, 1, 0);
             GlStateManager.translate(-.5D, -.5D, -.5D);
             FastStateRendering.getInstance().renderFast((block.isStressGauge() ? AllBlocks.GAUGE_HEAD_STRESS : AllBlocks.GAUGE_HEAD_SPEED).getDefaultState());
             GlStateManager.pushMatrix();

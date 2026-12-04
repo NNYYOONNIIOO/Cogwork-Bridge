@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.init.Blocks;
@@ -40,7 +41,7 @@ public final class RailwayDeviceRenderer {
         for(String part:PARTS)for(ResourceLocation texture:model(part).getTextures())event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event){
-        var atlas=Minecraft.getMinecraft().getTextureMapBlocks();MODELS.clear();
+        TextureMap atlas=Minecraft.getMinecraft().getTextureMapBlocks();MODELS.clear();
         for(String part:PARTS)MODELS.put(part,model(part).bake(ModelRotation.X0_Y0,DefaultVertexFormats.BLOCK,
                 s->atlas.getAtlasSprite(s.toString())));
     }

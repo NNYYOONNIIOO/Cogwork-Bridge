@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.schematics;
 
+import com.google.common.collect.ImmutableSet;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
@@ -239,19 +240,41 @@ public final class SchematicData {
             if (path.equals(color + "_concrete_powder")) { tag.setString("Name", "minecraft:concrete_powder"); props.setString("color", legacy); }
         }
         switch (path) {
-            case "grass_block" -> tag.setString("Name", "minecraft:grass");
-            case "smooth_stone" -> tag.setString("Name", "farmers_future_delight:smooth_stone");
-            case "dirt_path" -> tag.setString("Name", "minecraft:grass_path");
-            case "oak_door" -> tag.setString("Name", "minecraft:wooden_door");
-            case "oak_fence" -> tag.setString("Name", "minecraft:fence");
-            case "oak_fence_gate" -> tag.setString("Name", "minecraft:fence_gate");
-            case "bricks" -> tag.setString("Name", "minecraft:brick_block");
-            case "stone_bricks", "mossy_stone_bricks", "cracked_stone_bricks", "chiseled_stone_bricks" -> {
+            case "grass_block":
+                tag.setString("Name", "minecraft:grass");
+                break;
+            case "smooth_stone":
+                tag.setString("Name", "farmers_future_delight:smooth_stone");
+                break;
+            case "dirt_path":
+                tag.setString("Name", "minecraft:grass_path");
+                break;
+            case "oak_door":
+                tag.setString("Name", "minecraft:wooden_door");
+                break;
+            case "oak_fence":
+                tag.setString("Name", "minecraft:fence");
+                break;
+            case "oak_fence_gate":
+                tag.setString("Name", "minecraft:fence_gate");
+                break;
+            case "bricks":
+                tag.setString("Name", "minecraft:brick_block");
+                break;
+            case "stone_bricks":
+            case "mossy_stone_bricks":
+            case "cracked_stone_bricks":
+            case "chiseled_stone_bricks": {
                 tag.setString("Name", "minecraft:stonebrick");
                 props.setString("variant", path.equals("stone_bricks") ? "stonebrick" : path.substring(0, path.indexOf('_')) + "_stonebrick");
+                break;
             }
-            case "short_grass" -> { tag.setString("Name", "minecraft:tallgrass"); props.setString("type", "tall_grass"); }
-            default -> { }
+            case "short_grass": {
+                tag.setString("Name", "minecraft:tallgrass"); props.setString("type", "tall_grass");
+                break;
+            }
+            default:
+                break;
         }
         tag.setTag("Properties", props);
     }
@@ -268,7 +291,7 @@ public final class SchematicData {
             return result;
         }
         if (!"cogworkbridge".equals(name.getNamespace())) return null;
-        Set<String> safeBlocks = Set.of("copycat_panel", "copycat_step", "creative_motor", "creative_fluid_tank", "mechanical_piston",
+        Set<String> safeBlocks = ImmutableSet.of("copycat_panel", "copycat_step", "creative_motor", "creative_fluid_tank", "mechanical_piston",
                 "sticky_mechanical_piston", "windmill_bearing", "mechanical_bearing", "clockwork_bearing",
                 "rope_pulley", "cart_assembler", "linear_chassis", "secondary_linear_chassis", "radial_chassis",
                 "sequenced_gearshift", "rotation_speed_controller", "andesite_funnel", "brass_funnel",
@@ -371,10 +394,20 @@ public final class SchematicData {
             double z = mirror == Mirror.LEFT_RIGHT ? 1D - local.z : local.z;
             double tx = x, tz = z;
             switch (rotation) {
-                case CLOCKWISE_90 -> { tx = 1D - z; tz = x; }
-                case CLOCKWISE_180 -> { tx = 1D - x; tz = 1D - z; }
-                case COUNTERCLOCKWISE_90 -> { tx = z; tz = 1D - x; }
-                default -> { }
+                case CLOCKWISE_90: {
+                    tx = 1D - z; tz = x;
+                    break;
+                }
+                case CLOCKWISE_180: {
+                    tx = 1D - x; tz = 1D - z;
+                    break;
+                }
+                case COUNTERCLOCKWISE_90: {
+                    tx = z; tz = 1D - x;
+                    break;
+                }
+                default:
+                    break;
             }
             return new net.minecraft.util.math.Vec3d(origin.getX() + tx, origin.getY() + local.y, origin.getZ() + tz);
         }

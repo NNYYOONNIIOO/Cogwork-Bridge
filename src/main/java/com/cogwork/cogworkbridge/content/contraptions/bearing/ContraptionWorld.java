@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
+import java.util.Objects;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -275,13 +277,16 @@ public final class ContraptionWorld extends World {
     }
 
     @Nullable public BearingContraptionEntity getBearingContraption() {
-        return movingChunk.getEntityMovingWorld() instanceof BearingContraptionEntity entity ? entity : null;
+        EntityMovingWorld entityCandidate = movingChunk.getEntityMovingWorld();
+        return entityCandidate instanceof BearingContraptionEntity ? ((BearingContraptionEntity) entityCandidate) : null;
     }
 
     /** Drop an item at a moving block's transformed position in the real world. */
     public void spawnCapturedDrop(BlockPos pos, ItemStack stack) {
+        EntityMovingWorld entityCandidate2;
         if (!isRemote && !stack.isEmpty()
-                && movingChunk.getEntityMovingWorld() instanceof BearingContraptionEntity entity) {
+                && (entityCandidate2 = movingChunk.getEntityMovingWorld()) instanceof BearingContraptionEntity) {
+                    BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate2;
             entity.spawnDrop(pos, java.util.Collections.singletonList(stack));
         }
     }
@@ -742,7 +747,36 @@ public final class ContraptionWorld extends World {
         }
     }
 
-    private record ScheduledTick(net.minecraft.block.Block block,
-                                 long dueTick) {
+    private static final class ScheduledTick {
+        private final net.minecraft.block.Block block;
+        private final long dueTick;
+
+        private ScheduledTick(net.minecraft.block.Block block, long dueTick) {
+            this.block = block;
+            this.dueTick = dueTick;
+        }
+
+        public net.minecraft.block.Block block() { return block; }
+        public long dueTick() { return dueTick; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof ScheduledTick)) return false;
+            ScheduledTick other = (ScheduledTick) obj;
+            return Objects.equals(block, other.block)
+                    && dueTick == other.dueTick;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(block);
+            return 31 * result + Long.hashCode(dueTick);
+        }
+
+        @Override
+        public String toString() {
+            return "ScheduledTick[block=" + block + ", dueTick=" + dueTick + "]";
+        }
     }
 }

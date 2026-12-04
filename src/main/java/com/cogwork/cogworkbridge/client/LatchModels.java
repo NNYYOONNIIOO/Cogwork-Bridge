@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
@@ -29,12 +30,12 @@ public final class LatchModels {
     private LatchModels() {}
     private static String path(boolean toggle, int index) {
         if (!toggle) return index % 2 == 0 ? "block/powered_latch" : "block/powered_latch_powered";
-        return switch (index) {
-            case 1 -> "block/diodes/latch_on";
-            case 2 -> "block/powered_toggle_latch_off_powered";
-            case 3 -> "block/powered_toggle_latch_on_powered";
-            default -> "block/diodes/latch_off";
-        };
+        switch (index) {
+            case 1: return "block/diodes/latch_on";
+            case 2: return "block/powered_toggle_latch_off_powered";
+            case 3: return "block/powered_toggle_latch_on_powered";
+            default: return "block/diodes/latch_off";
+        }
     }
     private static IModel model(boolean toggle, int index) { return ModelLoaderRegistry.getModelOrLogError(new ResourceLocation("create", path(toggle, index)), "Could not load latch model"); }
     @SubscribeEvent public static void stitch(TextureStitchEvent.Pre event) {
@@ -42,7 +43,7 @@ public final class LatchModels {
             for (ResourceLocation texture : model(toggle, i).getTextures()) event.getMap().registerSprite(texture);
     }
     @SubscribeEvent public static void bake(ModelBakeEvent event) {
-        var atlas = Minecraft.getMinecraft().getTextureMapBlocks();
+        TextureMap atlas = Minecraft.getMinecraft().getTextureMapBlocks();
         for (LatchBlock block : new LatchBlock[]{AllBlocks.POWERED_LATCH, AllBlocks.POWERED_TOGGLE_LATCH}) for (EnumFacing facing : EnumFacing.Plane.HORIZONTAL) {
             ModelResourceLocation key = new ModelResourceLocation(block.getRegistryName(), "facing=" + facing.getName());
             IBakedModel base = event.getModelRegistry().getObject(key);
@@ -52,7 +53,7 @@ public final class LatchModels {
             for (int i = 0; i < 4; i++) models[i] = model(block.isToggle(), i).bake(ModelRotation.getModelRotation(0, angle), DefaultVertexFormats.BLOCK, sprite -> atlas.getAtlasSprite(sprite.toString()));
             event.getModelRegistry().putObject(key, new BakedModelWrapper<IBakedModel>(base) {
                 @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long rand) {
-                    Integer index = state instanceof IExtendedBlockState extended ? extended.getValue(LatchBlock.MODEL) : null;
+                    Integer index = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(LatchBlock.MODEL) : null;
                     return models[index == null ? 0 : index].getQuads(state, side, rand);
                 }
             });

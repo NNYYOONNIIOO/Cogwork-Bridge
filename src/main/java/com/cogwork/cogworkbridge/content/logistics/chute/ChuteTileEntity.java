@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.logistics.chute;
 
+import net.minecraft.block.Block;
+import net.minecraft.world.World;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld;
 import com.cogwork.cogworkbridge.content.fluids.ListFilterItem;
 import com.cogwork.cogworkbridge.content.kinetics.fan.AirFlow;
@@ -49,7 +51,8 @@ public class ChuteTileEntity extends CogworkTileEntity implements ITickable, IIt
     private boolean exact;
 
     private boolean smart() {
-        return world != null && world.getBlockState(pos).getBlock() instanceof ChuteBlock chute && chute.isSmart();
+        Block chuteCandidate;
+        return world != null && (chuteCandidate = world.getBlockState(pos).getBlock()) instanceof ChuteBlock && ((ChuteBlock) chuteCandidate).isSmart();
     }
     private EnumFacing facing() {
         IBlockState state = world.getBlockState(pos);
@@ -119,7 +122,11 @@ public class ChuteTileEntity extends CogworkTileEntity implements ITickable, IIt
     private void changed() {
         markDirty();
         if (world == null || world.isRemote) return;
-        if (world instanceof FakeWorld fake) fake.getMobileChunk().markTileDirty(pos);
+        World fakeCandidate = world;
+        if (fakeCandidate instanceof FakeWorld) {
+            FakeWorld fake = (FakeWorld) fakeCandidate;
+            fake.getMobileChunk().markTileDirty(pos);
+        }
         else world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 3);
     }
 
@@ -180,7 +187,9 @@ public class ChuteTileEntity extends CogworkTileEntity implements ITickable, IIt
         for (int distance = 1; distance <= bottomPullDistance + 1; distance++) {
             BlockPos below = pos.down(distance);
             if (!world.isBlockLoaded(below)) break;
-            if (world.getTileEntity(below) instanceof BeltTileEntity belt) {
+            TileEntity beltCandidate = world.getTileEntity(below);
+            if (beltCandidate instanceof BeltTileEntity) {
+                BeltTileEntity belt = (BeltTileEntity) beltCandidate;
                 ItemTransfer.move(belt, this, 64, this::canAccept,
                         remainder -> ChuteBlock.drop(world, pos, remainder));
                 if (!item.isEmpty()) return;
@@ -232,7 +241,8 @@ public class ChuteTileEntity extends CogworkTileEntity implements ITickable, IIt
         }
         BlockPos target = upward ? pos.up() : targetPos();
         TileEntity tile = world.getTileEntity(target);
-        if (tile instanceof ChuteTileEntity chute) {
+        if (tile instanceof ChuteTileEntity) {
+            ChuteTileEntity chute = (ChuteTileEntity) tile;
             ItemStack before = item;
             ItemStack rest = chute.insertItem(0, before, false);
             if (rest.getCount() == before.getCount()) return false;
@@ -277,8 +287,12 @@ public class ChuteTileEntity extends CogworkTileEntity implements ITickable, IIt
         BlockPos above = chute.pos.up();
         if (world.isBlockLoaded(above)) {
             IBlockState state = world.getBlockState(above);
+            TileEntity fanCandidate;
             if (state.getBlock() instanceof EncasedFanBlock && state.getValue(EncasedFanBlock.FACING) == EnumFacing.DOWN
-                    && world.getTileEntity(above) instanceof EncasedFanTileEntity fan) return fan.getSpeed();
+                    && (fanCandidate = world.getTileEntity(above)) instanceof EncasedFanTileEntity) {
+                        EncasedFanTileEntity fan = (EncasedFanTileEntity) fanCandidate;
+                        return fan.getSpeed();
+                    }
         }
         float result = 0;
         for (ChuteTileEntity input : inputs(chute)) result += pull(input, visited);
@@ -289,23 +303,37 @@ public class ChuteTileEntity extends CogworkTileEntity implements ITickable, IIt
         BlockPos below = chute.pos.down();
         if (world.isBlockLoaded(below)) {
             IBlockState state = world.getBlockState(below);
+            TileEntity fanCandidate2;
             if (state.getBlock() instanceof EncasedFanBlock && state.getValue(EncasedFanBlock.FACING) == EnumFacing.UP
-                    && world.getTileEntity(below) instanceof EncasedFanTileEntity fan) return fan.getSpeed();
+                    && (fanCandidate2 = world.getTileEntity(below)) instanceof EncasedFanTileEntity) {
+                        EncasedFanTileEntity fan = (EncasedFanTileEntity) fanCandidate2;
+                        return fan.getSpeed();
+                    }
         }
         BlockPos next = chute.targetPos();
-        if (!world.isBlockLoaded(next) || !(world.getTileEntity(next) instanceof ChuteTileEntity target)) return 0;
+        TileEntity targetCandidate;
+        if (!world.isBlockLoaded(next) || !((targetCandidate = world.getTileEntity(next)) instanceof ChuteTileEntity)) return 0;
+        ChuteTileEntity target = (ChuteTileEntity) targetCandidate;
         int branches = Math.max(1, inputs(target).size());
         return push(target, visited) / branches;
     }
     private java.util.List<ChuteTileEntity> inputs(ChuteTileEntity target) {
         java.util.List<ChuteTileEntity> result = new java.util.ArrayList<>();
         BlockPos above = target.pos.up();
-        if (world.isBlockLoaded(above) && world.getTileEntity(above) instanceof ChuteTileEntity chute
-                && chute.targetPos().equals(target.pos)) result.add(chute);
+        TileEntity chuteCandidate2;
+        if (world.isBlockLoaded(above) && (chuteCandidate2 = world.getTileEntity(above)) instanceof ChuteTileEntity
+                && ((ChuteTileEntity) chuteCandidate2).targetPos().equals(target.pos)) {
+                    ChuteTileEntity chute = (ChuteTileEntity) chuteCandidate2;
+                    result.add(chute);
+                }
         for (EnumFacing side : EnumFacing.Plane.HORIZONTAL) {
             BlockPos candidate = above.offset(side);
-            if (world.isBlockLoaded(candidate) && world.getTileEntity(candidate) instanceof ChuteTileEntity chute
-                    && chute.targetPos().equals(target.pos)) result.add(chute);
+            TileEntity chuteCandidate3;
+            if (world.isBlockLoaded(candidate) && (chuteCandidate3 = world.getTileEntity(candidate)) instanceof ChuteTileEntity
+                    && ((ChuteTileEntity) chuteCandidate3).targetPos().equals(target.pos)) {
+                        ChuteTileEntity chute = (ChuteTileEntity) chuteCandidate3;
+                        result.add(chute);
+                    }
         }
         return result;
     }

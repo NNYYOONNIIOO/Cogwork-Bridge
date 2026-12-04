@@ -30,7 +30,7 @@ public final class StockLinkTileEntity extends TileEntity implements ITickable {
         if (world == null || priority >= 15 || !(world.getBlockState(pos).getBlock() instanceof StockLinkBlock)) return null;
         EnumFacing outward = world.getBlockState(pos).getValue(StockLinkBlock.FACING);
         TileEntity candidate = world.getTileEntity(pos.offset(outward.getOpposite()));
-        return candidate instanceof PackagerTileEntity packager ? packager : null;
+        return candidate instanceof PackagerTileEntity ? ((PackagerTileEntity) candidate) : null;
     }
 
     @Override public void onLoad() {

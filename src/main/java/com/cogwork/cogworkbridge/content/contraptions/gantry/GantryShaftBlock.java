@@ -38,7 +38,8 @@ public final class GantryShaftBlock extends KineticBlock {
         return new ExtendedBlockState(this, new IProperty<?>[]{FACING}, new IUnlistedProperty<?>[]{VISUAL});
     }
     @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess access, BlockPos pos) {
-        if (!(state instanceof IExtendedBlockState extended)) return state;
+        if (!(state instanceof IExtendedBlockState)) return state;
+        IExtendedBlockState extended = (IExtendedBlockState) state;
         EnumFacing direction = state.getValue(FACING);
         IBlockState before = access.getBlockState(pos.offset(direction.getOpposite()));
         IBlockState after = access.getBlockState(pos.offset(direction));
@@ -46,7 +47,7 @@ public final class GantryShaftBlock extends KineticBlock {
         boolean front = after.getBlock() == this && after.getValue(FACING) == direction;
         int part = back ? (front ? 3 : 2) : (front ? 1 : 0);
         TileEntity tile = access.getTileEntity(pos);
-        boolean powered = tile instanceof GantryShaftTileEntity shaft && shaft.isVisuallyLocked();
+        boolean powered = tile instanceof GantryShaftTileEntity && ((GantryShaftTileEntity) tile).isVisuallyLocked();
         return extended.withProperty(VISUAL, part + (powered ? 4 : 0));
     }
     @Override public IBlockState getStateFromMeta(int meta) { return getDefaultState().withProperty(FACING, EnumFacing.byIndex(Math.floorMod(meta, 6))); }
@@ -96,14 +97,23 @@ public final class GantryShaftBlock extends KineticBlock {
         return null;
     }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return switch (getAxis(state)) {
-            case X -> new AxisAlignedBB(0, .25, .25, 1, .75, .75);
-            case Y -> new AxisAlignedBB(.25, 0, .25, .75, 1, .75);
-            case Z -> new AxisAlignedBB(.25, .25, 0, .75, .75, 1);
-        };
+        switch (getAxis(state)) {
+            case X:
+                return new AxisAlignedBB(0, .25, .25, 1, .75, .75);
+            case Y:
+                return new AxisAlignedBB(.25, 0, .25, .75, 1, .75);
+            case Z:
+                return new AxisAlignedBB(.25, .25, 0, .75, .75, 1);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
-        if (!world.isRemote && world.getTileEntity(pos) instanceof GantryShaftTileEntity shaft) shaft.releaseAll();
+        TileEntity shaftCandidate;
+        if (!world.isRemote && (shaftCandidate = world.getTileEntity(pos)) instanceof GantryShaftTileEntity) {
+            GantryShaftTileEntity shaft = (GantryShaftTileEntity) shaftCandidate;
+            shaft.releaseAll();
+        }
         super.breakBlock(world, pos, state);
     }
 }

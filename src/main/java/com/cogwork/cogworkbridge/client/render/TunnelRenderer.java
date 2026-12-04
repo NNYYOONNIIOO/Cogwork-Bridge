@@ -23,7 +23,8 @@ public final class TunnelRenderer extends TileEntitySpecialRenderer<BeltTunnelTi
                 LogisticsFlapRenderer.render(AllBlocks.BELT_TUNNEL_FLAP.getDefaultState(), side, tunnel.flapValue(side, partial), true, 0);
         }
         GlStateManager.popMatrix();
-        if (!(tunnel instanceof BrassTunnelTileEntity brass)) return;
+        if (!(tunnel instanceof BrassTunnelTileEntity)) return;
+        BrassTunnelTileEntity brass = (BrassTunnelTileEntity) tunnel;
         ItemStack[] filters = brass.filters();
         GlStateManager.pushMatrix(); GlStateManager.translate(x + 0.5, y + 0.5, z + 0.5);
         RenderHelper.enableStandardItemLighting();

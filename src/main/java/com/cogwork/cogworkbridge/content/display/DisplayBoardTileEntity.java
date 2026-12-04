@@ -72,7 +72,9 @@ public final class DisplayBoardTileEntity extends KineticTileEntity implements D
             for (int x = 0; x < 32; x++) {
                 BlockPos at = start.offset(left.getOpposite(), x);
                 if (!world.isBlockLoaded(at) || world.getBlockState(at) != state) break;
-                if (!(world.getTileEntity(at) instanceof DisplayBoardTileEntity board)) continue;
+                TileEntity boardCandidate = world.getTileEntity(at);
+                if (!(boardCandidate instanceof DisplayBoardTileEntity)) continue;
+                DisplayBoardTileEntity board = (DisplayBoardTileEntity) boardCandidate;
                 if (board.rowTextKnown[line] && (full == null || full.isEmpty())) {
                     full = board.rowText[line]; manual = board.manualLines[line];
                 }
@@ -98,7 +100,8 @@ public final class DisplayBoardTileEntity extends KineticTileEntity implements D
         for (int x = 0; x < 32; x++) {
             BlockPos at = start.offset(left.getOpposite(), x);
             if (!world.isBlockLoaded(at) || world.getBlockState(at) != state) break;
-            if (world.getTileEntity(at) instanceof DisplayBoardTileEntity board && board.manualLines[line % 2]) return;
+            TileEntity boardCandidate2 = world.getTileEntity(at);
+            if (boardCandidate2 instanceof DisplayBoardTileEntity && ((DisplayBoardTileEntity) boardCandidate2).manualLines[line % 2]) return;
         }
         writeAcrossRow(start, state, left, text == null ? "" : text, line % 2, false);
     }
@@ -112,7 +115,8 @@ public final class DisplayBoardTileEntity extends KineticTileEntity implements D
         for (int x = 0; x < 32; x++) {
             BlockPos at = start.offset(left.getOpposite(), x);
             if (!world.isBlockLoaded(at) || world.getBlockState(at) != state) break;
-            if (world.getTileEntity(at) instanceof DisplayBoardTileEntity board && board.manualLines[line % 2]) return true;
+            TileEntity boardCandidate3 = world.getTileEntity(at);
+            if (boardCandidate3 instanceof DisplayBoardTileEntity && ((DisplayBoardTileEntity) boardCandidate3).manualLines[line % 2]) return true;
         }
         return false;
     }
@@ -126,7 +130,8 @@ public final class DisplayBoardTileEntity extends KineticTileEntity implements D
         for (int x = 0; x < 32; x++) {
             BlockPos at = start.offset(left.getOpposite(), x);
             if (!world.isBlockLoaded(at) || world.getBlockState(at) != state) break;
-            if (world.getTileEntity(at) instanceof DisplayBoardTileEntity board && Math.abs(board.getSpeed()) >= 30F)
+            TileEntity boardCandidate4 = world.getTileEntity(at);
+            if (boardCandidate4 instanceof DisplayBoardTileEntity && Math.abs(((DisplayBoardTileEntity) boardCandidate4).getSpeed()) >= 30F)
                 return true;
         }
         return false;
@@ -141,7 +146,9 @@ public final class DisplayBoardTileEntity extends KineticTileEntity implements D
         for (int x = 0; x < 32; x++) {
             BlockPos at = start.offset(left.getOpposite(), x);
             if (!world.isBlockLoaded(at) || world.getBlockState(at) != state) break;
-            if (world.getTileEntity(at) instanceof DisplayBoardTileEntity board && board.lineColors[line] != next) {
+            TileEntity boardCandidate5 = world.getTileEntity(at);
+            if (boardCandidate5 instanceof DisplayBoardTileEntity && ((DisplayBoardTileEntity) boardCandidate5).lineColors[line] != next) {
+                DisplayBoardTileEntity board = (DisplayBoardTileEntity) boardCandidate5;
                 board.lineColors[line] = next;
                 board.markDirty();
                 world.notifyBlockUpdate(at, state, state, 3);
@@ -156,7 +163,8 @@ public final class DisplayBoardTileEntity extends KineticTileEntity implements D
         for (int x = 0; x < width; x++) {
             BlockPos at = start.offset(left.getOpposite(), x);
             TileEntity tile = world.getTileEntity(at);
-            if (tile instanceof DisplayBoardTileEntity board) {
+            if (tile instanceof DisplayBoardTileEntity) {
+                DisplayBoardTileEntity board = (DisplayBoardTileEntity) tile;
                 int from = Math.min(value.length(), firstSlot(width, x));
                 int to = Math.min(value.length(), firstSlot(width, x + 1));
                 board.setLine(line, value.substring(from, Math.max(from, to)), manual, value);

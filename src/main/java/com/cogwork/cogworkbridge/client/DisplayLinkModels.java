@@ -55,7 +55,7 @@ public final class DisplayLinkModels {
         private final IBakedModel powered;
         Model(IBakedModel original, IBakedModel powered) { super(original); this.powered = powered; }
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            Boolean active = state instanceof IExtendedBlockState extended ? extended.getValue(DisplayLinkBlock.POWERED) : null;
+            Boolean active = state instanceof IExtendedBlockState ? ((IExtendedBlockState) state).getValue(DisplayLinkBlock.POWERED) : null;
             return (Boolean.TRUE.equals(active) ? powered : originalModel).getQuads(state, side, random);
         }
     }

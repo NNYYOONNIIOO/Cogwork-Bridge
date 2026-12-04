@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.trains.track;
 
+import net.minecraft.entity.item.EntityMinecart;
+import java.util.Objects;
 import com.cogwork.cogworkbridge.content.advancement.AllAdvancements;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import net.minecraft.entity.Entity;
@@ -29,8 +31,80 @@ import java.util.UUID;
 public final class TrainCollision {
     private TrainCollision() { }
 
-    record Segment(World world, Vec3d start, Vec3d end) { }
-    record Contact(RailwayCarriageEntity train, World world, Vec3d point) { }
+    static final class Segment {
+        private final World world;
+        private final Vec3d start;
+        private final Vec3d end;
+
+        Segment(World world, Vec3d start, Vec3d end) {
+            this.world = world;
+            this.start = start;
+            this.end = end;
+        }
+
+        public World world() { return world; }
+        public Vec3d start() { return start; }
+        public Vec3d end() { return end; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Segment)) return false;
+            Segment other = (Segment) obj;
+            return Objects.equals(world, other.world)
+                    && Objects.equals(start, other.start)
+                    && Objects.equals(end, other.end);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(world);
+            result = 31 * result + Objects.hashCode(start);
+            return 31 * result + Objects.hashCode(end);
+        }
+
+        @Override
+        public String toString() {
+            return "Segment[world=" + world + ", start=" + start + ", end=" + end + "]";
+        }
+    }
+    static final class Contact {
+        private final RailwayCarriageEntity train;
+        private final World world;
+        private final Vec3d point;
+
+        Contact(RailwayCarriageEntity train, World world, Vec3d point) {
+            this.train = train;
+            this.world = world;
+            this.point = point;
+        }
+
+        public RailwayCarriageEntity train() { return train; }
+        public World world() { return world; }
+        public Vec3d point() { return point; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Contact)) return false;
+            Contact other = (Contact) obj;
+            return Objects.equals(train, other.train)
+                    && Objects.equals(world, other.world)
+                    && Objects.equals(point, other.point);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(train);
+            result = 31 * result + Objects.hashCode(world);
+            return 31 * result + Objects.hashCode(point);
+        }
+
+        @Override
+        public String toString() {
+            return "Contact[train=" + train + ", world=" + world + ", point=" + point + "]";
+        }
+    }
 
     static void tick(RailwayCarriageEntity train) {
         if (train.isCrashed() || train.speed() == 0D
@@ -112,14 +186,17 @@ public final class TrainCollision {
     /** Called before the ordinary contraption push, so the victim's original speed is still available. */
     public static void hitEntity(BearingContraptionEntity part, Entity entity,
                                  List<AxisAlignedBB> oldBoxes, List<AxisAlignedBB> newBoxes) {
-        if (part.world.isRemote || !(entity instanceof EntityLivingBase living) || !living.isEntityAlive()
+        if (part.world.isRemote || !(entity instanceof EntityLivingBase) || !((EntityLivingBase) entity).isEntityAlive()
                 || !entity.onGround || entity.noClip) return;
+        EntityLivingBase living = (EntityLivingBase) entity;
         BearingContraptionEntity root = part;
         while (root.getParentContraption() != null) root = root.getParentContraption();
-        if (!(root.getMountedCart() instanceof RailwayCarriageEntity carriage)) return;
+        EntityMinecart carriageCandidate = root.getMountedCart();
+        if (!(carriageCandidate instanceof RailwayCarriageEntity)) return;
+        RailwayCarriageEntity carriage = (RailwayCarriageEntity) carriageCandidate;
         RailwayCarriageEntity train = carriage.trainController();
         if (train == null || train.isCrashed() || train.damageGraceTicks() > 0) return;
-        if (living instanceof EntityPlayer player && (player.capabilities.isCreativeMode || player.isSpectator())) return;
+        if (living instanceof EntityPlayer && (((EntityPlayer) living).capabilities.isCreativeMode || ((EntityPlayer) living).isSpectator())) return;
         List<RailwayCarriageEntity> cars = train.trainCarriages();
         if (cars == null) return;
         for (RailwayCarriageEntity car : cars) for (RailwayCarriageEntity copy : car.dimensionalCopies()) {

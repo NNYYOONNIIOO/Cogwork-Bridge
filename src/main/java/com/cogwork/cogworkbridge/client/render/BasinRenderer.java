@@ -26,6 +26,7 @@ import net.minecraftforge.common.model.TRSRTransformation;
 import net.minecraftforge.common.property.ExtendedBlockState;
 import net.minecraftforge.common.property.IExtendedBlockState;
 import net.minecraftforge.common.property.IUnlistedProperty;
+import net.minecraftforge.common.property.PropertyFloat;
 import net.minecraftforge.fluids.BlockFluidBase;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
@@ -91,7 +92,7 @@ public final class BasinRenderer extends TileEntitySpecialRenderer<BasinTileEnti
         for (IUnlistedProperty<?> side : BlockFluidBase.SIDE_OVERLAYS) properties.add(side);
         IExtendedBlockState state = (IExtendedBlockState) new ExtendedBlockState(Blocks.AIR,
                 new IProperty<?>[0], properties.toArray(new IUnlistedProperty<?>[0])).getBaseState();
-        for (var corner : BlockFluidBase.LEVEL_CORNERS) state = state.withProperty(corner, 1.0F);
+        for (PropertyFloat corner : BlockFluidBase.LEVEL_CORNERS) state = state.withProperty(corner, 1.0F);
         return state;
     }
 

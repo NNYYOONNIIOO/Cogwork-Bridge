@@ -4,6 +4,7 @@ import com.cogwork.cogworkbridge.content.display.NixieTubeBlock;
 import com.cogwork.cogworkbridge.content.display.NixieTubeTileEntity;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
@@ -25,7 +26,7 @@ public final class NixieTubeRenderer extends TileEntitySpecialRenderer<NixieTube
         GlStateManager.scale(.05F, -.05F, .05F);
         GlStateManager.disableLighting();
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240F, 240F);
-        var font = Minecraft.getMinecraft().fontRenderer;
+        FontRenderer font = Minecraft.getMinecraft().fontRenderer;
         int color = tile.color().getColorValue();
         String text = tile.text();
         for (int i = 0; i < Math.min(2, text.length()); i++) {

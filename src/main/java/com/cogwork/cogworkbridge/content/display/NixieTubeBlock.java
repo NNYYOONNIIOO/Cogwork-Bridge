@@ -55,6 +55,9 @@ public final class NixieTubeBlock extends BlockContainer {
     @Override public boolean isFullCube(IBlockState state) { return false; }
     @Override public EnumBlockRenderType getRenderType(IBlockState state) { return EnumBlockRenderType.MODEL; }
     @Override public BlockRenderLayer getRenderLayer() { return BlockRenderLayer.TRANSLUCENT; }
+    @Override public boolean canRenderInLayer(IBlockState state, BlockRenderLayer layer) {
+        return layer == BlockRenderLayer.SOLID || super.canRenderInLayer(state, layer);
+    }
     @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
         EnumFacing facing = state.getValue(FACING);
         Mount mount = state.getValue(MOUNT);
@@ -65,12 +68,16 @@ public final class NixieTubeBlock extends BlockContainer {
                     ? new AxisAlignedBB(5 / 16D, minY, 1 / 16D, 11 / 16D, maxY, 15 / 16D)
                     : new AxisAlignedBB(1 / 16D, minY, 5 / 16D, 15 / 16D, maxY, 11 / 16D);
         }
-        return switch (facing) {
-            case NORTH -> new AxisAlignedBB(5 / 16D, 1 / 16D, .25, 11 / 16D, 15 / 16D, 1);
-            case SOUTH -> new AxisAlignedBB(5 / 16D, 1 / 16D, 0, 11 / 16D, 15 / 16D, .75);
-            case WEST -> new AxisAlignedBB(.25, 1 / 16D, 5 / 16D, 1, 15 / 16D, 11 / 16D);
-            default -> new AxisAlignedBB(0, 1 / 16D, 5 / 16D, .75, 15 / 16D, 11 / 16D);
-        };
+        switch (facing) {
+            case NORTH:
+                return new AxisAlignedBB(5 / 16D, 1 / 16D, .25, 11 / 16D, 15 / 16D, 1);
+            case SOUTH:
+                return new AxisAlignedBB(5 / 16D, 1 / 16D, 0, 11 / 16D, 15 / 16D, .75);
+            case WEST:
+                return new AxisAlignedBB(.25, 1 / 16D, 5 / 16D, 1, 15 / 16D, 11 / 16D);
+            default:
+                return new AxisAlignedBB(0, 1 / 16D, 5 / 16D, .75, 15 / 16D, 11 / 16D);
+        }
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                                EnumHand hand, EnumFacing side, float x, float y, float z) {
@@ -79,7 +86,9 @@ public final class NixieTubeBlock extends BlockContainer {
         boolean clipboard = held.getItem() == Item.getItemFromBlock(com.cogwork.cogworkbridge.registry.AllBlocks.CLIPBOARD);
         EnumDyeColor dye = DisplayDye.color(held);
         if (!held.isEmpty() && !clipboard && dye == null && (held.getItem() != Items.NAME_TAG || !held.hasDisplayName())) return false;
-        if (!world.isRemote && world.getTileEntity(pos) instanceof NixieTubeTileEntity tube) {
+        TileEntity tubeCandidate;
+        if (!world.isRemote && (tubeCandidate = world.getTileEntity(pos)) instanceof NixieTubeTileEntity) {
+            NixieTubeTileEntity tube = (NixieTubeTileEntity) tubeCandidate;
             if (dye != null) {
                 tube.setRowColor(dye);
                 if (!player.capabilities.isCreativeMode) held.shrink(1);

@@ -3,8 +3,8 @@ package com.cogwork.cogworkbridge.compat.ponder;
 import com.cogwork.cogworkbridge.Reference;
 import com.google.gson.*;
 import net.createmod.ponder.api.registration.*;
-import net.createmod.ponder.api.scene.PonderStoryBoard;
-import net.createmod.ponder.api.structure.PonderStructureProviders;
+import com.cogwork.cogworkbridge.CogworkBridge;
+import net.createmod.ponder.foundation.PonderSchematic;
 import net.createmod.ponder.foundation.PonderIndex;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
@@ -15,26 +15,31 @@ import java.util.*;
 /** Client entry point; referenced only after Loader has detected the optional runtime. */
 public final class CogworkPonder implements PonderPlugin {
     private final JsonObject data;
+    private final UpstreamPonderStructures structures;
     public CogworkPonder() {
         try (InputStream stream = CogworkPonder.class.getResourceAsStream(
                 "/assets/cogworkbridge/ponder/upstream-scenes.json")) {
             if (stream == null) throw new IOException("Missing compiled Ponder programs");
             data = new JsonParser().parse(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
         } catch (IOException e) { throw new IllegalStateException("Cannot read Ponder programs", e); }
+        structures = new UpstreamPonderStructures(data);
     }
     public static void initialize() {
         CogworkPonder plugin = new CogworkPonder();
-        PonderStructureProviders.register(new UpstreamPonderStructures(plugin.data));
         PonderIndex.addPlugin(plugin);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new PonderModels());
     }
     @Override public String getModId() { return Reference.MOD_ID; }
+    @Override public void onPonderReloadStart() {
+        PonderText.invalidate();
+        structures.invalidate();
+    }
+
     @Override public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
         JsonObject programs = data.getAsJsonObject("programs");
-        Map<String, PonderStoryBoard> boards = new LinkedHashMap<>();
         Map<String, String> sceneIds = new LinkedHashMap<>();
         Map<String, Set<ResourceLocation>> subjects = new LinkedHashMap<>();
         Set<String> usedIds = new HashSet<>();
+        Set<String> missingItems = new HashSet<>();
         for (JsonElement entry : data.getAsJsonArray("catalog")) {
             JsonObject row = entry.getAsJsonObject();
             String name = row.get("owner").getAsString() + "." + row.get("method").getAsString();
@@ -51,15 +56,36 @@ public final class CogworkPonder implements PonderPlugin {
                 }
                 return id;
             });
-            // Ponder recognises component aliases by the same storyboard instance and structure.
-            PonderStoryBoard board = boards.computeIfAbsent(key, ignored ->
-                    (scene, util) -> new PonderProgram(scene, util, name, declaredId).build(program));
             Set<ResourceLocation> registered = subjects.computeIfAbsent(key, ignored -> new LinkedHashSet<>());
             for (JsonElement component : row.getAsJsonArray("components"))
                 for (String id : PonderData.components(component.getAsString())) {
                     ItemStack item = PonderData.item(id);
-                    if (item.isEmpty() || !registered.add(item.getItem().getRegistryName())) continue;
-                    helper.addStoryBoard(item.getItem().getRegistryName(), schematic, board, tags).identifiedBy(declaredId);
+                    if (item.isEmpty()) {
+                        if (missingItems.add(id)) CogworkBridge.LOGGER.warn("No registered item for Cogwork Ponder component {}", id);
+                        continue;
+                    }
+                    ResourceLocation subject = item.getItem().getRegistryName();
+                    if (!registered.add(subject)) continue;
+                    // Ponder validates scene ids globally, including scenes attached to different items.
+                    // Keep the first subject's id; every alias still uses the original program and text keys.
+                    String registeredId = registered.size() == 1 ? declaredId
+                            : declaredId + "/alias/" + subject.getNamespace() + "/" + subject.getPath();
+                    // Native Ponder treats its authoring namespace as an in-memory schematic.
+                    // The converted Create input remains in the separately supplied immutable archive.
+                    ResourceLocation inMemory = new ResourceLocation("ponder_authoring", Reference.MOD_ID + "/" + schematic.getPath());
+                    helper.addStoryBoard(subject, inMemory, (scene, util) -> {
+                        try {
+                            scene.getScene().setSchematic(structures.load(schematic));
+                        } catch (IOException | RuntimeException failure) {
+                            CogworkBridge.LOGGER.warn("Could not convert Ponder schematic {} for {}", schematic, name, failure);
+                            scene.getScene().setSchematic(PonderSchematic.empty());
+                            scene.title(registeredId, PonderText.get("create.ponder." + program.get("id").getAsString() + ".header", name));
+                            scene.overlay().showText(120).independent().text("Could not read the Cogwork tutorial schematic; see the log.");
+                            scene.idle(120);
+                            return;
+                        }
+                        new PonderProgram(scene, util, name, registeredId).build(program);
+                    }, tags);
                 }
         }
     }

@@ -21,9 +21,11 @@ public final class SequencedGearshiftRenderer extends TileEntitySpecialRenderer<
         }
         IBlockState state = tile.getContraptionRenderState() != null
                 ? tile.getContraptionRenderState() : world.getBlockState(tile.getPos());
-        if (!(state.getBlock() instanceof SequencedGearshiftBlock block)) {
+        Object candidateBlock = state.getBlock();
+        if (!(candidateBlock instanceof SequencedGearshiftBlock)) {
             return;
         }
+        SequencedGearshiftBlock block = (SequencedGearshiftBlock) candidateBlock;
         BlockPos renderPos = tile.getContraptionRenderPos() != null
                 ? tile.getContraptionRenderPos() : tile.getPos();
         GlStateManager.pushMatrix();

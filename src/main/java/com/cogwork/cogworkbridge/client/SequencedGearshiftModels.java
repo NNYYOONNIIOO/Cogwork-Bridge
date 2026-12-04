@@ -81,8 +81,8 @@ public final class SequencedGearshiftModels {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            Integer stage = state instanceof IExtendedBlockState extended
-                    ? extended.getValue(SequencedGearshiftBlock.STAGE) : null;
+            Integer stage = state instanceof IExtendedBlockState
+                    ? ((IExtendedBlockState) state).getValue(SequencedGearshiftBlock.STAGE) : null;
             int index = stage == null ? 0 : Math.max(0, Math.min(5, stage));
             return stages[index].getQuads(state, side, random);
         }

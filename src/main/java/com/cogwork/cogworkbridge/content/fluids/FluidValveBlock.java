@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import net.minecraft.block.Block;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import net.minecraft.block.properties.IProperty;
 import net.minecraft.block.properties.PropertyDirection;
@@ -51,9 +52,10 @@ public final class FluidValveBlock extends KineticBlock {
 
     @Override
     public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
-        if (!(state instanceof IExtendedBlockState extended)) return state;
+        if (!(state instanceof IExtendedBlockState)) return state;
+        IExtendedBlockState extended = (IExtendedBlockState) state;
         TileEntity tile = world.getTileEntity(pos);
-        return extended.withProperty(OPEN, tile instanceof FluidValveTileEntity valve && valve.isOpen());
+        return extended.withProperty(OPEN, tile instanceof FluidValveTileEntity && ((FluidValveTileEntity) tile).isOpen());
     }
 
     @Override public boolean isOpaqueCube(IBlockState state) { return false; }
@@ -79,17 +81,22 @@ public final class FluidValveBlock extends KineticBlock {
     }
 
     private static AxisAlignedBB[] collisionShapes(Axis axis) {
-        return switch (axis) {
-            case X -> new AxisAlignedBB[]{
-                    new AxisAlignedBB(0, 3 / 16D, 3 / 16D, 1, 13 / 16D, 13 / 16D),
-                    new AxisAlignedBB(2 / 16D, 2 / 16D, 2 / 16D, 14 / 16D, 14 / 16D, 14 / 16D)};
-            case Y -> new AxisAlignedBB[]{
-                    new AxisAlignedBB(3 / 16D, 0, 3 / 16D, 13 / 16D, 1, 13 / 16D),
-                    new AxisAlignedBB(2 / 16D, 2 / 16D, 2 / 16D, 14 / 16D, 14 / 16D, 14 / 16D)};
-            case Z -> new AxisAlignedBB[]{
-                    new AxisAlignedBB(3 / 16D, 3 / 16D, 0, 13 / 16D, 13 / 16D, 1),
-                    new AxisAlignedBB(2 / 16D, 2 / 16D, 2 / 16D, 14 / 16D, 14 / 16D, 14 / 16D)};
-        };
+        switch (axis) {
+            case X:
+                return new AxisAlignedBB[]{
+                        new AxisAlignedBB(0, 3 / 16D, 3 / 16D, 1, 13 / 16D, 13 / 16D),
+                        new AxisAlignedBB(2 / 16D, 2 / 16D, 2 / 16D, 14 / 16D, 14 / 16D, 14 / 16D)};
+            case Y:
+                return new AxisAlignedBB[]{
+                        new AxisAlignedBB(3 / 16D, 0, 3 / 16D, 13 / 16D, 1, 13 / 16D),
+                        new AxisAlignedBB(2 / 16D, 2 / 16D, 2 / 16D, 14 / 16D, 14 / 16D, 14 / 16D)};
+            case Z:
+                return new AxisAlignedBB[]{
+                        new AxisAlignedBB(3 / 16D, 3 / 16D, 0, 13 / 16D, 13 / 16D, 1),
+                        new AxisAlignedBB(2 / 16D, 2 / 16D, 2 / 16D, 14 / 16D, 14 / 16D, 14 / 16D)};
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     @Override
@@ -144,15 +151,20 @@ public final class FluidValveBlock extends KineticBlock {
         BlockPos neighbor = pos.offset(direction);
         if (!world.isBlockLoaded(neighbor)) return false;
         IBlockState state = world.getBlockState(neighbor);
-        return state.getBlock() instanceof KineticBlock kinetic
-                && kinetic.canConnectShaftTowards(world, neighbor, state, direction.getOpposite());
+        Block kineticCandidate = state.getBlock();
+        return kineticCandidate instanceof KineticBlock
+                && ((KineticBlock) kineticCandidate).canConnectShaftTowards(world, neighbor, state, direction.getOpposite());
     }
 
     private static boolean prefersPipe(World world, BlockPos pos, EnumFacing direction) {
         BlockPos neighbor = pos.offset(direction);
         if (!world.isBlockLoaded(neighbor)) return false;
         IBlockState state = world.getBlockState(neighbor);
-        if (state.getBlock() instanceof FluidPipeBlock pipe) return pipe.allowsAxis(state, direction.getAxis());
+        Block pipeCandidate = state.getBlock();
+        if (pipeCandidate instanceof FluidPipeBlock) {
+            FluidPipeBlock pipe = (FluidPipeBlock) pipeCandidate;
+            return pipe.allowsAxis(state, direction.getAxis());
+        }
         if (state.getBlock() instanceof FluidValveBlock) return getPipeAxis(state) == direction.getAxis();
         if (state.getBlock() instanceof MechanicalPumpBlock) {
             return state.getValue(MechanicalPumpBlock.FACING).getAxis() == direction.getAxis();

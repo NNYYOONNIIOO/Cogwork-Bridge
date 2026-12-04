@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
+import java.util.Objects;
 import com.cogwork.cogworkbridge.CogworkBridge;
 import com.cogwork.cogworkbridge.registry.ModCreativeTab;
 import net.minecraft.block.Block;
@@ -158,63 +159,130 @@ public final class AttributeFilterItem extends Item {
         if (block == Blocks.WOOL || block == Blocks.STAINED_GLASS || block == Blocks.STAINED_GLASS_PANE
                 || block == Blocks.STAINED_HARDENED_CLAY || block == Blocks.CARPET)
             return EnumDyeColor.byMetadata(stack.getMetadata()).getName();
-        if (stack.getItem() instanceof ItemArmor armor && armor.hasColor(stack))
-            return Integer.toHexString(armor.getColor(stack));
+        Item armorCandidate = stack.getItem();
+        if (armorCandidate instanceof ItemArmor && ((ItemArmor) armorCandidate).hasColor(stack))
+            {
+                ItemArmor armor = (ItemArmor) armorCandidate;
+                return Integer.toHexString(armor.getColor(stack));
+            }
         return "";
     }
-    public record Attribute(String type, String value, boolean inverted) {
+    public static final class Attribute {
+        private final String type;
+        private final String value;
+        private final boolean inverted;
+
+        public Attribute(String type, String value, boolean inverted) {
+            this.type = type;
+            this.value = value;
+            this.inverted = inverted;
+        }
+
+        public String type() { return type; }
+        public String value() { return value; }
+        public boolean inverted() { return inverted; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Attribute)) return false;
+            Attribute other = (Attribute) obj;
+            return Objects.equals(type, other.type)
+                    && Objects.equals(value, other.value)
+                    && inverted == other.inverted;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(type);
+            result = 31 * result + Objects.hashCode(value);
+            return 31 * result + Boolean.hashCode(inverted);
+        }
+
+        @Override
+        public String toString() {
+            return "Attribute[type=" + type + ", value=" + value + ", inverted=" + inverted + "]";
+        }
+
         public Attribute invert() { return new Attribute(type, value, true); }
         public boolean applies(ItemStack stack) {
             if (stack.isEmpty()) return false;
-            return switch (type) {
-                case "placeable" -> stack.getItem() instanceof ItemBlock;
-                case "consumable" -> stack.getItem() instanceof ItemFood;
-                case "fluid_container" -> FluidUtil.getFluidHandler(stack) != null;
-                case "enchanted" -> stack.isItemEnchanted();
-                case "max_enchanted" -> EnchantmentHelper.getEnchantments(stack).entrySet().stream()
-                        .anyMatch(entry -> entry.getValue() >= entry.getKey().getMaxLevel());
-                case "renamed" -> stack.hasDisplayName();
-                case "damaged" -> stack.isItemDamaged();
-                case "badly_damaged" -> stack.isItemDamaged() && stack.getMaxDamage() > 0
-                        && (float) stack.getItemDamage() / stack.getMaxDamage() > 0.75F;
-                case "not_stackable" -> !stack.isStackable();
-                case "equipable" -> EntityLiving.getSlotForItemStack(stack).getSlotType() == EntityEquipmentSlot.Type.ARMOR;
-                case "furnace_fuel" -> TileEntityFurnace.isItemFuel(stack);
-                case "smeltable" -> !FurnaceRecipes.instance().getSmeltingResult(stack).isEmpty();
-                case "washable" -> com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("splashing", stack) != null;
-                case "hauntable" -> com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("haunting", stack) != null;
-                case "crushable" -> com.cogwork.cogworkbridge.content.kinetics.crusher.CrushingRecipes.accepts(stack)
-                        || com.cogwork.cogworkbridge.content.processing.millstone.MillstoneRecipes.find(stack) != null;
-                case "smokable" -> xy177.farmersfuturedelight.api.WorkstationRecipes.find(
-                        xy177.farmersfuturedelight.api.WorkstationRecipes.Type.SMOKING, java.util.Collections.singletonList(stack)) != null;
-                case "blastable" -> xy177.farmersfuturedelight.api.WorkstationRecipes.find(
-                        xy177.farmersfuturedelight.api.WorkstationRecipes.Type.BLASTING, java.util.Collections.singletonList(stack)) != null;
-                case "compostable" -> xy177.farmersfuturedelight.api.CompostingRules.find(stack) != null;
-                case "added_by" -> stack.getItem().getRegistryName() != null
-                        && value.equals(stack.getItem().getRegistryName().getNamespace());
-                case "item_group" -> stack.getItem().getCreativeTab() != null
-                        && value.equals(stack.getItem().getCreativeTab().getTabLabel());
-                case "ore" -> {
+            switch (type) {
+                case "placeable":
+                    return stack.getItem() instanceof ItemBlock;
+                case "consumable":
+                    return stack.getItem() instanceof ItemFood;
+                case "fluid_container":
+                    return FluidUtil.getFluidHandler(stack) != null;
+                case "enchanted":
+                    return stack.isItemEnchanted();
+                case "max_enchanted":
+                    return EnchantmentHelper.getEnchantments(stack).entrySet().stream()
+                            .anyMatch(entry -> entry.getValue() >= entry.getKey().getMaxLevel());
+                case "renamed":
+                    return stack.hasDisplayName();
+                case "damaged":
+                    return stack.isItemDamaged();
+                case "badly_damaged":
+                    return stack.isItemDamaged() && stack.getMaxDamage() > 0
+                            && (float) stack.getItemDamage() / stack.getMaxDamage() > 0.75F;
+                case "not_stackable":
+                    return !stack.isStackable();
+                case "equipable":
+                    return EntityLiving.getSlotForItemStack(stack).getSlotType() == EntityEquipmentSlot.Type.ARMOR;
+                case "furnace_fuel":
+                    return TileEntityFurnace.isItemFuel(stack);
+                case "smeltable":
+                    return !FurnaceRecipes.instance().getSmeltingResult(stack).isEmpty();
+                case "washable":
+                    return com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("splashing", stack) != null;
+                case "hauntable":
+                    return com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("haunting", stack) != null;
+                case "crushable":
+                    return com.cogwork.cogworkbridge.content.kinetics.crusher.CrushingRecipes.accepts(stack)
+                            || com.cogwork.cogworkbridge.content.processing.millstone.MillstoneRecipes.find(stack) != null;
+                case "smokable":
+                    return xy177.farmersfuturedelight.api.WorkstationRecipes.find(
+                            xy177.farmersfuturedelight.api.WorkstationRecipes.Type.SMOKING, java.util.Collections.singletonList(stack)) != null;
+                case "blastable":
+                    return xy177.farmersfuturedelight.api.WorkstationRecipes.find(
+                            xy177.farmersfuturedelight.api.WorkstationRecipes.Type.BLASTING, java.util.Collections.singletonList(stack)) != null;
+                case "compostable":
+                    return xy177.farmersfuturedelight.api.CompostingRules.find(stack) != null;
+                case "added_by":
+                    return stack.getItem().getRegistryName() != null
+                            && value.equals(stack.getItem().getRegistryName().getNamespace());
+                case "item_group":
+                    return stack.getItem().getCreativeTab() != null
+                            && value.equals(stack.getItem().getCreativeTab().getTabLabel());
+                case "ore": {
                     boolean found = false;
                     for (int id : OreDictionary.getOreIDs(stack)) if (value.equals(OreDictionary.getOreName(id))) found = true;
-                    yield found;
+                    return found;
                 }
-                case "enchantment" -> EnchantmentHelper.getEnchantments(stack).keySet().stream()
-                        .anyMatch(enchantment -> enchantment.getRegistryName() != null
-                                && value.equals(enchantment.getRegistryName().toString()));
-                case "fluid" -> {
+                case "enchantment":
+                    return EnchantmentHelper.getEnchantments(stack).keySet().stream()
+                            .anyMatch(enchantment -> enchantment.getRegistryName() != null
+                                    && value.equals(enchantment.getRegistryName().toString()));
+                case "fluid": {
                     FluidStack fluid = FluidContainerHelper.contents(stack);
-                    yield fluid != null && value.equals(fluid.getFluid().getName());
+                    return fluid != null && value.equals(fluid.getFluid().getName());
                 }
-                case "name" -> stack.hasDisplayName() && value.equals(stack.getDisplayName());
-                case "color" -> value.equals(color(stack));
-                case "shulker_level" -> value.equals(shulkerLevel(stack));
-                case "author" -> stack.getItem() == Items.WRITTEN_BOOK && stack.hasTagCompound()
-                        && value.equals(stack.getTagCompound().getString("author"));
-                case "book_generation" -> stack.getItem() == Items.WRITTEN_BOOK && stack.hasTagCompound()
-                        && value.equals(Integer.toString(stack.getTagCompound().getInteger("generation")));
-                default -> false;
-            };
+                case "name":
+                    return stack.hasDisplayName() && value.equals(stack.getDisplayName());
+                case "color":
+                    return value.equals(color(stack));
+                case "shulker_level":
+                    return value.equals(shulkerLevel(stack));
+                case "author":
+                    return stack.getItem() == Items.WRITTEN_BOOK && stack.hasTagCompound()
+                            && value.equals(stack.getTagCompound().getString("author"));
+                case "book_generation":
+                    return stack.getItem() == Items.WRITTEN_BOOK && stack.hasTagCompound()
+                            && value.equals(Integer.toString(stack.getTagCompound().getInteger("generation")));
+                default:
+                    return false;
+            }
         }
     }
 }

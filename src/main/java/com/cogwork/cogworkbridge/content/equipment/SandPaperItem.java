@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.equipment;
 
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
+import net.minecraft.block.state.IBlockState;
 import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 
 import com.cogwork.cogworkbridge.registry.AllItems;
@@ -41,8 +43,8 @@ public final class SandPaperItem extends Item {
     @Override public EnumActionResult onItemUseFirst(EntityPlayer player, World world,
             net.minecraft.util.math.BlockPos pos, net.minecraft.util.EnumFacing side,
             float x, float y, float z, EnumHand hand) {
-        var state = world.getBlockState(pos);
-        var next = xy177.farmersfuturedelight.common.block.CopperWeathering.getPrevious(state);
+        IBlockState state = world.getBlockState(pos);
+        IBlockState next = xy177.farmersfuturedelight.common.block.CopperWeathering.getPrevious(state);
         if (next == null) next = xy177.farmersfuturedelight.common.block.CopperWeathering.getUnwaxed(state);
         if (next == null || next.equals(state)) return EnumActionResult.PASS;
         ItemStack paper = player.getHeldItem(hand);
@@ -68,7 +70,7 @@ public final class SandPaperItem extends Item {
 
     public static ItemStack polish(ItemStack input) {
         if (input.isEmpty()) return ItemStack.EMPTY;
-        var upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("sandpaper_polishing", input);
+        UpstreamProcessingRecipes.Recipe upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("sandpaper_polishing", input);
         if (upstream != null && !upstream.outputs().isEmpty()) return upstream.outputs().get(0).stack().copy();
         if (input.getItem() == AllItems.ROSE_QUARTZ) return RecipeControl.fallback("sandpaper_polishing", input, ItemStack.EMPTY, new ItemStack(AllItems.POLISHED_ROSE_QUARTZ));
         Function<ItemStack, ItemStack> recipe = RECIPES.get(input.getItem());
@@ -145,7 +147,8 @@ public final class SandPaperItem extends Item {
     }
 
     @Override public ItemStack onItemUseFinish(ItemStack paper, World world, EntityLivingBase user) {
-        if (world.isRemote || !(user instanceof EntityPlayer player)) return paper;
+        if (world.isRemote || !(user instanceof EntityPlayer)) return paper;
+        EntityPlayer player = (EntityPlayer) user;
         ItemStack input = take(paper);
         if (input.isEmpty()) return paper;
         ItemStack result = polish(input);
@@ -156,11 +159,15 @@ public final class SandPaperItem extends Item {
     }
 
     @Override public void onPlayerStoppedUsing(ItemStack paper, World world, EntityLivingBase user, int timeLeft) {
-        if (!world.isRemote && user instanceof EntityPlayer player) give(player, take(paper));
+        if (!world.isRemote && user instanceof EntityPlayer) {
+            EntityPlayer player = (EntityPlayer) user;
+            give(player, take(paper));
+        }
     }
 
     @Override public void onUpdate(ItemStack paper, World world, net.minecraft.entity.Entity owner, int slot, boolean selected) {
-        if (world.isRemote || pending(paper).isEmpty() || !(owner instanceof EntityPlayer player)) return;
+        if (world.isRemote || pending(paper).isEmpty() || !(owner instanceof EntityPlayer)) return;
+        EntityPlayer player = (EntityPlayer) owner;
         if (!player.isHandActive() || player.getActiveItemStack() != paper) give(player, take(paper));
     }
 

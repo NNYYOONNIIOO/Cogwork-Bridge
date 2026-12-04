@@ -56,13 +56,15 @@ public final class FluidValveModels {
                 boolean vertical = facing.getAxis() == EnumFacing.Axis.X ? alongFirst
                         : facing.getAxis() == EnumFacing.Axis.Z && !alongFirst;
                 int x = facing == EnumFacing.DOWN ? 270 : facing == EnumFacing.UP ? 90 : 0;
-                int y = switch (facing) {
-                    case EAST -> 270;
-                    case NORTH -> 180;
-                    case WEST -> 90;
-                    case UP, DOWN -> alongFirst ? 0 : 90;
-                    default -> 0;
-                };
+                int y;
+                switch (facing) {
+                    case EAST: y = 270; break;
+                    case NORTH: y = 180; break;
+                    case WEST: y = 90; break;
+                    case UP:
+                    case DOWN: y = alongFirst ? 0 : 90; break;
+                    default: y = 0; break;
+                }
                 IBakedModel open = model(vertical ? VERTICAL : HORIZONTAL).bake(
                         ModelRotation.getModelRotation(x, y), DefaultVertexFormats.BLOCK,
                         sprite -> atlas.getAtlasSprite(sprite.toString()));
@@ -81,8 +83,8 @@ public final class FluidValveModels {
 
         @Override
         public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long random) {
-            return state instanceof IExtendedBlockState extended
-                    && Boolean.TRUE.equals(extended.getValue(FluidValveBlock.OPEN))
+            return state instanceof IExtendedBlockState
+                    && Boolean.TRUE.equals(((IExtendedBlockState) state).getValue(FluidValveBlock.OPEN))
                     ? open.getQuads(state, side, random) : originalModel.getQuads(state, side, random);
         }
     }

@@ -32,17 +32,61 @@ public final class KineticGeometry {
     }
 
     public static Face faceFor(Direction direction) {
-        return switch (direction) {
-            case DOWN -> Face.NEGATIVE_Y;
-            case UP -> Face.POSITIVE_Y;
-            case NORTH -> Face.NEGATIVE_Z;
-            case SOUTH -> Face.POSITIVE_Z;
-            case WEST -> Face.NEGATIVE_X;
-            case EAST -> Face.POSITIVE_X;
-        };
+        switch (direction) {
+            case DOWN:
+                return Face.NEGATIVE_Y;
+            case UP:
+                return Face.POSITIVE_Y;
+            case NORTH:
+                return Face.NEGATIVE_Z;
+            case SOUTH:
+                return Face.POSITIVE_Z;
+            case WEST:
+                return Face.NEGATIVE_X;
+            case EAST:
+                return Face.POSITIVE_X;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
-    public record Position(int x, int y, int z) {
+    public static final class Position {
+        private final int x;
+        private final int y;
+        private final int z;
+
+        public Position(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        public int x() { return x; }
+        public int y() { return y; }
+        public int z() { return z; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Position)) return false;
+            Position other = (Position) obj;
+            return x == other.x
+                    && y == other.y
+                    && z == other.z;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = x;
+            result = 31 * result + y;
+            return 31 * result + z;
+        }
+
+        @Override
+        public String toString() {
+            return "Position[x=" + x + ", y=" + y + ", z=" + z + "]";
+        }
+
         public Position add(Position other) {
             return new Position(x + other.x, y + other.y, z + other.z);
         }
@@ -52,12 +96,45 @@ public final class KineticGeometry {
         }
     }
 
-    public record Block(Axis axis, Kind kind, Set<Face> shaftFaces) {
-        public Block {
+    public static final class Block {
+        private final Axis axis;
+        private final Kind kind;
+        private final Set<Face> shaftFaces;
+
+        public Axis axis() { return axis; }
+        public Kind kind() { return kind; }
+        public Set<Face> shaftFaces() { return shaftFaces; }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Block)) return false;
+            Block other = (Block) obj;
+            return Objects.equals(axis, other.axis)
+                    && Objects.equals(kind, other.kind)
+                    && Objects.equals(shaftFaces, other.shaftFaces);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hashCode(axis);
+            result = 31 * result + Objects.hashCode(kind);
+            return 31 * result + Objects.hashCode(shaftFaces);
+        }
+
+        @Override
+        public String toString() {
+            return "Block[axis=" + axis + ", kind=" + kind + ", shaftFaces=" + shaftFaces + "]";
+        }
+
+        public Block(Axis axis, Kind kind, Set<Face> shaftFaces) {
             Objects.requireNonNull(axis, "axis");
             Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(shaftFaces, "shaftFaces");
             shaftFaces = Collections.unmodifiableSet(EnumSet.copyOf(shaftFaces));
+            this.axis = axis;
+            this.kind = kind;
+            this.shaftFaces = shaftFaces;
         }
 
         public static Block shaft(Axis axis) {
@@ -220,19 +297,29 @@ public final class KineticGeometry {
     }
 
     private static Position direction(Axis axis, int amount) {
-        return switch (axis) {
-            case X -> new Position(amount, 0, 0);
-            case Y -> new Position(0, amount, 0);
-            case Z -> new Position(0, 0, amount);
-        };
+        switch (axis) {
+            case X:
+                return new Position(amount, 0, 0);
+            case Y:
+                return new Position(0, amount, 0);
+            case Z:
+                return new Position(0, 0, amount);
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     private static Face face(Axis axis) {
-        return switch (axis) {
-            case X -> Face.POSITIVE_X;
-            case Y -> Face.POSITIVE_Y;
-            case Z -> Face.POSITIVE_Z;
-        };
+        switch (axis) {
+            case X:
+                return Face.POSITIVE_X;
+            case Y:
+                return Face.POSITIVE_Y;
+            case Z:
+                return Face.POSITIVE_Z;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 
     private static Face positive(Axis axis) {
@@ -250,10 +337,15 @@ public final class KineticGeometry {
     }
 
     private static int valueOnAxis(Axis axis, Position position) {
-        return switch (axis) {
-            case X -> position.x;
-            case Y -> position.y;
-            case Z -> position.z;
-        };
+        switch (axis) {
+            case X:
+                return position.x;
+            case Y:
+                return position.y;
+            case Z:
+                return position.z;
+            default:
+                throw new AssertionError("Unexpected switch value");
+        }
     }
 }

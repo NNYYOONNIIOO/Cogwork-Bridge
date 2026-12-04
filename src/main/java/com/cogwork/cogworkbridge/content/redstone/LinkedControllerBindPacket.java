@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.redstone;
 
+import net.minecraft.tileentity.TileEntity;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -42,9 +43,11 @@ public final class LinkedControllerBindPacket implements IMessage {
                         || !player.world.isBlockModifiable(player, message.pos)) return;
                 EnumHand hand = message.offhand ? EnumHand.OFF_HAND : EnumHand.MAIN_HAND;
                 ItemStack controller = player.getHeldItem(hand);
+                TileEntity linkCandidate;
                 if (controller.getItem() != AllItems.LINKED_CONTROLLER
                         || !player.canPlayerEdit(message.pos, EnumFacing.UP, controller)
-                        || !(player.world.getTileEntity(message.pos) instanceof RedstoneLinkTileEntity link)) return;
+                        || !((linkCandidate = player.world.getTileEntity(message.pos)) instanceof RedstoneLinkTileEntity)) return;
+                RedstoneLinkTileEntity link = (RedstoneLinkTileEntity) linkCandidate;
                 LinkedControllerItem.setFrequency(controller, message.key * 2, link.getFrequency(0));
                 LinkedControllerItem.setFrequency(controller, message.key * 2 + 1, link.getFrequency(1));
                 player.inventory.markDirty();

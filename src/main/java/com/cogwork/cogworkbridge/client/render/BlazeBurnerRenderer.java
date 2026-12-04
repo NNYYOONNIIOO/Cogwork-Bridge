@@ -39,8 +39,9 @@ public final class BlazeBurnerRenderer extends TileEntitySpecialRenderer<BlazeBu
         HeatLevel heat = tile.getHeatLevel();
         boolean heated = heat.ordinal() >= HeatLevel.FADING.ordinal();
         Block above = world.getBlockState(tile.getPos().up()).getBlock();
-        boolean boilerAbove = world.getTileEntity(tile.getPos().up()) instanceof FluidTankTileEntity tank
-                && tank.isBoiler();
+        Object candidateTank = world.getTileEntity(tile.getPos().up());
+        boolean boilerAbove = candidateTank instanceof FluidTankTileEntity
+                && ((FluidTankTileEntity) candidateTank).isBoiler();
         boolean working = heated && (above instanceof BasinBlock || boilerAbove);
         Animation animation = animations.computeIfAbsent(tile, ignored -> new Animation());
         animation.advance(world, tile, state, working);

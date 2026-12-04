@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import java.awt.Rectangle;
@@ -26,11 +27,11 @@ public final class BlueprintScreen extends GuiContainer {
         if (button.id == 1) mc.player.closeScreen();
     }
     @Override public void onGuiClosed() {
-        for (GuiButton button : buttonList) if (button instanceof CreateIconButton icon) icon.release();
+        for (GuiButton button : buttonList) if (button instanceof CreateIconButton) ((CreateIconButton) button).release();
         super.onGuiClosed();
     }
     public Rectangle getJeiGhostArea(int slot) {
-        var target = blueprint.getSlot(slot);
+        Slot target = blueprint.getSlot(slot);
         return new Rectangle(guiLeft + target.xPos, guiTop + target.yPos, 16, 16);
     }
     public void acceptJeiItem(int slot, ItemStack stack) {
