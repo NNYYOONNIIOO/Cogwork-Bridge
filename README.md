@@ -1,5 +1,7 @@
 # Cogwork Bridge · 齿轮桥接器
 
+[![Forge build](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/actions/workflows/forge-build.yml/badge.svg?branch=Forge)](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/actions/workflows/forge-build.yml)
+
 [简体中文](#简体中文) · [English](#english) · [Cleanroom 版](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/tree/Cleanroom)
 
 ## 简体中文
@@ -31,6 +33,8 @@
 
 ### 从源码构建
 
+也可以在 [GitHub Actions](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/actions/workflows/forge-build.yml) 打开一次成功的运行，在 **Artifacts** 中下载 `cogworkbridge-forge-*`。解压后取其中的 JAR 放入 `mods/`；同时提供 `SHA256SUMS.txt`，产物保留 30 天。工作流在推送 `Forge`、以 `Forge` 为目标的 Pull Request 或手动 **Run workflow** 时运行。
+
 使用 **JDK 8**（不是仅有 JRE），将 `JAVA_HOME` 指向它。仓库附带 Gradle 5.6.4 Wrapper 和固定版本的本地编译依赖；首次构建需要联网获取 Forge、映射及其他 Maven 依赖。构建不需要原版 Create JAR，也不需要额外指定 Ponder 路径。
 
 ```powershell
@@ -60,6 +64,8 @@ On **both sides**, put `cogworkbridge-forge-0.1.0-alpha.jar`, **Farmer's Future 
 - **Other optional mods:** JEI **4.24.0.1040** for recipe browsing, Just Enough Characters **1.12.0-3.7.4** for pinyin search in the Cogwork creative tab, and [CraftTweaker **4.1.20.699**](libs/CraftTweaker2-1.12-4.1.20.699.jar) for scripting. JEI and Just Enough Characters are client mods for these integrations; use matching CraftTweaker scripts on both sides in multiplayer.
 
 ### Build
+
+[GitHub Actions](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/actions/workflows/forge-build.yml) builds pushes and pull requests targeting `Forge` and also supports manual runs. Download `cogworkbridge-forge-*` from **Artifacts** on a successful run and extract the installable JAR and `SHA256SUMS.txt`. Artifacts are retained for 30 days.
 
 Set `JAVA_HOME` to a **JDK 8**. Run `gradlew.bat --no-daemon clean build` on Windows, or `./gradlew --no-daemon clean build` on Linux/macOS. The reobfuscated mod is written to `build/libs/cogworkbridge-forge-0.1.0-alpha.jar`. The wrapper and remote build dependencies need network access on the first build. The pinned binaries in [`libs/`](libs/README.md) are compile-only; they are not bundled or installed automatically. No original Create archive is needed to build. Use `-PforgePonder=false` to omit the adapter or `-PforgePonderApi=<path>` to test a compatible local Ponder build.
 

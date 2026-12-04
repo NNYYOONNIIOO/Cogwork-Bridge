@@ -1,0 +1,67 @@
+name: Build Cogwork Bridge (Forge)
+
+on:
+  push:
+    branches: [Forge]
+  pull_request:
+    branches: [Forge]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forge-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and verify on Java 8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 8 and Gradle cache
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: gradle
+          cache-dependency-path: |
+            settings.gradle
+            build.gradle
+            gradle.properties
+            gradle/**/*.gradle
+            gradle/wrapper/gradle-wrapper.jar
+            gradle/wrapper/gradle-wrapper.properties
+            libs/*.jar
+
+      - name: Build, test and verify the reobfuscated Forge JAR
+        run: ./gradlew --no-daemon --console=plain --stacktrace clean build
+
+      - name: Generate SHA-256 checksum
+        shell: bash
+        working-directory: build/libs
+        run: |
+          shopt -s nullglob
+          jars=(cogworkbridge-forge-*.jar)
+          if (( ${#jars[@]} != 1 )); then
+            printf 'Expected one Forge distribution JAR, found %s.\n' "${#jars[@]}" >&2
+            exit 1
+          fi
+          sha256sum "${jars[0]}" | tee SHA256SUMS.txt
+
+      - name: Upload verified Forge build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cogworkbridge-forge-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            build/libs/cogworkbridge-forge-*.jar
+            build/libs/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
