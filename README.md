@@ -33,7 +33,7 @@
 
 ### 从源码构建
 
-也可以在 [GitHub Actions](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/actions/workflows/forge-build.yml) 打开一次成功的运行，在 **Artifacts** 中下载 `cogworkbridge-forge-*`。解压后取其中的 JAR 放入 `mods/`；同时提供 `SHA256SUMS.txt`，产物保留 30 天。工作流在推送 `Forge`、以 `Forge` 为目标的 Pull Request 或手动 **Run workflow** 时运行。
+也可以在 [GitHub Actions](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/actions/workflows/forge-build.yml) 打开一次成功的运行，在 **Artifacts** 中下载 `cogworkbridge-forge-*`。解压后取其中的 JAR 放入 `mods/`；同时提供 `SHA256SUMS.txt`，产物保留 30 天。推送到 `Forge` 或以 `Forge` 为目标的 Pull Request 只有在构建相关文件变动时才会自动构建；仅改 README 等说明文档不会触发。也可以手动选择 **Run workflow**。
 
 使用 **JDK 8**（不是仅有 JRE），将 `JAVA_HOME` 指向它。仓库附带 Gradle 5.6.4 Wrapper 和固定版本的本地编译依赖；首次构建需要联网获取 Forge、映射及其他 Maven 依赖。构建不需要原版 Create JAR，也不需要额外指定 Ponder 路径。
 
@@ -61,7 +61,7 @@ On **both sides**, put `cogworkbridge-forge-0.1.0-alpha.jar`, **Farmer's Future 
 
 ### Build
 
-[GitHub Actions](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/actions/workflows/forge-build.yml) builds pushes and pull requests targeting `Forge` and also supports manual runs. Download `cogworkbridge-forge-*` from **Artifacts** on a successful run and extract the installable JAR and `SHA256SUMS.txt`. Artifacts are retained for 30 days.
+[GitHub Actions](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/actions/workflows/forge-build.yml) automatically builds pushes to `Forge` and pull requests targeting it only when build-related files change. README-only changes do not trigger a build. Manual runs are also available. Download `cogworkbridge-forge-*` from **Artifacts** on a successful run and extract the installable JAR and `SHA256SUMS.txt`. Artifacts are retained for 30 days.
 
 Set `JAVA_HOME` to a **JDK 8**. Run `gradlew.bat --no-daemon clean build` on Windows, or `./gradlew --no-daemon clean build` on Linux/macOS. The reobfuscated mod is written to `build/libs/cogworkbridge-forge-0.1.0-alpha.jar`. The wrapper and remote build dependencies need network access on the first build. The pinned binaries in [`libs/`](libs/README.md) are compile-only; they are not bundled or installed automatically. No original Create archive is needed to build. Use `-PforgePonder=false` to omit the adapter or `-PforgePonderApi=<path>` to test a compatible local Ponder build.
 
