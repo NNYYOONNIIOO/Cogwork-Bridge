@@ -3,8 +3,30 @@ name: Build Cogwork Bridge (Forge)
 on:
   push:
     branches: [Forge]
+    paths:
+      - '.github/workflows/forge-build.yml'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'libs/*.jar'
+      - 'src/**'
+      - 'LICENSE'
   pull_request:
     branches: [Forge]
+    paths:
+      - '.github/workflows/forge-build.yml'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'libs/*.jar'
+      - 'src/**'
+      - 'LICENSE'
   workflow_dispatch:
 
 permissions:
