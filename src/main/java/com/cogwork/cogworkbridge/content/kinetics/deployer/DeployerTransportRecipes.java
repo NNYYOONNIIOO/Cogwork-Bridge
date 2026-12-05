@@ -23,6 +23,10 @@ public final class DeployerTransportRecipes {
         if (ScriptedAssemblyRecipes.inProgress(input)) return ItemStack.EMPTY;
         UpstreamProcessingRecipes.Recipe recipe = findUpstream(input, held);
         if (recipe != null) return recipe.outputs().get(0).stack().copy();
+        return allowedBuiltin(input, held);
+    }
+
+    private static ItemStack allowedBuiltin(ItemStack input, ItemStack held) {
         ItemStack result = builtinResult(input, held);
         boolean application = com.cogwork.cogworkbridge.content.processing.casing.CasingApplication.isStripped(input)
                 || isPlank(held) && (input.getItem() == Item.getItemFromBlock(AllBlocks.SHAFT) || input.getItem() == Item.getItemFromBlock(AllBlocks.COGWHEEL));
@@ -58,23 +62,6 @@ public final class DeployerTransportRecipes {
         return ItemStack.EMPTY;
     }
 
-    static boolean consumesHeld(ItemStack input, ItemStack held) {
-        ScriptedAssemblyRecipes.Match assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.DEPLOY, input, held, null);
-        if (assembly != null) return !assembly.step().keepHeld();
-        UpstreamProcessingRecipes.Recipe custom = findUpstream(input, held);
-        if (custom != null) return !custom.keepHeld();
-        if (isPolishing(input, held)) return false;
-        if (com.cogwork.cogworkbridge.content.trains.track.TrackAssemblySequence.isDeployStep(input, held)) return true;
-        if (isSequenceStep(input, held)) return true;
-        return true;
-    }
-
-    static boolean isPolishing(ItemStack input, ItemStack held) {
-        if (ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.DEPLOY, input, held, null) != null || findUpstream(input, held) != null) return false;
-        return held.getItem() instanceof com.cogwork.cogworkbridge.content.equipment.SandPaperItem
-                && !com.cogwork.cogworkbridge.content.equipment.SandPaperItem.polish(input).isEmpty();
-    }
-
     private static com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.Recipe findUpstream(ItemStack input, ItemStack held) {
         UpstreamProcessingRecipes.Recipe recipe = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("deploying", input, held);
         return recipe != null ? recipe : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("item_application", input, held);
@@ -89,26 +76,43 @@ public final class DeployerTransportRecipes {
                 : stage % 3 == 1 ? held.getItem() == Item.getItemFromBlock(AllBlocks.LARGE_COGWHEEL) : hasOre(held, "nuggetIron");
     }
 
-    static java.util.List<ItemStack> finish(ItemStack input, ItemStack held, java.util.Random random) {
+    static Result finish(ItemStack input, ItemStack held, java.util.Random random) {
         ScriptedAssemblyRecipes.Match assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.DEPLOY, input, held, null);
-        if (assembly != null) return ImmutableList.of(assembly.result(random));
-        ItemStack result = result(input, held);
-        if (result.isEmpty()) return java.util.Collections.emptyList();
+        if (assembly != null) return new Result(ImmutableList.of(assembly.result(random)), assembly.reuseInput(), !assembly.step().keepHeld(), false);
+        if (ScriptedAssemblyRecipes.inProgress(input)) return null;
         UpstreamProcessingRecipes.Recipe upstream = findUpstream(input, held);
-        if (upstream != null) return upstream.roll(random);
+        if (upstream != null) return new Result(upstream.roll(random), upstream.reuseInput(), !upstream.keepHeld(), false);
+        ItemStack result = allowedBuiltin(input, held);
+        if (result.isEmpty()) return null;
         if (com.cogwork.cogworkbridge.content.trains.track.TrackAssemblySequence.isDeployStep(input, held))
-            return java.util.Collections.singletonList(result);
-        if (!isSequenceStep(input, held) || result.getItem() != AllItems.PRECISION_MECHANISM) return java.util.Collections.singletonList(result);
-        int roll = random.nextInt(150);
-        if (roll < 120) return java.util.Collections.singletonList(result);
-        if (roll < 128) result = new ItemStack(AllItems.GOLDEN_SHEET);
-        else if (roll < 136) result = new ItemStack(AllItems.ANDESITE_ALLOY);
-        else if (roll < 141) result = new ItemStack(AllBlocks.COGWHEEL);
-        else if (roll < 144) result = new ItemStack(net.minecraft.init.Items.GOLD_NUGGET);
-        else if (roll < 146) result = new ItemStack(AllBlocks.SHAFT);
-        else if (roll < 148) result = new ItemStack(AllItems.CRUSHED_RAW_GOLD);
-        else result = new ItemStack(roll == 148 ? net.minecraft.init.Items.IRON_INGOT : net.minecraft.init.Items.CLOCK);
-        return java.util.Collections.singletonList(result);
+            return new Result(ImmutableList.of(result), false, true, false);
+        if (held.getItem() instanceof com.cogwork.cogworkbridge.content.equipment.SandPaperItem
+                && !com.cogwork.cogworkbridge.content.equipment.SandPaperItem.polish(input).isEmpty()) {
+            return new Result(ImmutableList.of(result),
+                    com.cogwork.cogworkbridge.content.equipment.SandPaperItem.reusesInput(input), false, true);
+        }
+        if (isSequenceStep(input, held) && result.getItem() == AllItems.PRECISION_MECHANISM) {
+            int roll = random.nextInt(150);
+            if (roll >= 148) result = new ItemStack(roll == 148 ? net.minecraft.init.Items.IRON_INGOT : net.minecraft.init.Items.CLOCK);
+            else if (roll >= 146) result = new ItemStack(AllItems.CRUSHED_RAW_GOLD);
+            else if (roll >= 144) result = new ItemStack(AllBlocks.SHAFT);
+            else if (roll >= 141) result = new ItemStack(net.minecraft.init.Items.GOLD_NUGGET);
+            else if (roll >= 136) result = new ItemStack(AllBlocks.COGWHEEL);
+            else if (roll >= 128) result = new ItemStack(AllItems.ANDESITE_ALLOY);
+            else if (roll >= 120) result = new ItemStack(AllItems.GOLDEN_SHEET);
+        }
+        return new Result(ImmutableList.of(result), false, true, false);
+    }
+    static final class Result {
+        final java.util.List<ItemStack> outputs;
+        final boolean reuseInput, consumeHeld, polishing;
+
+        Result(java.util.List<ItemStack> outputs, boolean reuseInput, boolean consumeHeld, boolean polishing) {
+            this.outputs = outputs;
+            this.reuseInput = reuseInput;
+            this.consumeHeld = consumeHeld;
+            this.polishing = polishing;
+        }
     }
     private static boolean hasOre(ItemStack stack, String name) {
         for (int id : OreDictionary.getOreIDs(stack)) if (name.equals(OreDictionary.getOreName(id))) return true;

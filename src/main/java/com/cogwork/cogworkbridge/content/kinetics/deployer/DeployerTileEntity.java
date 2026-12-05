@@ -286,12 +286,10 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
         if (input.isEmpty() || expectedTransport.isEmpty()
                 || !ItemStack.areItemsEqual(expectedTransport, input)
                 || !ItemStack.areItemStackTagsEqual(expectedTransport, input)) return;
-        if (DeployerTransportRecipes.result(input, heldItem).isEmpty()) return;
-        java.util.List<ItemStack> results = DeployerTransportRecipes.finish(input, heldItem, world.rand);
-        boolean consumeHeld = DeployerTransportRecipes.consumesHeld(input, heldItem);
-        boolean polishing = DeployerTransportRecipes.isPolishing(input, heldItem);
-        holder.replaceOneWith(results);
-        for (ItemStack output : results) {
+        DeployerTransportRecipes.Result result = DeployerTransportRecipes.finish(input, heldItem, world.rand);
+        if (result == null || result.reuseInput && !holder.canReturnInput(result.outputs)) return;
+        holder.processOne(result.outputs, result.reuseInput);
+        for (ItemStack output : result.outputs) {
             String casing = output.getItem().getRegistryName() == null ? "" : output.getItem().getRegistryName().getPath();
             String progress;
             switch (casing) {
@@ -309,7 +307,7 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
             }
             if (progress != null) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, progress);
         }
-        if (consumeHeld) useHeldItem(); else if (polishing) damageSandPaper();
+        if (result.consumeHeld) useHeldItem(); else if (result.polishing) damageSandPaper();
         if (heldItem.isEmpty()) heldItem = ItemStack.EMPTY;
         contentsChanged();
     }
@@ -402,9 +400,11 @@ public final class DeployerTileEntity extends KineticTileEntity implements Trans
                         item.posX, item.posY, item.posZ, result);
                 output.setDefaultPickupDelay();
                 if (!targetWorld.spawnEntity(output)) return;
-                ItemStack remaining = item.getItem().copy();
-                remaining.shrink(1);
-                if (remaining.isEmpty()) item.setDead(); else item.setItem(remaining);
+                if (!com.cogwork.cogworkbridge.content.equipment.SandPaperItem.reusesInput(item.getItem())) {
+                    ItemStack remaining = item.getItem().copy();
+                    remaining.shrink(1);
+                    if (remaining.isEmpty()) item.setDead(); else item.setItem(remaining);
+                }
                 damageSandPaper();
                 contentsChanged();
                 return;

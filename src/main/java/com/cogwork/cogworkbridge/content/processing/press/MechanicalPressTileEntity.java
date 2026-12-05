@@ -179,10 +179,10 @@ public final class MechanicalPressTileEntity extends KineticTileEntity implement
         for (EntityItem entity : world.getEntitiesWithinAABB(EntityItem.class, new AxisAlignedBB(pos.down()))) {
             if (!entity.isEntityAlive() || !entity.onGround) continue;
             ItemStack input = entity.getItem().copy();
-            if (PressingRecipes.result(input).isEmpty()) continue;
-            ItemStack result = PressingRecipes.finish(input, world.rand);
+            PressingRecipes.Result pressed = PressingRecipes.finish(input, world.rand);
+            ItemStack result = pressed.stack;
             if (result.isEmpty()) continue;
-            if (input.getCount() == 1) {
+            if (input.getCount() == 1 && !pressed.reuseInput) {
                 entity.setItem(result);
             } else {
                 EntityItem output = new EntityItem(world, entity.posX, entity.posY, entity.posZ, result);
@@ -191,9 +191,10 @@ public final class MechanicalPressTileEntity extends KineticTileEntity implement
                 output.motionY = (world.rand.nextDouble() - .5D) * .1D;
                 output.motionZ = (world.rand.nextDouble() - .5D) * .1D;
                 if (!world.spawnEntity(output)) continue;
-                ItemStack remaining = input.copy();
-                remaining.shrink(1);
-                entity.setItem(remaining);
+                if (!pressed.reuseInput) {
+                    input.shrink(1);
+                    entity.setItem(input);
+                }
             }
             World serverCandidate = world;
             if (serverCandidate instanceof WorldServer) {
@@ -233,10 +234,10 @@ public final class MechanicalPressTileEntity extends KineticTileEntity implement
         ItemStack input = holder.getTransportedItem();
         if (input.isEmpty() || !ItemStack.areItemsEqual(expectedInput, input)
                 || !ItemStack.areItemStackTagsEqual(expectedInput, input)) return;
-        ItemStack result = PressingRecipes.finish(input, world.rand);
-        if (!result.isEmpty()) {
-            holder.replaceOneWith(result);
-            onItemPressed(result);
+        PressingRecipes.Result result = PressingRecipes.finish(input, world.rand);
+        if (!result.stack.isEmpty() && (!result.reuseInput || holder.canReturnInput(result.stack))) {
+            holder.processOne(result.stack, result.reuseInput);
+            onItemPressed(result.stack);
         }
     }
 
@@ -271,7 +272,7 @@ public final class MechanicalPressTileEntity extends KineticTileEntity implement
         int heat = heater instanceof com.cogwork.cogworkbridge.content.processing.burner.BlazeBurnerTileEntity ? ((com.cogwork.cogworkbridge.content.processing.burner.BlazeBurnerTileEntity) heater).getProcessingHeat() : 0;
         for (UpstreamProcessingRecipes.MixingRecipe recipe : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.compacting()) {
             if (wanted != null && !wanted.equals(recipe.id()) || heat < recipe.heat()) continue;
-            int[] counts = com.cogwork.cogworkbridge.content.processing.mixer.MixingRecipes.matchItems(basin, recipe.items());
+            int[] counts = com.cogwork.cogworkbridge.content.processing.mixer.MixingRecipes.matchConsumption(basin, recipe.items());
             if (counts == null) continue;
             boolean available = true;
             for (net.minecraftforge.fluids.FluidStack fluid : recipe.fluids())

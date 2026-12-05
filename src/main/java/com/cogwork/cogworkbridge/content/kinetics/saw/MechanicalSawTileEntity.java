@@ -1,6 +1,7 @@
 package com.cogwork.cogworkbridge.content.kinetics.saw;
 
 import com.google.common.collect.ImmutableList;
+import java.util.ArrayList;
 import java.util.List;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionItemCollector;
@@ -29,14 +30,16 @@ import net.minecraft.world.World;
 
 /** Cuts sawable blocks in front of a powered or moving saw. */
 public final class MechanicalSawTileEntity extends KineticTileEntity {
+    private static final String ACTIVE_RECIPE_REUSES_INPUT = "SawActiveRecipeReusesInput";
     private final DrillBreakingProgress breaker = new DrillBreakingProgress();
     private int cuttingTicks;
     private int exportDelay;
     private int recipeIndex;
     private int recipeDuration = 100;
     private Recipe activeRecipe;
+    private boolean activeRecipeReusesInput;
     private ItemStack filter = ItemStack.EMPTY;
-    private final java.util.List<ItemStack> pendingOutputs = new java.util.ArrayList<>();
+    private final List<ItemStack> pendingOutputs = new ArrayList<>();
     private boolean changingInventory;
     private final net.minecraftforge.items.ItemStackHandler cuttingInventory = new net.minecraftforge.items.ItemStackHandler(2) {
         @Override public boolean isItemValid(int slot, ItemStack stack) { return slot == 0; }
@@ -75,10 +78,10 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
         if (!cuttingInventory.getStackInSlot(1).isEmpty()) {
             if (exportDelay > 0) { exportDelay--; if (exportDelay % 4 == 0) sync(); }
             else exportCutting();
-            if (!cuttingInventory.getStackInSlot(1).isEmpty() || !pendingOutputs.isEmpty()) return;
         }
+        if (!cuttingInventory.getStackInSlot(1).isEmpty() || !pendingOutputs.isEmpty()) return;
         ItemStack input = cuttingInventory.getStackInSlot(0);
-        if (input.isEmpty()) { cuttingTicks = 0; activeRecipe = null; return; }
+        if (input.isEmpty()) { cuttingTicks = 0; activeRecipe = null; activeRecipeReusesInput = false; return; }
         if (activeRecipe == null) {
             List<Recipe> recipes = SawRecipes.matching(input, filter);
             if (recipes.isEmpty()) {
@@ -89,6 +92,7 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
                 return;
             }
             activeRecipe = recipes.get(Math.floorMod(recipeIndex, recipes.size()));
+            activeRecipeReusesInput = activeRecipe.reuseInput();
             recipeDuration = Math.max(1, activeRecipe.duration()) * Math.max(1, input.getCount() / 5);
             cuttingTicks = 0;
             world.playSound(null, pos, net.minecraft.init.SoundEvents.BLOCK_WOOD_HIT,
@@ -96,33 +100,38 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
         }
         cuttingTicks += processingSpeed();
         if (cuttingTicks < recipeDuration) { if (world.getTotalWorldTime() % 5 == 0) sync(); return; }
-        // Roll once per input and persist the actual results, including blocked outputs.
-        // A queue avoids the old single output slot silently discarding extra products.
+        // Stage the entire batch in the empty output queue, even if downstream is blocked.
+        List<ItemStack> batch = new ArrayList<>();
+        ItemStack single = input.copy(); single.setCount(1);
+        for (int roll = 0; roll < input.getCount(); roll++) {
+            for (ItemStack result : activeRecipe.roll(world.rand)) queueOutput(batch, result);
+            if (!activeRecipeReusesInput && single.getItem().hasContainerItem(single)) {
+                queueOutput(batch, single.getItem().getContainerItem(single));
+            }
+        }
+        if (activeRecipeReusesInput) queueOutput(batch, input);
         changingInventory = true;
         try {
-            ItemStack single = input.copy(); single.setCount(1);
-            for (int roll = 0; roll < input.getCount(); roll++) {
-                for (ItemStack result : activeRecipe.roll(world.rand)) queueOutput(result);
-                if (single.getItem().hasContainerItem(single)) queueOutput(single.getItem().getContainerItem(single));
-            }
             cuttingInventory.setStackInSlot(0, ItemStack.EMPTY);
-            activeRecipe = null; cuttingTicks = 0; recipeIndex++; exportDelay = 10;
+            pendingOutputs.addAll(batch);
+            activeRecipe = null; activeRecipeReusesInput = false;
+            cuttingTicks = 0; recipeIndex++; exportDelay = 10;
             fillOutput();
         } finally { changingInventory = false; }
         com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "saw_processing");
         markDirty(); sync();
     }
     private int processingSpeed() { return Math.max(1, Math.min(128, (int) (Math.abs(getSpeed()) / 24F))); }
-    private void queueOutput(ItemStack result) {
+    private static void queueOutput(List<ItemStack> queue, ItemStack result) {
         if (result.isEmpty()) return;
         ItemStack rest = result.copy();
-        for (ItemStack queued : pendingOutputs) {
+        for (ItemStack queued : queue) {
             if (!ItemStack.areItemsEqual(queued, rest) || !ItemStack.areItemStackTagsEqual(queued, rest)) continue;
             int moved = Math.min(rest.getCount(), Math.max(0, queued.getMaxStackSize() - queued.getCount()));
             queued.grow(moved); rest.shrink(moved);
             if (rest.isEmpty()) return;
         }
-        while (!rest.isEmpty()) pendingOutputs.add(rest.splitStack(Math.min(rest.getCount(), rest.getMaxStackSize())));
+        while (!rest.isEmpty()) queue.add(rest.splitStack(Math.min(rest.getCount(), rest.getMaxStackSize())));
     }
     private void fillOutput() {
         if (cuttingInventory.getStackInSlot(1).isEmpty() && !pendingOutputs.isEmpty())
@@ -155,7 +164,11 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
         EntityItem drop = new EntityItem(world, pos.getX() + .5 + direction.getXOffset() * .55,
                 pos.getY() + .9, pos.getZ() + .5 + direction.getZOffset() * .55, out.copy());
         drop.motionX = direction.getXOffset() * .06; drop.motionY = .1; drop.motionZ = direction.getZOffset() * .06;
-        drop.setDefaultPickupDelay(); if (world.spawnEntity(drop)) cuttingInventory.setStackInSlot(1, net.minecraft.item.ItemStack.EMPTY);
+        drop.setDefaultPickupDelay();
+        ItemStack dropped = drop.getItem();
+        // Test the real entity's spawn result; Forge cancels the default one for custom drops.
+        Entity custom = dropped.getItem().hasCustomEntity(dropped) ? dropped.getItem().createEntity(world, drop, dropped) : null;
+        if (world.spawnEntity(custom == null ? drop : custom)) cuttingInventory.setStackInSlot(1, ItemStack.EMPTY);
     }
     public net.minecraft.item.ItemStack displayItem() {
         net.minecraft.item.ItemStack output = cuttingInventory.getStackInSlot(1);
@@ -181,7 +194,7 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
         for (ItemStack output : pendingOutputs) Block.spawnAsEntity(world, pos, output.copy());
         pendingOutputs.clear();
         if (ListFilterItem.isFilterItem(filter)) Block.spawnAsEntity(world, pos, filter.copy());
-        filter = ItemStack.EMPTY; activeRecipe = null;
+        filter = ItemStack.EMPTY; activeRecipe = null; activeRecipeReusesInput = false;
     }
     private void writeCutting(NBTTagCompound tag) {
         tag.setTag("CuttingItems", cuttingInventory.serializeNBT());
@@ -199,6 +212,7 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
             entry.setFloat("Chance", output.chance()); recipe.appendTag(entry);
         }
         tag.setTag("SawActiveRecipe", recipe);
+        tag.setBoolean(ACTIVE_RECIPE_REUSES_INPUT, activeRecipe != null && activeRecipeReusesInput);
     }
     private void readCutting(NBTTagCompound tag) {
         changingInventory = true;
@@ -212,7 +226,7 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
         filter = new ItemStack(tag.getCompoundTag("SawFilter"));
         pendingOutputs.clear();
         NBTTagList pending = tag.getTagList("SawPendingOutputs", 10);
-        for (int i = 0; i < pending.tagCount(); i++) queueOutput(new ItemStack(pending.getCompoundTagAt(i)));
+        for (int i = 0; i < pending.tagCount(); i++) queueOutput(pendingOutputs, new ItemStack(pending.getCompoundTagAt(i)));
         java.util.List<Output> outputs = new java.util.ArrayList<>();
         NBTTagList recipe = tag.getTagList("SawActiveRecipe", 10);
         for (int i = 0; i < recipe.tagCount(); i++) {
@@ -222,6 +236,7 @@ public final class MechanicalSawTileEntity extends KineticTileEntity {
         }
         activeRecipe = outputs.isEmpty() ? null : new Recipe("cutting", ImmutableList.of(),
                 ImmutableList.of(), outputs, recipeDuration, false, null);
+        activeRecipeReusesInput = activeRecipe != null && tag.getBoolean(ACTIVE_RECIPE_REUSES_INPUT);
     }
     private long lastDamageTick = Long.MIN_VALUE;
     private boolean worldChanged;

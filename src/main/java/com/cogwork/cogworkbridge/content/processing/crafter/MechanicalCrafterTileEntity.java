@@ -804,7 +804,8 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
     @Nullable
     private CraftPlan findPlan(Grid grid) {
         for (UpstreamProcessingRecipes.MechanicalRecipe mechanical : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.mechanicalCrafting()) {
-            if (mechanical.matches(grid.inventory)) return new CraftPlan(java.util.Collections.singletonList(mechanical.result().copy()));
+            List<ItemStack> results = mechanical.craftResults(grid.inventory);
+            if (!results.isEmpty()) return new CraftPlan(results);
         }
         IRecipe recipe = CraftingManager.findMatchingRecipe(grid.inventory, world);
         if (recipe == null) return null;

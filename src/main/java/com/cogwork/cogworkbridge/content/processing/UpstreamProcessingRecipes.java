@@ -176,11 +176,25 @@ public final class UpstreamProcessingRecipes {
             this.result = result;
             this.mirrored = mirrored;
         }
-        public boolean matches(net.minecraft.inventory.InventoryCrafting inventory) {
-            for (int y = 0; y <= inventory.getHeight() - height; y++)
-                for (int x = 0; x <= inventory.getWidth() - width; x++)
-                    if (matchesAt(inventory, x, y, false) || mirrored && matchesAt(inventory, x, y, true)) return true;
-            return false;
+        /** Empty for a non-match; otherwise includes the result and the exact reusable input units. */
+        public List<ItemStack> craftResults(net.minecraft.inventory.InventoryCrafting inventory) {
+            for (int y = 0; y <= inventory.getHeight() - height; y++) {
+                for (int x = 0; x <= inventory.getWidth() - width; x++) {
+                    if (matchesAt(inventory, x, y, false)) return resultsAt(inventory, x, y, false);
+                    if (mirrored && matchesAt(inventory, x, y, true)) return resultsAt(inventory, x, y, true);
+                }
+            }
+            return Collections.emptyList();
+        }
+        private List<ItemStack> resultsAt(net.minecraft.inventory.InventoryCrafting inventory, int left, int top, boolean flip) {
+            List<ItemStack> results = new ArrayList<>();
+            results.add(result.copy());
+            for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+                if (RecipeControl.isReusable(ingredients.get(y * width + (flip ? width - 1 - x : x)))) {
+                    results.add(RecipeControl.oneUnit(inventory.getStackInRowAndColumn(left + x, top + y)));
+                }
+            }
+            return results;
         }
         private boolean matchesAt(net.minecraft.inventory.InventoryCrafting inventory, int left, int top, boolean flip) {
             for (int y = 0; y < inventory.getHeight(); y++) for (int x = 0; x < inventory.getWidth(); x++) {
@@ -213,6 +227,7 @@ public final class UpstreamProcessingRecipes {
         public List<ItemStack> heldItems() { return heldItems; }
         public List<Output> outputs() { return outputs; }
         public int duration() { return duration; }
+        public boolean reuseInput() { return RecipeControl.isReusable(inputs); }
         public boolean keepHeld() { return keepHeld; }
         public net.minecraftforge.fluids.FluidStack fluid() { return fluid; }
         public String id() { return id; }
@@ -228,6 +243,7 @@ public final class UpstreamProcessingRecipes {
                     && Objects.equals(heldItems, other.heldItems)
                     && Objects.equals(outputs, other.outputs)
                     && duration == other.duration
+                    && reuseInput() == other.reuseInput()
                     && keepHeld == other.keepHeld
                     && Objects.equals(fluid, other.fluid)
                     && Objects.equals(id, other.id)
@@ -241,6 +257,7 @@ public final class UpstreamProcessingRecipes {
             result = 31 * result + Objects.hashCode(heldItems);
             result = 31 * result + Objects.hashCode(outputs);
             result = 31 * result + duration;
+            result = 31 * result + Boolean.hashCode(reuseInput());
             result = 31 * result + Boolean.hashCode(keepHeld);
             result = 31 * result + Objects.hashCode(fluid);
             result = 31 * result + Objects.hashCode(id);
@@ -271,7 +288,7 @@ public final class UpstreamProcessingRecipes {
             this.heldItems = heldItems;
             this.outputs = outputs;
             this.duration = duration;
-            this.keepHeld = keepHeld;
+            this.keepHeld = keepHeld || RecipeControl.isReusable(heldItems);
             this.fluid = fluid;
             this.id = id;
             this.fluidOutput = fluidOutput;

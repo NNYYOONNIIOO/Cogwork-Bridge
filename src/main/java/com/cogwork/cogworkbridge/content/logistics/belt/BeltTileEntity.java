@@ -293,6 +293,19 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
         for (ItemStack result : results) if (!result.isEmpty()) processingOutputs.add(result.copy());
         changed();
     }
+    @Override public boolean canReturnInput(List<ItemStack> results) {
+        return !carried.isEmpty() && processingOutput.isEmpty() && processingOutputs.isEmpty();
+    }
+    @Override public void processOne(List<ItemStack> results, boolean reuseInput) {
+        if (!reuseInput) {
+            replaceOneWith(results);
+            return;
+        }
+        if (!canReturnInput(results)) return;
+        List<ItemStack> withRemainder = new ArrayList<>(results);
+        withRemainder.add(com.cogwork.cogworkbridge.content.processing.RecipeControl.oneUnit(carried));
+        replaceOneWith(withRemainder);
+    }
     public List<ItemStack> takeProcessingOutputs() {
         List<ItemStack> result = new ArrayList<>(processingOutputs);
         processingOutputs.clear();
@@ -394,7 +407,10 @@ public final class BeltTileEntity extends KineticTileEntity implements IItemHand
             if (world.getTotalWorldTime() % 20L == 0L) markDirty();
             return;
         }
+        boolean reuseInput = FanItemProcessing.reusesInput(medium, carried);
+        if (reuseInput && (!processingOutput.isEmpty() || !processingOutputs.isEmpty())) return;
         List<ItemStack> results = FanItemProcessing.results(medium, carried, world.rand);
+        if (reuseInput) results.add(carried.copy());
         carried = ItemStack.EMPTY;
         processingHeld = false;
         processingOutputs.addAll(results);

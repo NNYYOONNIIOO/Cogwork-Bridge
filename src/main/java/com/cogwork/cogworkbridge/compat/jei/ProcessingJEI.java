@@ -55,6 +55,7 @@ import net.minecraftforge.fml.common.registry.ForgeRegistries;
 import net.minecraftforge.oredict.OreDictionary;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.List;
 import org.lwjgl.opengl.GL11;
@@ -173,10 +174,11 @@ public final class ProcessingJEI {
             ItemStack input = upstream.inputs().get(0), held = upstream.heldItems().get(0);
             if (!(upstream.inputs() instanceof RecipeControl.Choices) && (UpstreamProcessingRecipes.find("deploying", input, held) != upstream
                     || !ItemStack.areItemsEqual(DeployerTransportRecipes.result(input, held), upstream.outputs().get(0).stack()))) continue;
-            deploying.removeIf(old -> old.inputs.size() == 2 && ItemStack.areItemsEqual(old.inputs.get(0), input)
-                    && ItemStack.areItemsEqual(old.inputs.get(1), held));
             Recipe recipe = new Recipe(Arrays.asList(input.copy(), held.copy()), upstream.outputs().get(0).stack().copy(), false);
-            recipe.alternatives = upstream.inputs(); recipe.heldAlternatives = upstream.heldItems(); recipe.keepHeld = upstream.keepHeld(); recipe.registered = true;
+            recipe.alternatives = upstream.inputs(); recipe.heldAlternatives = upstream.heldItems();
+            recipe.setProcessingRetention(upstream); recipe.registered = true;
+            deploying.removeIf(old -> recipe.canReplacePreview(old) && old.inputs.size() == 2
+                    && ItemStack.areItemsEqual(old.inputs.get(0), input) && ItemStack.areItemsEqual(old.inputs.get(1), held));
             deploying.add(recipe);
         }
         List<Recipe> polishing = new ArrayList<>();
@@ -222,10 +224,10 @@ public final class ProcessingJEI {
             List<ItemStack> inputsForRecipe = new ArrayList<>();
             for (List<ItemStack> group : upstream.items()) inputsForRecipe.add(group.get(0).copy());
             Recipe recipe = new Recipe(inputsForRecipe, upstream.itemOutput().copy(), upstream.heat() > 0);
-            recipe.itemGroups = upstream.items(); recipe.fluids = upstream.fluids();
+            recipe.setBasinItemGroups(upstream.items()); recipe.fluids = upstream.fluids();
             recipe.fluidOutput = upstream.fluidOutput() == null ? null : upstream.fluidOutput().copy();
             recipe.superheated = upstream.heat() >= 2; recipe.registered = true;
-            mixing.removeIf(old -> sameResult(old, recipe) && groupsOverlap(old, recipe)); mixing.add(recipe);
+            mixing.removeIf(old -> recipe.canReplacePreview(old) && sameResult(old, recipe) && groupsOverlap(old, recipe)); mixing.add(recipe);
         }
         for (PotionMixingRecipes.Preview brewing : com.cogwork.cogworkbridge.content.fluids.PotionMixingRecipes.previews(brewingIngredients, potionInputs)) {
             Recipe recipe = new Recipe(Collections.singletonList(brewing.ingredient()), ItemStack.EMPTY, true);
@@ -236,10 +238,12 @@ public final class ProcessingJEI {
         for (UpstreamProcessingRecipes.Recipe upstream : UpstreamProcessingRecipes.all("filling")) {
             if (upstream.outputs().size() != 1 || upstream.outputs().get(0).chance() < 1F) continue;
             ItemStack input = upstream.inputs().get(0), output = upstream.outputs().get(0).stack();
-            filling.removeIf(old -> old.fluid != null && old.fluid.isFluidEqual(upstream.fluid())
-                    && old.fluid.amount == upstream.fluid().amount && upstream.matches(old.inputs.get(0)));
             Recipe recipe = new Recipe(Collections.singletonList(input.copy()), output.copy(), false);
-            recipe.alternatives = upstream.inputs(); recipe.fluid = upstream.fluid().copy(); recipe.registered = true; filling.add(recipe);
+            recipe.alternatives = upstream.inputs(); recipe.fluid = upstream.fluid().copy();
+            recipe.setProcessingRetention(upstream); recipe.registered = true;
+            filling.removeIf(old -> recipe.canReplacePreview(old) && old.fluid != null && old.fluid.isFluidEqual(upstream.fluid())
+                    && old.fluid.amount == upstream.fluid().amount && upstream.matches(old.inputs.get(0)));
+            filling.add(recipe);
         }
         java.util.Set<String> containerRecipes = new java.util.HashSet<>();
         for (Recipe recipe : filling) if (recipe.fluid != null)
@@ -288,20 +292,21 @@ public final class ProcessingJEI {
             List<ItemStack> compactInputs = new ArrayList<>();
             for (List<ItemStack> group : upstream.items()) compactInputs.add(group.get(0).copy());
             Recipe recipe = new Recipe(compactInputs, upstream.itemOutput().copy(), upstream.heat() > 0);
-            recipe.itemGroups = upstream.items(); recipe.fluids = upstream.fluids();
+            recipe.setBasinItemGroups(upstream.items()); recipe.fluids = upstream.fluids();
             recipe.fluidOutput = upstream.fluidOutput() == null ? null : upstream.fluidOutput().copy();
             recipe.superheated = upstream.heat() >= 2; recipe.mixing = true; recipe.registered = true; compacting.add(recipe);
         }
         for (UpstreamProcessingRecipes.Recipe upstream : UpstreamProcessingRecipes.all("item_application")) {
             Recipe recipe = new Recipe(Arrays.asList(upstream.inputs().get(0).copy(), upstream.heldItems().get(0).copy()), upstream.outputs().get(0).stack().copy(), false);
             recipe.application = true; recipe.alternatives = upstream.inputs(); recipe.heldAlternatives = upstream.heldItems();
-            recipe.keepHeld = upstream.keepHeld(); recipe.registered = true;
-            casing.removeIf(old -> sameResult(old, recipe) && groupsOverlap(old, recipe)); casing.add(recipe);
+            recipe.setProcessingRetention(upstream); recipe.registered = true;
+            casing.removeIf(old -> recipe.canReplacePreview(old) && sameResult(old, recipe) && groupsOverlap(old, recipe)); casing.add(recipe);
         }
         for (UpstreamProcessingRecipes.Recipe upstream : UpstreamProcessingRecipes.all("emptying")) {
             Recipe recipe = new Recipe(Collections.singletonList(upstream.inputs().get(0).copy()), upstream.outputs().get(0).stack().copy(), false);
-            recipe.alternatives = upstream.inputs(); recipe.fluidOutput = upstream.fluidOutput().copy(); recipe.registered = true;
-            emptying.removeIf(old -> sameResult(old, recipe) && groupsOverlap(old, recipe)); emptying.add(recipe);
+            recipe.alternatives = upstream.inputs(); recipe.fluidOutput = upstream.fluidOutput().copy();
+            recipe.setProcessingRetention(upstream); recipe.registered = true;
+            emptying.removeIf(old -> recipe.canReplacePreview(old) && sameResult(old, recipe) && groupsOverlap(old, recipe)); emptying.add(recipe);
         }
         filterFallbacks("pressing", press); filterFallbacks("mixing", mixing); filterFallbacks("cutting", cutting);
         filterFallbacks("milling", milling); filterFallbacks("item_application", casing); filterFallbacks("deploying", deploying);
@@ -419,12 +424,13 @@ public final class ProcessingJEI {
             List<ItemStack> options = new ArrayList<>();
             for (ItemStack input : upstream.inputs()) if (upstream.inputs() instanceof RecipeControl.Choices || UpstreamProcessingRecipes.find(type, input) == upstream) options.add(input);
             if (options.isEmpty()) continue;
-            // Replace previous single-result fallback entries for the same input.
-            destination.removeIf(old -> old.inputs.size() == 1 && upstream.matches(old.inputs.get(0))
-                    && UpstreamProcessingRecipes.find(type, old.inputs.get(0)) == upstream);
             Recipe recipe = new Recipe(Collections.singletonList(options.get(0).copy()), upstream.outputs().get(0).stack().copy(), false);
             recipe.alternatives = options;
+            recipe.setProcessingRetention(upstream);
             recipe.outputs.clear(); recipe.outputs.addAll(upstream.outputs()); recipe.registered = true;
+            // Replace previous single-result fallback entries for the same input.
+            destination.removeIf(old -> recipe.canReplacePreview(old) && old.inputs.size() == 1 && upstream.matches(old.inputs.get(0))
+                    && UpstreamProcessingRecipes.find(type, old.inputs.get(0)) == upstream);
             destination.add(recipe);
         }
     }
@@ -433,7 +439,7 @@ public final class ProcessingJEI {
         List<Recipe> merged = new ArrayList<>();
         for (Recipe other : recipes) {
             StringBuilder key = new StringBuilder().append(other.inputs.size()).append(':').append(other.heated)
-                    .append(':').append(other.superheated).append(':').append(other.keepHeld)
+                    .append(':').append(other.superheated).append(':').append(other.retainedInputs)
                     .append(':').append(other.application).append(':').append(other.mixing);
             for (UpstreamProcessingRecipes.Output output : other.outputs) key.append('|').append(output.chance()).append(':')
                     .append(output.stack().writeToNBT(new net.minecraft.nbt.NBTTagCompound()));
@@ -519,7 +525,9 @@ public final class ProcessingJEI {
         private List<ItemStack> heldAlternatives = Collections.emptyList();
         private List<List<ItemStack>> itemGroups = Collections.emptyList();
         private List<FluidStack> fluids = Collections.emptyList();
-        private boolean keepHeld, superheated, mixing, application, registered;
+        // Keep slot policy separate from the example lists that mergeOreVariants can copy or replace.
+        private final BitSet retainedInputs = new BitSet();
+        private boolean superheated, mixing, application, registered;
         private String recipeName = "";
         private FluidStack fluid, fluidOutput;
         private IRecipeLayout layout;
@@ -529,6 +537,18 @@ public final class ProcessingJEI {
             if (!output.isEmpty()) outputs.add(new UpstreamProcessingRecipes.Output(output, 1F));
         }
         List<ItemStack> inputs() { return inputs; }
+        private void setProcessingRetention(UpstreamProcessingRecipes.Recipe recipe) {
+            retainedInputs.set(0, recipe.reuseInput());
+            if (inputs.size() > 1) retainedInputs.set(1, recipe.keepHeld());
+        }
+        private void setBasinItemGroups(List<List<ItemStack>> groups) {
+            itemGroups = groups;
+            for (int i = 0; i < groups.size(); i++) retainedInputs.set(i, RecipeControl.isReusable(groups.get(i)));
+        }
+        private boolean canReplacePreview(Recipe old) {
+            // A fallback can be superseded, but different input policies must not be deduplicated by example stack.
+            return !old.registered || retainedInputs.equals(old.retainedInputs);
+        }
         @Override public void getIngredients(IIngredients ingredients) {
             List<List<ItemStack>> groups = new ArrayList<>();
             for (int i = 0; i < inputs.size(); i++) groups.add(!itemGroups.isEmpty() ? itemGroups.get(i)
@@ -688,6 +708,7 @@ public final class ProcessingJEI {
             recipe.layout = layout;
             int fanShift = id.equals(SPLASH) || id.equals(HAUNT) ? 1 - Math.min(3, recipe.outputs.size()) : 0;
             recipe.fanArrowX = isFanCategory(id) ? 54 + 7 * fanShift : -1;
+            InputSlotTooltips inputTooltips = new InputSlotTooltips();
             for (int i = 0; i < recipe.inputs().size(); i++) {
                 int x = 27, y = 51;
                 if (id.equals(MIX) || id.equals(COMPACT)) { x = 17 + i % 3 * 19; y = 51 - i / 3 * 19; }
@@ -704,6 +725,7 @@ public final class ProcessingJEI {
                 }
                 else if (i > 0) x += i * 19;
                 layout.getItemStacks().init(i, true, x, y);
+                inputTooltips.register(i, recipe.retainedInputs.get(i));
                 layout.getItemStacks().setBackground(i, slot);
                 if (!recipe.itemGroups.isEmpty()) layout.getItemStacks().set(i, recipe.itemGroups.get(i));
                 else if (i == 0 && !recipe.alternatives.isEmpty()) layout.getItemStacks().set(i, recipe.alternatives);
@@ -734,6 +756,8 @@ public final class ProcessingJEI {
                         com.cogwork.cogworkbridge.content.fluids.PotionFluid.toBottle(fluid), effects, 1F);
                 tooltip.addAll(Math.min(1, tooltip.size()), effects);
             });
+            // Item inputs and outputs share slot IDs; a scripted basin can have more than ten inputs.
+            int firstOutputSlot = Math.max(10, recipe.inputs().size());
             for (int i = 0; i < recipe.outputs.size(); i++) {
                 int x = 132 + (i % 2) * 19, y = 51 - (i / 2) * 19;
                 if (recipe.outputs.size() == 1) x = 139;
@@ -752,13 +776,14 @@ public final class ProcessingJEI {
                     }
                 }
                 UpstreamProcessingRecipes.Output output = recipe.outputs.get(i);
-                layout.getItemStacks().init(10 + i, false, x, y);
-                layout.getItemStacks().setBackground(10 + i, output.chance() < 1F ? chanceSlot : slot);
-                layout.getItemStacks().set(10 + i, output.stack());
+                int outputSlot = firstOutputSlot + i;
+                layout.getItemStacks().init(outputSlot, false, x, y);
+                layout.getItemStacks().setBackground(outputSlot, output.chance() < 1F ? chanceSlot : slot);
+                layout.getItemStacks().set(outputSlot, output.stack());
             }
             layout.getItemStacks().addTooltipCallback((index, input, stack, tooltip) -> {
-                if (input && index == 1 && recipe.keepHeld) tooltip.add(I18n.format("jei.cogworkbridge.held_not_consumed"));
-                int n = index - 10;
+                inputTooltips.append(index, input, tooltip);
+                int n = index - firstOutputSlot;
                 if (!input && n >= 0 && n < recipe.outputs.size() && recipe.outputs.get(n).chance() < 1F) {
                     float chance = recipe.outputs.get(n).chance() * 100F;
                     tooltip.add(I18n.format("jei.cogworkbridge.chance", String.format(java.util.Locale.ROOT, chance == Math.round(chance) ? "%.0f" : "%.2f", chance)));

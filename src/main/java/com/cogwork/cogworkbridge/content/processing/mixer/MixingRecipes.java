@@ -16,6 +16,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraftforge.oredict.OreDictionary;
 import java.util.Collections;
+import java.util.List;
 
 /** Upstream alloy mixing recipes using the 1.12 ore dictionary. */
 public final class MixingRecipes {
@@ -159,7 +160,7 @@ public final class MixingRecipes {
         int heat = (burnerCandidate4 = world.getTileEntity(basinPos.down())) instanceof BlazeBurnerTileEntity ? ((BlazeBurnerTileEntity) burnerCandidate4).getProcessingHeat() : 0;
         for (UpstreamProcessingRecipes.MixingRecipe recipe : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.mixing()) {
             if (heat < recipe.heat()) continue;
-            int[] counts = matchItems(basin, recipe.items());
+            int[] counts = matchConsumption(basin, recipe.items());
             if (counts == null) continue;
             boolean matches = true;
             for (net.minecraftforge.fluids.FluidStack fluid : recipe.fluids())
@@ -182,20 +183,52 @@ public final class MixingRecipes {
         if (current.fluidOutput() != null && projected.fillOutput(current.fluidOutput(), true) != current.fluidOutput().amount) return null;
         return find(world, basinPos, projected);
     }
-    public static int[] matchItems(BasinTileEntity basin, java.util.List<java.util.List<ItemStack>> ingredients) {
-        int[] counts = new int[basin.getInputItems().getSlots()];
-        return assign(basin, ingredients, 0, counts, new java.util.HashSet<>()) ? counts : null;
-    }
-    private static boolean assign(BasinTileEntity basin, java.util.List<java.util.List<ItemStack>> ingredients, int index, int[] counts, java.util.Set<String> visited) {
-        if (index == ingredients.size()) return true;
-        if (!visited.add(index + ":" + java.util.Arrays.toString(counts))) return false;
-        for (int slot = 0; slot < counts.length; slot++) {
+    /** Matches a distinct unit for each required ingredient; only consumable units are debited. */
+    public static int[] matchConsumption(BasinTileEntity basin, List<List<ItemStack>> ingredients) {
+        int slots = basin.getInputItems().getSlots();
+        int[] consumption = new int[slots];
+        if (ingredients.isEmpty()) return consumption;
+
+        int[][] assigned = new int[slots][];
+        int[] used = new int[slots];
+        boolean[][] matches = new boolean[ingredients.size()][slots];
+        int capacity = 0;
+        for (int slot = 0; slot < slots; slot++) {
             ItemStack stack = basin.getInputItems().getStackInSlot(slot);
-            if (stack.getCount() <= counts[slot]) continue;
-            if (!RecipeControl.matches(ingredients.get(index), stack)) continue;
-            counts[slot]++;
-            if (assign(basin, ingredients, index + 1, counts, visited)) return true;
-            counts[slot]--;
+            int count = Math.min(ingredients.size(), stack.getCount());
+            assigned[slot] = new int[count];
+            capacity += count;
+            if (count > 0) for (int i = 0; i < ingredients.size(); i++) {
+                matches[i][slot] = RecipeControl.matches(ingredients.get(i), stack);
+            }
+        }
+        if (capacity < ingredients.size()) return null;
+        for (int i = 0; i < ingredients.size(); i++) {
+            if (!assign(i, matches, assigned, used, new boolean[slots])) return null;
+        }
+        for (int slot = 0; slot < slots; slot++) for (int i = 0; i < used[slot]; i++) {
+            if (!RecipeControl.isReusable(ingredients.get(assigned[slot][i]))) consumption[slot]++;
+        }
+        return consumption;
+    }
+
+    // Augment the assignment by moving earlier ingredients when they compete for a full slot.
+    private static boolean assign(int ingredient, boolean[][] matches, int[][] assigned, int[] used, boolean[] visited) {
+        for (int slot = 0; slot < assigned.length; slot++) {
+            if (!visited[slot] && matches[ingredient][slot] && used[slot] < assigned[slot].length) {
+                assigned[slot][used[slot]++] = ingredient;
+                return true;
+            }
+        }
+        for (int slot = 0; slot < assigned.length; slot++) {
+            if (visited[slot] || !matches[ingredient][slot]) continue;
+            visited[slot] = true;
+            for (int i = 0; i < used[slot]; i++) {
+                if (assign(assigned[slot][i], matches, assigned, used, visited)) {
+                    assigned[slot][i] = ingredient;
+                    return true;
+                }
+            }
         }
         return false;
     }

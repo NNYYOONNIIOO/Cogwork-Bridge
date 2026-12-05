@@ -20,8 +20,11 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTank;
 import net.minecraftforge.fluids.capability.CapabilityFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 
 import javax.annotation.Nullable;
+import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 public final class FluidSpoutTileEntity extends FluidTankTileEntity implements TransportedItemProcessor {
     private static final int PROCESSING_TIME = 20;
@@ -29,6 +32,7 @@ public final class FluidSpoutTileEntity extends FluidTankTileEntity implements T
     private boolean targetBlock;
     private boolean targetTransport;
     private ItemStack targetTransportItem = ItemStack.EMPTY;
+    private long transportRollSeed;
 
     public FluidSpoutTileEntity() {
         tank.setCapacity(1000);
@@ -39,7 +43,10 @@ public final class FluidSpoutTileEntity extends FluidTankTileEntity implements T
         if (world == null) return;
         if (processingTicks >= 0) {
             if (!world.isRemote) {
-                if (processingTicks == 5) finishProcessing();
+                if (processingTicks == 5) {
+                    if (targetBlock) finishBlockProcessing();
+                    else if (targetTransport && !finishTransportProcessing()) return;
+                }
                 markDirty();
             } else if (processingTicks >= 8) {
                 spawnFluidParticle();
@@ -76,14 +83,14 @@ public final class FluidSpoutTileEntity extends FluidTankTileEntity implements T
     @Override public boolean holdTransportedItem(TransportedItemHolder holder) {
         if (world == null || world.isRemote) return false;
         ItemStack item = holder.getTransportedItem();
-        if (!FluidContainerHelper.canPossiblyFill(item) && !FillingRecipes.isCandidate(item)) return false;
+        if (!FillingRecipes.isCandidate(item)) return false;
         FluidStack fluid = tank.getFluid();
         if (fluid == null || fluid.amount <= 0) return true;
         if (!canFill(item)) {
             FluidTank fullTank = new FluidTank(tank.getCapacity());
             FluidStack full = fluid.copy(); full.amount = tank.getCapacity();
             fullTank.setFluid(full);
-            return FluidContainerHelper.canFill(item, fullTank, tank.getCapacity()) || FillingRecipes.canFill(item, fullTank);
+            return FillingRecipes.transportPlan(item, fullTank, tank.getCapacity()) != null;
         }
         if (processingTicks >= 0) return true;
         targetTransport = true;
@@ -94,66 +101,63 @@ public final class FluidSpoutTileEntity extends FluidTankTileEntity implements T
 
     private void startProcessing() {
         processingTicks = PROCESSING_TIME;
+        if (targetTransport) transportRollSeed = ThreadLocalRandom.current().nextLong();
         syncProcessing();
         world.playSound(null, pos, SoundEvents.BLOCK_BREWING_STAND_BREW,
                 SoundCategory.BLOCKS, 0.4F, 1.1F);
     }
 
-    private void finishProcessing() {
-        if (targetBlock) {
-            int amount = getBlockFillAmount();
-            if (amount <= 0) return;
-            BlockPos target = pos.down(2);
-            IBlockState state = world.getBlockState(target);
-            IBlockState next;
-            if (state.getBlock() == Blocks.CAULDRON) {
-                if (tank.getFluid() != null && tank.getFluid().getFluid() == FluidRegistry.LAVA) {
-                    Block lavaCauldron = Block.getBlockFromName("farmers_future_delight:lava_cauldron");
-                    if (lavaCauldron == null || lavaCauldron == Blocks.AIR) return;
-                    next = lavaCauldron.getDefaultState();
-                } else {
-                    next = state.withProperty(BlockCauldron.LEVEL, state.getValue(BlockCauldron.LEVEL) + 1);
-                }
-            } else if (state.getBlock() == Blocks.FARMLAND) {
-                next = state.withProperty(BlockFarmland.MOISTURE, state.getValue(BlockFarmland.MOISTURE) + 1);
-            } else return;
-            if (world.setBlockState(target, next, 3)) {
-                tank.drain(amount, true);
-                syncProcessing();
+    private void finishBlockProcessing() {
+        int amount = getBlockFillAmount();
+        if (amount <= 0) return;
+        BlockPos target = pos.down(2);
+        IBlockState state = world.getBlockState(target);
+        IBlockState next;
+        if (state.getBlock() == Blocks.CAULDRON) {
+            if (tank.getFluid() != null && tank.getFluid().getFluid() == FluidRegistry.LAVA) {
+                Block lavaCauldron = Block.getBlockFromName("farmers_future_delight:lava_cauldron");
+                if (lavaCauldron == null || lavaCauldron == Blocks.AIR) return;
+                next = lavaCauldron.getDefaultState();
+            } else {
+                next = state.withProperty(BlockCauldron.LEVEL, state.getValue(BlockCauldron.LEVEL) + 1);
             }
-            return;
+        } else if (state.getBlock() == Blocks.FARMLAND) {
+            next = state.withProperty(BlockFarmland.MOISTURE, state.getValue(BlockFarmland.MOISTURE) + 1);
+        } else return;
+        if (world.setBlockState(target, next, 3)) {
+            tank.drain(amount, true);
+            syncProcessing();
         }
+    }
 
-        if (targetTransport) {
-            TileEntity tile = world.getTileEntity(pos.down(2));
-            if (!(tile instanceof TransportedItemHolder)) return;
-            TransportedItemHolder holder = (TransportedItemHolder) tile;
-            ItemStack original = holder.getTransportedItem();
-            if (original.isEmpty() || targetTransportItem.isEmpty()
-                    || !ItemStack.areItemsEqual(original, targetTransportItem)
-                    || !ItemStack.areItemStackTagsEqual(original, targetTransportItem) || !canFill(original)) return;
-            ItemStack result = fillItem(original);
-            if (result != null) {
-                holder.replaceOneWith(result);
-                com.cogwork.cogworkbridge.content.advancement.AllAdvancements.food(this, result);
-                com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "spout");
-                syncProcessing();
-            }
-            return;
-        }
+    /** False keeps the current operation waiting at the commit point for output space. */
+    private boolean finishTransportProcessing() {
+        TileEntity tile = world.getTileEntity(pos.down(2));
+        if (!(tile instanceof TransportedItemHolder)) return true;
+        TransportedItemHolder holder = (TransportedItemHolder) tile;
+        ItemStack original = holder.getTransportedItem();
+        if (original.isEmpty() || targetTransportItem.isEmpty()
+                || !ItemStack.areItemsEqual(original, targetTransportItem)
+                || !ItemStack.areItemStackTagsEqual(original, targetTransportItem)) return true;
+
+        IFluidHandler source = getFluidHandler();
+        FillingRecipes.Plan plan = FillingRecipes.transportPlan(original, source, tank.getCapacity());
+        if (plan == null) return true;
+        // A blocked slot must not reroll weighted assembly products while waiting.
+        ItemStack result = plan.result(new Random(transportRollSeed));
+        if (result.isEmpty()) return true;
+        boolean reuseInput = plan.reuseInput();
+        if (reuseInput && !holder.canReturnInput(result)) return false;
+        if (!plan.drain(source)) return true;
+        holder.processOne(result, reuseInput);
+        com.cogwork.cogworkbridge.content.advancement.AllAdvancements.food(this, result);
+        com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "spout");
+        syncProcessing();
+        return true;
     }
 
     private boolean canFill(ItemStack stack) {
-        return !stack.isEmpty() && (FillingRecipes.canFill(stack, getFluidHandler())
-                || FillingRecipes.containerAllowed(stack, getFluidHandler()));
-    }
-
-    @Nullable private ItemStack fillItem(ItemStack stack) {
-        if (FillingRecipes.canFill(stack, getFluidHandler())) {
-            ItemStack result = FillingRecipes.fill(stack, getFluidHandler());
-            return result.isEmpty() ? null : result;
-        }
-        return FillingRecipes.containerAllowed(stack, getFluidHandler()) ? FluidContainerHelper.fill(stack, getFluidHandler(), tank.getCapacity()) : null;
+        return FillingRecipes.transportPlan(stack, getFluidHandler(), tank.getCapacity()) != null;
     }
 
     public boolean canInteractWithContainer(ItemStack stack) {
@@ -220,6 +224,7 @@ public final class FluidSpoutTileEntity extends FluidTankTileEntity implements T
         tag.setInteger("ProcessingTicks", processingTicks);
         tag.setBoolean("ProcessingBlock", targetBlock);
         tag.setBoolean("ProcessingTransport", targetTransport);
+        if (targetTransport) tag.setLong("ProcessingTransportRollSeed", transportRollSeed);
         if (!targetTransportItem.isEmpty())
             tag.setTag("ProcessingTransportItem", targetTransportItem.writeToNBT(new NBTTagCompound()));
         return tag;
@@ -231,6 +236,8 @@ public final class FluidSpoutTileEntity extends FluidTankTileEntity implements T
                 ? Math.max(-1, Math.min(PROCESSING_TIME, tag.getInteger("ProcessingTicks"))) : -1;
         targetBlock = tag.getBoolean("ProcessingBlock");
         targetTransport = tag.getBoolean("ProcessingTransport");
+        transportRollSeed = tag.hasKey("ProcessingTransportRollSeed", 4) ? tag.getLong("ProcessingTransportRollSeed")
+                : targetTransport ? ThreadLocalRandom.current().nextLong() : 0L;
         targetTransportItem = tag.hasKey("ProcessingTransportItem", 10)
                 ? new ItemStack(tag.getCompoundTag("ProcessingTransportItem")) : ItemStack.EMPTY;
     }

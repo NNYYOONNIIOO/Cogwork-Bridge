@@ -1,51 +1,63 @@
 package com.cogwork.cogworkbridge.content.kinetics.crusher;
 
+import com.cogwork.cogworkbridge.content.processing.RecipeControl;
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.Output;
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.Recipe;
 import com.cogwork.cogworkbridge.util.MoreCollectors;
 import com.google.common.collect.ImmutableList;
-import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
-import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+
+import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
 /** Available 1.12 inputs from the upstream crushing recipes. */
 public final class CrushingRecipes {
     private CrushingRecipes() { }
-    private static com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.Recipe find(ItemStack input) {
-        UpstreamProcessingRecipes.Recipe recipe = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("crushing", input);
+    @Nullable
+    static Recipe find(ItemStack input) {
+        if (input.isEmpty()) return null;
+        Recipe recipe = UpstreamProcessingRecipes.find("crushing", input);
         if (recipe != null) return recipe;
-        recipe = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("milling", input);
-        return recipe != null && RecipeControl.allowed(new RecipeControl.View("crushing", recipe.id(), ImmutableList.of(recipe.inputs()),
-                ImmutableList.of(), recipe.outputs().stream().map(com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.Output::stack).collect(MoreCollectors.toUnmodifiableList()), ImmutableList.of(), null)) ? recipe : null;
+        recipe = UpstreamProcessingRecipes.find("milling", input);
+        if (recipe != null && RecipeControl.allowed(new RecipeControl.View("crushing", recipe.id(), ImmutableList.of(recipe.inputs()),
+                ImmutableList.of(), recipe.outputs().stream().map(Output::stack).collect(MoreCollectors.toUnmodifiableList()), ImmutableList.of(), null))) return recipe;
+        if (input.getItem() != Item.getItemFromBlock(Blocks.GRAVEL)) return null;
+        List<Output> outputs = ImmutableList.of(new Output(new ItemStack(Blocks.SAND), 1F),
+                new Output(new ItemStack(Items.FLINT), .10F), new Output(new ItemStack(Items.CLAY_BALL), .05F));
+        List<ItemStack> inputs = ImmutableList.of(input.copy());
+        RecipeControl.View view = new RecipeControl.View("crushing", "", ImmutableList.of(inputs), ImmutableList.of(),
+                outputs.stream().map(Output::stack).collect(MoreCollectors.toUnmodifiableList()), ImmutableList.of(), null);
+        return RecipeControl.allowed(view) ? new Recipe("crushing", inputs, ImmutableList.of(), outputs, 250, false, null) : null;
     }
-    public static boolean accepts(ItemStack input) { return !input.isEmpty() && (find(input) != null || input.getItem() == Item.getItemFromBlock(Blocks.GRAVEL) && RecipeControl.allowed(new RecipeControl.View("crushing", "",
-            ImmutableList.of(ImmutableList.of(input)), ImmutableList.of(), ImmutableList.of(new ItemStack(Blocks.SAND), new ItemStack(Items.FLINT), new ItemStack(Items.CLAY_BALL)), ImmutableList.of(), null))); }
+
+    public static boolean accepts(ItemStack input) { return find(input) != null; }
+
     public static int duration(ItemStack input) {
-        UpstreamProcessingRecipes.Recipe recipe = find(input);
+        Recipe recipe = find(input);
         return recipe == null ? 250 : recipe.duration();
     }
-    public static List<ItemStack> possible(ItemStack input) {
-        UpstreamProcessingRecipes.Recipe recipe = find(input);
-        if (recipe != null) {
-            List<ItemStack> outputs = new ArrayList<>();
-            for (UpstreamProcessingRecipes.Output output : recipe.outputs()) outputs.add(output.stack().copy());
-            return outputs;
-        }
-        return accepts(input) ? java.util.Arrays.asList(new ItemStack(Blocks.SAND), new ItemStack(Items.FLINT), new ItemStack(Items.CLAY_BALL)) : java.util.Collections.emptyList();
+
+    static List<ItemStack> possibleProducts(Recipe recipe) {
+        List<ItemStack> outputs = new ArrayList<>();
+        for (Output output : recipe.outputs()) outputs.add(output.stack().copy());
+        return outputs;
     }
+
+    public static List<ItemStack> possible(ItemStack input) {
+        Recipe recipe = find(input);
+        return recipe == null ? Collections.emptyList() : possibleProducts(recipe);
+    }
+
     public static List<ItemStack> results(ItemStack input, Random random) {
-        List<ItemStack> results = new ArrayList<>();
-        if (!accepts(input)) return results;
-        UpstreamProcessingRecipes.Recipe recipe = find(input);
-        if (recipe != null) return recipe.roll(random);
-        results.add(new ItemStack(Blocks.SAND));
-        if (random.nextFloat() < .10F) results.add(new ItemStack(Items.FLINT));
-        if (random.nextFloat() < .05F) results.add(new ItemStack(Items.CLAY_BALL));
-        return results;
+        Recipe recipe = find(input);
+        return recipe == null ? Collections.emptyList() : recipe.roll(random);
     }
 }

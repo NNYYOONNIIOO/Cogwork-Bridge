@@ -28,6 +28,8 @@ import net.minecraftforge.items.ItemStackHandler;
 
 import javax.annotation.Nullable;
 import java.util.Collections;
+import java.util.List;
+import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 
 /** The presented stack and processing outputs share the upstream depot's nine item slots. */
 public final class DepotTileEntity extends CogworkTileEntity implements TransportedItemHolder, IItemHandler, FanProcessingHolder {
@@ -60,25 +62,64 @@ public final class DepotTileEntity extends CogworkTileEntity implements Transpor
         changed();
     }
 
+    @Override public boolean canReturnInput(List<ItemStack> results) {
+        return !presented.isEmpty() && planOutput(results, 0, RecipeControl.oneUnit(presented)) != null;
+    }
+
+    @Override public void processOne(List<ItemStack> results, boolean reuseInput) {
+        if (!reuseInput) {
+            replaceOneWith(results);
+            return;
+        }
+        if (presented.isEmpty()) return;
+        ItemStackHandler planned = planOutput(results, 0, RecipeControl.oneUnit(presented));
+        if (planned == null) return;
+        presented.shrink(1);
+        fanProgress.reset();
+        commitOutput(planned);
+    }
+
+    private ItemStackHandler planOutput(List<ItemStack> results, int from, ItemStack returned) {
+        ItemStackHandler planned = new ItemStackHandler(output.getSlots());
+        for (int i = 0; i < output.getSlots(); i++) planned.setStackInSlot(i, output.getStackInSlot(i).copy());
+        for (int i = from; i < results.size(); i++) {
+            if (!ItemHandlerHelper.insertItemStacked(planned, results.get(i).copy(), false).isEmpty()) return null;
+        }
+        return ItemHandlerHelper.insertItemStacked(planned, returned.copy(), false).isEmpty() ? planned : null;
+    }
+
+    private void commitOutput(ItemStackHandler planned) {
+        for (int i = 0; i < output.getSlots(); i++) {
+            ItemStack stack = planned.getStackInSlot(i);
+            if (!ItemStack.areItemStacksEqual(output.getStackInSlot(i), stack)) output.setStackInSlot(i, stack);
+        }
+        changed();
+    }
+
     @Override public void applyFanProcessing(EncasedFanTileEntity.Medium medium, net.minecraft.util.math.BlockPos fanPos) {
         if (world == null || world.isRemote || presented.isEmpty()) return;
         if (!fanProgress.tick(medium, presented, world.getTotalWorldTime())) {
             if (world.getTotalWorldTime() % 20L == 0L) markDirty();
             return;
         }
-        ItemStackHandler capacity = new ItemStackHandler(output.getSlots() + 1);
-        for (int i = 0; i < output.getSlots(); i++) capacity.setStackInSlot(i, output.getStackInSlot(i).copy());
-        for (ItemStack possible : FanItemProcessing.possible(medium, presented))
-            if (!ItemHandlerHelper.insertItemStacked(capacity, possible, false).isEmpty()) return;
-        java.util.List<ItemStack> results = FanItemProcessing.results(medium, presented, world.rand);
-        ItemStackHandler planned = new ItemStackHandler(output.getSlots());
-        for (int i = 0; i < output.getSlots(); i++) planned.setStackInSlot(i, output.getStackInSlot(i).copy());
-        for (int i = 1; i < results.size(); i++)
-            if (!ItemHandlerHelper.insertItemStacked(planned, results.get(i), false).isEmpty()) return;
-        presented = results.isEmpty() ? ItemStack.EMPTY : results.get(0);
-        for (int i = 0; i < output.getSlots(); i++) output.setStackInSlot(i, planned.getStackInSlot(i).copy());
+        List<ItemStack> possible = FanItemProcessing.possible(medium, presented);
+        boolean reuseInput = FanItemProcessing.reusesInput(medium, presented);
+        ItemStack returned = reuseInput ? presented : ItemStack.EMPTY;
+        if (reuseInput) {
+            // Include the entire batch of reusable inputs in the capacity check before rolling.
+            if (planOutput(possible, 0, returned) == null) return;
+        } else {
+            ItemStackHandler capacity = new ItemStackHandler(output.getSlots() + 1);
+            for (int i = 0; i < output.getSlots(); i++) capacity.setStackInSlot(i, output.getStackInSlot(i).copy());
+            for (ItemStack output : possible)
+                if (!ItemHandlerHelper.insertItemStacked(capacity, output, false).isEmpty()) return;
+        }
+        List<ItemStack> results = FanItemProcessing.results(medium, presented, world.rand);
+        ItemStackHandler planned = planOutput(results, reuseInput ? 0 : 1, returned);
+        if (planned == null) return;
+        presented = reuseInput || results.isEmpty() ? ItemStack.EMPTY : results.get(0);
         fanProgress.reset();
-        changed();
+        commitOutput(planned);
         com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, fanPos, "fan_processing");
     }
 

@@ -13,6 +13,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.fluids.FluidStack;
@@ -28,9 +29,12 @@ import javax.annotation.Nullable;
 
 public final class ItemDrainTileEntity extends FluidTankTileEntity {
     private static final int PROCESSING_TIME = 20;
+    private static final int DRAIN_TICK = 5;
     private static final float MOVEMENT_PER_TICK = 1.0F / 8.0F;
 
     private ItemStack heldItem = ItemStack.EMPTY;
+    // One scripted container plus one returned input; both must leave before accepting another batch.
+    private ItemStack pendingOutput = ItemStack.EMPTY;
     private EnumFacing travelDirection = EnumFacing.SOUTH;
     private float itemPosition;
     private float previousItemPosition;
@@ -50,7 +54,7 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
     };
 
     public ItemDrainTileEntity() {
-        tank.setCapacity(1500);
+        tank.setCapacity(DrainProcessingRecipes.CAPACITY);
         for (EnumFacing side : EnumFacing.HORIZONTALS) itemHandlers[side.getIndex()] = new ItemPort(side);
     }
 
@@ -63,36 +67,21 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
             return;
         }
         if (processingTicks > 0) {
-            if (!world.isRemote) {
-                FluidStack fluid = fluidIn(heldItem);
-                if (processingTicks >= 5 && fluid == null) {
-                    processingTicks = 0;
-                    syncItem();
-                    return;
-                }
-                if (processingTicks > 5 && tank.fill(fluid, false) != fluid.amount) {
-                    processingTicks = PROCESSING_TIME;
-                    return;
-                }
-                if (processingTicks == 5) {
-                    ItemStack result = DrainProcessingRecipes.empty(heldItem, getFluidHandler(), fluid);
-                    if (result != null) {
-                        heldItem = result;
-                        com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "drain");
-                    }
-                    else processingTicks = 0;
-                    syncItem();
-                }
-                markDirty();
+            if (processingTicks == DRAIN_TICK) {
+                // The client waits for the server's commit or cancellation packet.
+                if (!world.isRemote) finishProcessing();
+                return;
             }
-            if (processingTicks > 0) processingTicks--;
+            processingTicks--;
+            if (!world.isRemote) markDirty();
             return;
         }
 
         itemPosition = Math.min(1.0F, itemPosition + MOVEMENT_PER_TICK);
         if (!world.isRemote) {
             markDirty();
-            if (previousItemPosition < 0.5F && itemPosition >= 0.5F && fluidIn(heldItem) != null) {
+            if (previousItemPosition < 0.5F && itemPosition >= 0.5F && heldItem.getCount() == 1
+                    && DrainProcessingRecipes.preview(heldItem) != null) {
                 itemPosition = 0.5F;
                 processingTicks = PROCESSING_TIME;
                 syncItem();
@@ -100,6 +89,39 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
                 exportItem();
             }
         }
+    }
+
+    private void finishProcessing() {
+        ItemDrainRecipes.Result plan = heldItem.getCount() == 1 ? DrainProcessingRecipes.preview(heldItem) : null;
+        if (plan == null) {
+            processingTicks = 0;
+            syncItem();
+            return;
+        }
+        FluidStack fluid = plan.fluid();
+        if (!pendingOutput.isEmpty() || tank.fill(fluid, false) != fluid.amount) return;
+        ItemStack input = heldItem;
+        ItemStack container = plan.container();
+        ItemStack returned = ItemStack.EMPTY;
+        if (plan.reuseInput()) {
+            returned = input.copy();
+            returned.setCount(1);
+        }
+        // Ordinary drain recipes already have room for their single output in the held slot.
+        if (plan.reuseInput() && !canExportOutputs(container, returned)) return;
+
+        // Publish the batch and advance past the commit tick before the tank's change callback.
+        heldItem = container.isEmpty() ? returned : container;
+        pendingOutput = container.isEmpty() ? ItemStack.EMPTY : returned;
+        processingTicks = DRAIN_TICK - 1;
+        if (tank.fill(fluid, true) != fluid.amount) {
+            heldItem = input;
+            pendingOutput = ItemStack.EMPTY;
+            processingTicks = DRAIN_TICK;
+            return;
+        }
+        syncItem();
+        com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "drain");
     }
 
     public ItemStack getHeldItemStack() { return heldItem; }
@@ -111,12 +133,13 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
     public boolean tryDrainHeldItem(EntityPlayer player, EnumHand hand) {
         if (world == null || world.isRemote) return false;
         ItemStack held = player.getHeldItem(hand);
-        FluidStack fluid = fluidIn(held);
-        if (fluid == null || tank.fill(fluid, false) != fluid.amount) return false;
-        ItemStack result = DrainProcessingRecipes.empty(held, getFluidHandler(), fluid);
-        if (result == null) return false;
+        ItemDrainRecipes.Result plan = DrainProcessingRecipes.previewHeld(held);
+        if (plan == null) return false;
+        FluidStack fluid = plan.fluid();
+        IFluidHandler handler = getFluidHandler();
+        if (handler.fill(fluid, false) != fluid.amount || handler.fill(fluid, true) != fluid.amount) return false;
         if (!player.capabilities.isCreativeMode) {
-            ItemStack returned = result;
+            ItemStack returned = plan.container().copy();
             if (held.getCount() == 1) player.setHeldItem(hand, returned);
             else {
                 held.shrink(1);
@@ -128,10 +151,9 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
 
     public boolean takeHeldItem(EntityPlayer player) {
         if (heldItem.isEmpty()) return false;
-        ItemHandlerHelper.giveItemToPlayer(player, heldItem);
-        heldItem = ItemStack.EMPTY;
-        processingTicks = 0;
-        syncItem();
+        ItemStack taken = heldItem;
+        setOutputRemainder(ItemStack.EMPTY);
+        ItemHandlerHelper.giveItemToPlayer(player, taken);
         return true;
     }
 
@@ -146,28 +168,43 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
     }
 
     public void dropHeldItem() {
-        if (world == null || world.isRemote || heldItem.isEmpty()) return;
-        World localCandidate = world;
-        if (localCandidate instanceof ContraptionWorld) {
-            ContraptionWorld local = (ContraptionWorld) localCandidate;
-            local.spawnCapturedDrop(pos, heldItem);
+        if (world == null || world.isRemote) return;
+        ItemStack held = heldItem;
+        ItemStack queued = pendingOutput;
+        heldItem = pendingOutput = ItemStack.EMPTY;
+        dropItem(held);
+        dropItem(queued);
+    }
+
+    @Override public void prepareForContraptionRemoval(ContraptionWorld localWorld) {
+        super.prepareForContraptionRemoval(localWorld);
+        // Bearing removal already collects the visible held stack, but not the second output.
+        if (localWorld != null && !localWorld.isRemote && !pendingOutput.isEmpty()) {
+            ItemStack queued = pendingOutput;
+            pendingOutput = ItemStack.EMPTY;
+            localWorld.spawnCapturedDrop(pos, queued);
+        }
+    }
+
+    private void dropItem(ItemStack stack) {
+        if (stack.isEmpty()) return;
+        if (world instanceof ContraptionWorld) {
+            ((ContraptionWorld) world).spawnCapturedDrop(pos, stack);
+        } else if (world instanceof FakeWorld) {
+            EntityMovingWorld entity = ((FakeWorld) world).getMobileChunk().getEntityMovingWorld();
+            if (entity instanceof BearingContraptionEntity) {
+                ((BearingContraptionEntity) entity).spawnDrop(pos, java.util.Collections.singletonList(stack));
+            }
         } else {
-            World fakeCandidate = world;
-            EntityMovingWorld entityCandidate;
-            if (fakeCandidate instanceof FakeWorld
-                && (entityCandidate = ((FakeWorld) fakeCandidate).getMobileChunk().getEntityMovingWorld()) instanceof BearingContraptionEntity) {
-                    BearingContraptionEntity entity = (BearingContraptionEntity) entityCandidate;
-            entity.spawnDrop(pos, java.util.Collections.singletonList(heldItem));
-        } else if (!(world instanceof FakeWorld)) {
-            net.minecraft.inventory.InventoryHelper.spawnItemStack(world, pos.getX(), pos.getY(), pos.getZ(), heldItem);
+            net.minecraft.inventory.InventoryHelper.spawnItemStack(world, pos.getX(), pos.getY(), pos.getZ(), stack);
         }
-        }
-        heldItem = ItemStack.EMPTY;
     }
 
     private ItemStack insert(ItemStack stack, EnumFacing direction, float position, boolean simulate) {
-        if (!heldItem.isEmpty() || stack.isEmpty()) return stack;
-        int accepted = fluidIn(stack) == null ? Math.min(stack.getCount(), stack.getMaxStackSize()) : 1;
+        if (!heldItem.isEmpty() || !pendingOutput.isEmpty() || stack.isEmpty()) return stack;
+        ItemStack unit = stack.copy();
+        unit.setCount(1);
+        int accepted = DrainProcessingRecipes.preview(unit) == null ? Math.min(stack.getCount(), stack.getMaxStackSize()) : 1;
         ItemStack remainder = stack.copy();
         remainder.shrink(accepted);
         if (!simulate) {
@@ -181,33 +218,51 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
         return remainder;
     }
 
-    private void exportItem() {
-        if (!world.isBlockLoaded(pos.offset(travelDirection))) return;
-        TileEntity target = world.getTileEntity(pos.offset(travelDirection));
+    private boolean canExportOutputs(ItemStack container, ItemStack returned) {
+        if (container.isEmpty() && returned.isEmpty()) return true;
+        BlockPos targetPos = pos.offset(travelDirection);
+        if (!world.isBlockLoaded(targetPos)) return false;
+        TileEntity target = world.getTileEntity(targetPos);
+        // A belt or single-slot target may accept the two stacks in separate transfers.
+        return canExport(container, target, targetPos) && canExport(returned, target, targetPos);
+    }
+
+    private boolean canExport(ItemStack stack, @Nullable TileEntity target, BlockPos targetPos) {
+        if (stack.isEmpty()) return true;
+        ItemStack remainder = insertIntoTarget(target, stack, true);
+        return remainder == null ? canEjectAt(targetPos) : remainder.getCount() < stack.getCount();
+    }
+
+    @Nullable private ItemStack insertIntoTarget(@Nullable TileEntity target, ItemStack stack, boolean simulate) {
         if (target instanceof BeltTileEntity) {
-            BeltTileEntity belt = (BeltTileEntity) target;
-            int previousCount = heldItem.getCount();
-            ItemStack remainder = belt.insertFrom(travelDirection, heldItem, false);
-            if (remainder.getCount() != previousCount) {
-                heldItem = remainder;
-                syncItem();
-            }
-            return;
+            return ((BeltTileEntity) target).insertFrom(travelDirection, stack.copy(), simulate);
         }
         IItemHandler handler = target == null ? null : target.getCapability(
                 CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, travelDirection.getOpposite());
-        if (handler != null) {
-            int previousCount = heldItem.getCount();
-            ItemStack remainder = ItemHandlerHelper.insertItem(handler, heldItem, false);
-            if (remainder.getCount() != previousCount) {
-                if (target instanceof ItemDrainTileEntity) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "chained_drain");
-                heldItem = remainder;
-                syncItem();
+        return handler == null ? null : ItemHandlerHelper.insertItem(handler, stack.copy(), simulate);
+    }
+
+    private boolean canEjectAt(BlockPos targetPos) {
+        return !world.getBlockState(targetPos).isSideSolid(world, targetPos, travelDirection.getOpposite())
+                && (!(world instanceof FakeWorld)
+                    || ((FakeWorld) world).getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity);
+    }
+
+    private void exportItem() {
+        BlockPos targetPos = pos.offset(travelDirection);
+        if (!world.isBlockLoaded(targetPos)) return;
+        TileEntity target = world.getTileEntity(targetPos);
+        ItemStack remainder = insertIntoTarget(target, heldItem, false);
+        if (remainder != null) {
+            if (remainder.getCount() < heldItem.getCount()) {
+                setOutputRemainder(remainder);
+                if (target instanceof ItemDrainTileEntity) {
+                    com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "chained_drain");
+                }
             }
             return;
         }
-        if (world.getBlockState(pos.offset(travelDirection)).isSideSolid(
-                world, pos.offset(travelDirection), travelDirection.getOpposite())) return;
+        if (!canEjectAt(targetPos)) return;
         Vec3d position = new Vec3d(pos.getX() + 0.5D + travelDirection.getXOffset() * 0.75D,
                 pos.getY() + 0.875D, pos.getZ() + 0.5D + travelDirection.getZOffset() * 0.75D);
         Vec3d motion = new Vec3d(travelDirection.getXOffset() * MOVEMENT_PER_TICK, 0.125D,
@@ -225,20 +280,30 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
                     .add(entity.localFacingVectorToWorld(EnumFacing.UP).scale(0.125D));
             destination = fake.getParentWorld();
         }
-        EntityItem item = new EntityItem(destination, position.x, position.y, position.z, heldItem);
+        EntityItem item = new EntityItem(destination, position.x, position.y, position.z, heldItem.copy());
         item.motionX = motion.x;
         item.motionY = motion.y;
         item.motionZ = motion.z;
         item.setDefaultPickupDelay();
-        if (destination.spawnEntity(item)) {
-            heldItem = ItemStack.EMPTY;
-            syncItem();
-        }
+        if (destination.spawnEntity(item)) setOutputRemainder(ItemStack.EMPTY);
     }
 
-    @Nullable
-    private static FluidStack fluidIn(ItemStack stack) {
-        return DrainProcessingRecipes.contents(stack);
+    private void setOutputRemainder(ItemStack remainder) {
+        heldItem = remainder;
+        if (heldItem.isEmpty()) {
+            processingTicks = 0;
+            promotePendingOutput();
+        }
+        syncItem();
+    }
+
+    private void promotePendingOutput() {
+        if (!heldItem.isEmpty() || pendingOutput.isEmpty()) return;
+        heldItem = pendingOutput;
+        pendingOutput = ItemStack.EMPTY;
+        // Start on the output half, so a reusable item cannot be processed again on this drain.
+        itemPosition = previousItemPosition = 0.5F;
+        processingTicks = 0;
     }
 
     private void syncItem() {
@@ -271,6 +336,9 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {
         super.writeToNBT(tag);
         if (!heldItem.isEmpty()) tag.setTag("HeldItem", heldItem.writeToNBT(new NBTTagCompound()));
+        else tag.removeTag("HeldItem");
+        if (!pendingOutput.isEmpty()) tag.setTag("PendingOutput", pendingOutput.writeToNBT(new NBTTagCompound()));
+        else tag.removeTag("PendingOutput");
         tag.setByte("ItemDirection", (byte) travelDirection.getIndex());
         tag.setFloat("ItemPosition", itemPosition);
         tag.setInteger("ProcessingTicks", processingTicks);
@@ -280,10 +348,12 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
     @Override public void readFromNBT(NBTTagCompound tag) {
         super.readFromNBT(tag);
         heldItem = tag.hasKey("HeldItem", 10) ? new ItemStack(tag.getCompoundTag("HeldItem")) : ItemStack.EMPTY;
+        pendingOutput = tag.hasKey("PendingOutput", 10) ? new ItemStack(tag.getCompoundTag("PendingOutput")) : ItemStack.EMPTY;
         travelDirection = EnumFacing.byIndex(tag.getByte("ItemDirection"));
         if (travelDirection.getAxis().isVertical()) travelDirection = EnumFacing.SOUTH;
         itemPosition = previousItemPosition = Math.max(0.0F, Math.min(1.0F, tag.getFloat("ItemPosition")));
         processingTicks = Math.max(0, Math.min(PROCESSING_TIME, tag.getInteger("ProcessingTicks")));
+        promotePendingOutput();
     }
 
     private final class ItemPort implements IItemHandler {
@@ -300,8 +370,7 @@ public final class ItemDrainTileEntity extends FluidTankTileEntity {
             extracted.setCount(Math.min(amount, heldItem.getCount()));
             if (!simulate) {
                 heldItem.shrink(extracted.getCount());
-                if (heldItem.isEmpty()) processingTicks = 0;
-                syncItem();
+                setOutputRemainder(heldItem);
             }
             return extracted;
         }

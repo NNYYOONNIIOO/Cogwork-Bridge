@@ -31,6 +31,22 @@
 
 只有安装思索的客户端才需要 MixinBooter。`libs/` 是构建依赖目录，不是整包安装清单，不要把整个目录复制到 `mods/`。
 
+### CraftTweaker：保留配方输入
+
+在脚本的物品输入后加 `.reuse()`，就能让机器检查这份物品但不消耗它。没有标记的其他物品和流体照常消耗；JEI 会按槽位标注「催化剂（保留，不消耗）」或「加工时消耗」。
+
+```zenscript
+import mods.cogworkbridge.Recipes;
+
+Recipes.addBasin("mixing", "example/liquid_catalyst",
+    [<minecraft:stick>.reuse(), <minecraft:flint>],
+    [<liquid:water> * 1000], null, <liquid:lava> * 1000, 2);
+```
+
+这条超热搅拌配方保留木棍，消耗燧石和 1000 mB 水，只产出 1000 mB 熔岩。也支持压实、压片、研磨/粉碎、锯切、风扇加工、砂纸、注液/排液、机械合成、部署及脚本序列组装。盆和手持槽就地保留催化剂；有独立物品输出的机器可以把原样物品随产物返还。序列组装只在第一步返还原始基底，不返还后续半成品。`item_application` 会替换世界中的目标方块，只能标记手持物；原有的 `keepHeld` 仍可使用。
+
+涉及数量或任选条件时，把 `.reuse()` 放在整个输入表达式末尾，例如 `((<minecraft:stick> | <minecraft:blaze_rod>) * 2).reuse()`。一个槽不能混用会消耗和不消耗的备选项；不支持叠加 `.transformDamage()` 等其他物品变换。
+
 ### 从源码构建
 
 也可以在 [GitHub Actions](https://github.com/NNYYOONNIIOO/Cogwork-Bridge/actions/workflows/forge-build.yml) 打开一次成功的运行，在 **Artifacts** 中下载 `cogworkbridge-forge-*`。解压后取其中的 JAR 放入 `mods/`；同时提供 `SHA256SUMS.txt`，产物保留 30 天。推送到 `Forge` 或以 `Forge` 为目标的 Pull Request 只有在构建相关文件变动时才会自动构建；仅改 README 等说明文档不会触发。也可以手动选择 **Run workflow**。
@@ -58,6 +74,14 @@ On **both sides**, put `cogworkbridge-forge-0.1.0-alpha.jar`, **Farmer's Future 
 
 - **Tutorials:** The normal build includes the adapter. Install [Forge Ponder `0.3.7-beta-forge.1`](libs/ponder_legacy-0.3.7-beta-forge.1.jar) and **MixinBooter 10.7** on the client only. Do not use Ponder Legacy `1.7.1` for Cleanroom or the older `1.3.0-alpha.1`. Cleanroom-dependent subprocess recording is unavailable in the Forge Ponder build.
 - **Other optional mods:** JEI **4.24.0.1040** for recipe browsing, Just Enough Characters **1.12.0-3.7.4** for pinyin search in the Cogwork creative tab, and [CraftTweaker **4.1.20.699**](libs/CraftTweaker2-1.12-4.1.20.699.jar) for scripting. JEI and Just Enough Characters are client mods for these integrations; use matching CraftTweaker scripts on both sides in multiplayer.
+
+### CraftTweaker: reusable inputs
+
+Append `.reuse()` to an item input to require it without consuming it. The superheated mixer script above keeps the stick, spends the flint and 1,000 mB of water, and outputs only 1,000 mB of lava. JEI shows consumption per slot.
+
+This also works for compacting, pressing, milling/crushing, cutting, fan processing, polishing, filling/emptying, mechanical crafting, deploying, and scripted sequenced assembly. Basins and held slots keep the item in place; machines with a separate output may return it unchanged alongside the products. Sequenced assembly only returns the starting item on the first step, not the transitional item on subsequent steps. For `item_application`, only the held ingredient can be reused; the world block must be replaced. Existing `keepHeld` arguments still work.
+
+Apply `.reuse()` to the entire expression when using alternatives or a count, e.g. `((<minecraft:stick> | <minecraft:blaze_rod>) * 2).reuse()`. Mixing consumed and retained alternatives in one slot or combining `.reuse()` with other transformers such as `.transformDamage()` is not supported.
 
 ### Build
 

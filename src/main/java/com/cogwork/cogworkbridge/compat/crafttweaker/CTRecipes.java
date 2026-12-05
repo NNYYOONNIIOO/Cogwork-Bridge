@@ -43,7 +43,7 @@ public final class CTRecipes {
     static ItemStack output(IIngredient stack) {
         require(stack != null, "Output must not be null");
         require(stack.getAmount() > 0, "Output amount must be positive");
-        require(!stack.hasTransformers() && !stack.hasNewTransformers(), "Output transformers are unsupported");
+        require(!CTIngredientReuse.isReusable(stack), ".reuse() is for recipe inputs, not outputs");
         if (stack instanceof IItemStack) {
             IItemStack item = (IItemStack) stack;
             ItemStack result = CraftTweakerMC.getItemStack(item).copy();
@@ -68,8 +68,8 @@ public final class CTRecipes {
     }
     static List<ItemStack> ingredient(IIngredient ingredient, boolean unit) {
         require(ingredient != null, "Ingredient must not be null");
-        require(ingredient.getAmount() > 0 && (!unit || ingredient.getAmount() == 1), "This slot consumes exactly one item; use amount 1");
-        require(!ingredient.hasTransformers() && !ingredient.hasNewTransformers(), "Ingredient transformers are unsupported; use an explicit output or keepHeld");
+        require(ingredient.getAmount() > 0 && (!unit || ingredient.getAmount() == 1), unit ? "This slot requires exactly one item; use amount 1" : "Ingredient amount must be positive");
+        boolean reusable = CTIngredientReuse.isReusable(ingredient);
         List<IItemStack> examples = ingredient.getItems();
         require(examples != null && !examples.isEmpty(), "Ingredient needs at least one registered item for JEI");
         List<ItemStack> items = new ArrayList<>();
@@ -81,7 +81,7 @@ public final class CTRecipes {
         return new RecipeControl.Choices(items, stack -> {
             ItemStack candidate = stack.copy(); candidate.setCount(Math.max(stack.getCount(), ingredient.getAmount()));
             return ingredient.matches(CraftTweakerMC.getIItemStack(candidate));
-        });
+        }, reusable);
     }
     static Predicate<ItemStack> selector(IIngredient ingredient) {
         require(ingredient != null, "Removal ingredient must not be null");
@@ -120,8 +120,11 @@ public final class CTRecipes {
         require(type.equals("deploying") || type.equals("item_application"), "Expected deploying or item_application");
         UpstreamProcessingRecipes.Recipe recipe = new UpstreamProcessingRecipes.Recipe(type, ingredient(input, true), ingredient(held, true),
                 Collections.singletonList(new UpstreamProcessingRecipes.Output(output(output), 1)), 100, keepHeld, null, RecipeControl.id(name), null);
-        if (type.equals("item_application")) require(recipe.outputs().get(0).stack().getItem() instanceof net.minecraft.item.ItemBlock
-                && recipe.outputs().get(0).stack().getCount() == 1, "World item application must output one block");
+        if (type.equals("item_application")) {
+            require(!recipe.reuseInput(), "item_application replaces a world block; use .reuse() on the held item or use deploying for transported inputs");
+            require(recipe.outputs().get(0).stack().getItem() instanceof net.minecraft.item.ItemBlock
+                    && recipe.outputs().get(0).stack().getCount() == 1, "World item application must output one block");
+        }
         change("add " + type + " " + recipe.id(), () -> UpstreamProcessingRecipes.add(recipe));
     }
     @ZenMethod public static void addFilling(String name, IIngredient output, IIngredient input, ILiquidStack fluid) {

@@ -6,6 +6,7 @@ import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 
 import com.cogwork.cogworkbridge.registry.AllItems;
 import com.cogwork.cogworkbridge.registry.ModCreativeTab;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
@@ -23,6 +24,10 @@ import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.minecraftforge.items.ItemHandlerHelper;
+import net.minecraftforge.items.ItemStackHandler;
+
+import javax.annotation.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -68,10 +73,25 @@ public final class SandPaperItem extends Item {
         if (input != null && result != null) RECIPES.put(input, result);
     }
 
+    @Nullable
+    private static UpstreamProcessingRecipes.Recipe polishingRecipe(ItemStack input) {
+        UpstreamProcessingRecipes.Recipe recipe = UpstreamProcessingRecipes.find("sandpaper_polishing", input);
+        return recipe != null && !recipe.outputs().isEmpty() ? recipe : null;
+    }
+
+    /** True only for the selected registered recipe; the sandpaper tool still wears. */
+    public static boolean reusesInput(ItemStack input) {
+        UpstreamProcessingRecipes.Recipe recipe = polishingRecipe(input);
+        return recipe != null && recipe.reuseInput();
+    }
+
     public static ItemStack polish(ItemStack input) {
+        UpstreamProcessingRecipes.Recipe recipe = polishingRecipe(input);
+        return recipe == null ? polishFallback(input) : recipe.outputs().get(0).stack().copy();
+    }
+
+    private static ItemStack polishFallback(ItemStack input) {
         if (input.isEmpty()) return ItemStack.EMPTY;
-        UpstreamProcessingRecipes.Recipe upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("sandpaper_polishing", input);
-        if (upstream != null && !upstream.outputs().isEmpty()) return upstream.outputs().get(0).stack().copy();
         if (input.getItem() == AllItems.ROSE_QUARTZ) return RecipeControl.fallback("sandpaper_polishing", input, ItemStack.EMPTY, new ItemStack(AllItems.POLISHED_ROSE_QUARTZ));
         Function<ItemStack, ItemStack> recipe = RECIPES.get(input.getItem());
         if (recipe == null) return ItemStack.EMPTY;
@@ -149,9 +169,19 @@ public final class SandPaperItem extends Item {
     @Override public ItemStack onItemUseFinish(ItemStack paper, World world, EntityLivingBase user) {
         if (world.isRemote || !(user instanceof EntityPlayer)) return paper;
         EntityPlayer player = (EntityPlayer) user;
-        ItemStack input = take(paper);
+        ItemStack input = pending(paper);
         if (input.isEmpty()) return paper;
-        ItemStack result = polish(input);
+        UpstreamProcessingRecipes.Recipe recipe = polishingRecipe(input);
+        if (recipe != null && recipe.reuseInput()) {
+            // Do not spend tool durability or lose the reservation if both stacks cannot fit.
+            if (giveTogether(player, input, recipe.outputs().get(0).stack())) {
+                clearPending(paper);
+                paper.damageItem(1, player);
+            }
+            return paper;
+        }
+        clearPending(paper);
+        ItemStack result = recipe == null ? polishFallback(input) : recipe.outputs().get(0).stack().copy();
         if (result.isEmpty()) result = input;
         else paper.damageItem(1, player);
         give(player, result);
@@ -161,23 +191,26 @@ public final class SandPaperItem extends Item {
     @Override public void onPlayerStoppedUsing(ItemStack paper, World world, EntityLivingBase user, int timeLeft) {
         if (!world.isRemote && user instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer) user;
-            give(player, take(paper));
+            returnPending(player, paper);
         }
     }
 
-    @Override public void onUpdate(ItemStack paper, World world, net.minecraft.entity.Entity owner, int slot, boolean selected) {
+    @Override public void onUpdate(ItemStack paper, World world, Entity owner, int slot, boolean selected) {
         if (world.isRemote || pending(paper).isEmpty() || !(owner instanceof EntityPlayer)) return;
         EntityPlayer player = (EntityPlayer) owner;
-        if (!player.isHandActive() || player.getActiveItemStack() != paper) give(player, take(paper));
+        if (!player.isHandActive() || player.getActiveItemStack() != paper) returnPending(player, paper);
     }
 
     @Override public boolean onEntityItemUpdate(EntityItem entity) {
         if (!entity.world.isRemote) {
             ItemStack input = take(entity.getItem());
             if (!input.isEmpty()) {
-                EntityItem returned = new EntityItem(entity.world, entity.posX, entity.posY, entity.posZ, input);
+                EntityItem returned = new EntityItem(entity.world, entity.posX, entity.posY, entity.posZ, input.copy());
                 returned.setDefaultPickupDelay();
-                if (!entity.world.spawnEntity(returned)) store(entity.getItem(), input);
+                ItemStack dropped = returned.getItem();
+                // Restore the reservation only if the actual return entity did not spawn.
+                Entity custom = dropped.getItem().hasCustomEntity(dropped) ? dropped.getItem().createEntity(entity.world, returned, dropped) : null;
+                if (!entity.world.spawnEntity(custom == null ? returned : custom)) store(entity.getItem(), input);
             }
         }
         return false;
@@ -205,12 +238,45 @@ public final class SandPaperItem extends Item {
 
     private static ItemStack take(ItemStack paper) {
         ItemStack input = pending(paper);
+        clearPending(paper);
+        return input;
+    }
+
+    private static void clearPending(ItemStack paper) {
         NBTTagCompound tag = paper.getTagCompound();
         if (tag != null) {
             tag.removeTag(INPUT);
             if (tag.isEmpty()) paper.setTagCompound(null);
         }
-        return input;
+    }
+
+    private static void returnPending(EntityPlayer player, ItemStack paper) {
+        ItemStack input = pending(paper);
+        if (input.isEmpty()) return;
+        if (reusesInput(input)) {
+            // If the inventory is full, keep the exact reserved item on the sandpaper until it fits.
+            if (giveTogether(player, input, ItemStack.EMPTY)) clearPending(paper);
+        } else {
+            clearPending(paper);
+            give(player, input);
+        }
+    }
+
+    private static boolean giveTogether(EntityPlayer player, ItemStack input, ItemStack result) {
+        ItemStackHandler planned = new ItemStackHandler(player.inventory.mainInventory.size());
+        for (int slot = 0; slot < planned.getSlots(); slot++) {
+            planned.setStackInSlot(slot, player.inventory.mainInventory.get(slot).copy());
+        }
+        if (!ItemHandlerHelper.insertItemStacked(planned, input.copy(), false).isEmpty()
+                || !ItemHandlerHelper.insertItemStacked(planned, result.copy(), false).isEmpty()) return false;
+        for (int slot = 0; slot < planned.getSlots(); slot++) {
+            ItemStack next = planned.getStackInSlot(slot);
+            if (!ItemStack.areItemStacksEqual(player.inventory.mainInventory.get(slot), next)) {
+                player.inventory.setInventorySlotContents(slot, next);
+            }
+        }
+        player.inventory.markDirty();
+        return true;
     }
 
     private static void give(EntityPlayer player, ItemStack item) {

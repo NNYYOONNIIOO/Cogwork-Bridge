@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.content.kinetics.crusher;
 
+import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.Recipe;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
@@ -23,6 +24,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.DamageSource;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 public final class CrushingWheelControllerTileEntity extends TileEntity implements ITickable {
@@ -88,29 +91,43 @@ public final class CrushingWheelControllerTileEntity extends TileEntity implemen
     private void tickRecipe() {
         ItemStack input = inventory.getStackInSlot(0);
         if (input.isEmpty()) { recipeProgress = 0; return; }
-        net.minecraftforge.items.ItemStackHandler available = new net.minecraftforge.items.ItemStackHandler(9);
-        for (int i = 0; i < 9; i++) available.setStackInSlot(i, inventory.getStackInSlot(i + 1).copy());
-        if (!CrushingRecipes.accepts(input)) {
-            if (!ItemHandlerHelper.insertItemStacked(available, input.copy(), false).isEmpty()) return;
-            inventory.setStackInSlot(0, ItemStack.EMPTY);
-            for (int i = 0; i < 9; i++) inventory.setStackInSlot(i + 1, available.getStackInSlot(i).copy());
-            recipeProgress = 0;
+        Recipe recipe = CrushingRecipes.find(input);
+        if (recipe == null) {
+            ItemStackHandler planned = planOutputs(Collections.singletonList(input), ItemStack.EMPTY);
+            if (planned != null) finishRecipe(ItemStack.EMPTY, planned);
             return;
         }
-        // Reserve room for all possible products before rolling them.
-        for (ItemStack possible : CrushingRecipes.possible(input))
-            if (!ItemHandlerHelper.insertItemStacked(available, possible, false).isEmpty()) return;
+        // Both a crushing recipe and its milling fallback can return the actual unit.
+        ItemStack returned = recipe.reuseInput() ? ItemHandlerHelper.copyStackWithSize(input, 1) : ItemStack.EMPTY;
+        if (planOutputs(CrushingRecipes.possibleProducts(recipe), returned) == null) return;
         if (world.getTotalWorldTime() % 10L == 0L)
             world.playSound(null, pos, SoundEvents.BLOCK_GRAVEL_HIT, SoundCategory.BLOCKS, .4F, .8F);
         recipeProgress += Math.max(1, (int) (crushingSpeed * 16));
-        if (recipeProgress < CrushingRecipes.duration(input)) return;
-        java.util.List<ItemStack> results = CrushingRecipes.results(input, world.rand);
-        net.minecraftforge.items.ItemStackHandler planned = new net.minecraftforge.items.ItemStackHandler(9);
-        for (int i = 0; i < 9; i++) planned.setStackInSlot(i, inventory.getStackInSlot(i + 1).copy());
-        for (ItemStack result : results) ItemHandlerHelper.insertItemStacked(planned, result, false);
-        input.shrink(1); inventory.setStackInSlot(0, input.isEmpty() ? ItemStack.EMPTY : input);
-        for (int i = 0; i < 9; i++) inventory.setStackInSlot(i + 1, planned.getStackInSlot(i).copy());
-        recipeProgress = 0; changed();
+        if (recipeProgress < recipe.duration()) return;
+        ItemStackHandler planned = planOutputs(recipe.roll(world.rand), returned);
+        if (planned == null) return;
+        ItemStack remaining = input.copy();
+        remaining.shrink(1);
+        finishRecipe(remaining.isEmpty() ? ItemStack.EMPTY : remaining, planned);
+    }
+
+    @Nullable
+    private ItemStackHandler planOutputs(List<ItemStack> products, ItemStack returned) {
+        ItemStackHandler planned = new ItemStackHandler(inventory.getSlots() - 1);
+        for (int i = 0; i < planned.getSlots(); i++) planned.setStackInSlot(i, inventory.getStackInSlot(i + 1).copy());
+        for (ItemStack product : products) {
+            if (!ItemHandlerHelper.insertItemStacked(planned, product.copy(), false).isEmpty()) return null;
+        }
+        return ItemHandlerHelper.insertItemStacked(planned, returned.copy(), false).isEmpty() ? planned : null;
+    }
+
+    private void finishRecipe(ItemStack remaining, ItemStackHandler planned) {
+        recipeProgress = 0;
+        inventory.setStackInSlot(0, remaining);
+        for (int i = 0; i < planned.getSlots(); i++) {
+            ItemStack next = planned.getStackInSlot(i);
+            if (!ItemStack.areItemStacksEqual(inventory.getStackInSlot(i + 1), next)) inventory.setStackInSlot(i + 1, next);
+        }
     }
 
     private void ejectResults() {
@@ -132,10 +149,14 @@ public final class CrushingWheelControllerTileEntity extends TileEntity implemen
             result.motionX = facing.getXOffset() * .25D;
             result.motionY = facing == EnumFacing.UP ? .5D : 0D;
             result.motionZ = facing.getZOffset() * .25D;
-            result.getEntityData().setLong("CogworkBridgeCrusherBypass", pos.toLong());
-            result.getEntityData().setLong("CogworkBridgeCrusherBypassUntil", world.getTotalWorldTime() + 20L);
             result.setDefaultPickupDelay();
-            if (world.spawnEntity(result)) inventory.setStackInSlot(slot, ItemStack.EMPTY);
+            ItemStack dropped = result.getItem();
+            // Forge would otherwise cancel the default entity after spawning its custom replacement.
+            Entity custom = dropped.getItem().hasCustomEntity(dropped) ? dropped.getItem().createEntity(world, result, dropped) : null;
+            Entity drop = custom == null ? result : custom;
+            drop.getEntityData().setLong("CogworkBridgeCrusherBypass", pos.toLong());
+            drop.getEntityData().setLong("CogworkBridgeCrusherBypassUntil", world.getTotalWorldTime() + 20L);
+            if (world.spawnEntity(drop)) inventory.setStackInSlot(slot, ItemStack.EMPTY);
         }
     }
 
@@ -175,10 +196,20 @@ public final class CrushingWheelControllerTileEntity extends TileEntity implemen
         if (crushingSpeed == 0.0F || processingEntity != null || entity instanceof EntityPlayer
                 && ((EntityPlayer) entity).capabilities.isCreativeMode
                 || world.getDifficulty() == EnumDifficulty.PEACEFUL && entity instanceof EntityPlayer) return;
-        if (entity instanceof EntityItem && (!inventory.getStackInSlot(0).isEmpty()
-                || entity.getEntityData().hasKey("CogworkBridgeCrusherBypassUntil")
-                && entity.getEntityData().getLong("CogworkBridgeCrusherBypass") == pos.toLong()
-                && world.getTotalWorldTime() <= entity.getEntityData().getLong("CogworkBridgeCrusherBypassUntil"))) return;
+        if (entity instanceof EntityItem) {
+            if (!inventory.getStackInSlot(0).isEmpty()) return;
+            NBTTagCompound data = entity.getEntityData();
+            if (data.hasKey("CogworkBridgeCrusherBypassUntil") && data.getLong("CogworkBridgeCrusherBypass") == pos.toLong()) {
+                if (world.getTotalWorldTime() <= data.getLong("CogworkBridgeCrusherBypassUntil")) return;
+                // An upward output can fall back after the normal ejection cooldown.
+                ItemStack one = ItemHandlerHelper.copyStackWithSize(((EntityItem) entity).getItem(), 1);
+                Recipe recipe = CrushingRecipes.find(one);
+                if (recipe != null && recipe.reuseInput()) {
+                    data.setLong("CogworkBridgeCrusherBypassUntil", Long.MAX_VALUE);
+                    return;
+                }
+            }
+        }
         processingEntity = entity;
         processingEntityId = entity.getUniqueID();
         changed();

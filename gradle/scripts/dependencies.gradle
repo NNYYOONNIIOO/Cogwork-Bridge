@@ -145,6 +145,7 @@ dependencies {
     compileOnly fg.deobf('curse.maven:just-enough-characters-250702:9163752')
     if (localPonderJar != null) compileOnly files(localPonderJar).builtBy(prepareForgePonderApi)
     compileOnly files(craftTweakerJar).builtBy(verifyLocalCraftTweaker)
+    testImplementation files(craftTweakerJar).builtBy(verifyLocalCraftTweaker)
     // Required at runtime; compile against the existing declared 1.6.0 minimum API.
     compileOnly fg.deobf('curse.maven:farmers-future-delight-1637097:9594118')
 }

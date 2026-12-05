@@ -20,6 +20,7 @@ import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.items.wrapper.CombinedInvWrapper;
 
 import javax.annotation.Nullable;
+import java.util.List;
 
 public final class MillstoneTileEntity extends KineticTileEntity {
     private int remainingTicks;
@@ -69,15 +70,15 @@ public final class MillstoneTileEntity extends KineticTileEntity {
     public void update() {
         super.update();
         if (world == null || world.isRemote || workingSpeed() == 0.0F) return;
-        MillstoneRecipes.Recipe recipe = MillstoneRecipes.find(input.getStackInSlot(0));
+        ItemStack stack = input.getStackInSlot(0);
+        MillstoneRecipes.Recipe recipe = MillstoneRecipes.find(stack);
         if (recipe == null) {
             remainingTicks = 0;
             return;
         }
-        ItemStackHandler planned = new ItemStackHandler(output.getSlots());
-        for (int i = 0; i < output.getSlots(); i++) planned.setStackInSlot(i, output.getStackInSlot(i).copy());
-        for (ItemStack possible : MillstoneRecipes.possible(input.getStackInSlot(0)))
-            if (!ItemHandlerHelper.insertItemStacked(planned, possible, false).isEmpty()) return;
+        // Return the actual processed unit through the output, never back to the grinding slot.
+        ItemStack returned = recipe.reuseInput() ? ItemHandlerHelper.copyStackWithSize(stack, 1) : ItemStack.EMPTY;
+        if (planOutputs(recipe.possible(), returned) == null) return;
         if (world.getTotalWorldTime() % 10L == 0L)
             world.playSound(null, pos, net.minecraft.init.SoundEvents.BLOCK_STONE_HIT,
                     net.minecraft.util.SoundCategory.BLOCKS, .35F, .8F);
@@ -87,12 +88,26 @@ public final class MillstoneTileEntity extends KineticTileEntity {
             if (world.getTotalWorldTime() % 20L == 0L) markDirty();
             return;
         }
-        java.util.List<ItemStack> results = MillstoneRecipes.roll(input.getStackInSlot(0), world.rand);
+        ItemStackHandler planned = planOutputs(recipe.roll(world.rand), returned);
+        if (planned == null) return;
         input.extractItem(0, 1, false);
-        for (ItemStack result : results) ItemHandlerHelper.insertItemStacked(output, result, false);
+        for (int i = 0; i < output.getSlots(); i++) {
+            ItemStack next = planned.getStackInSlot(i);
+            if (!ItemStack.areItemStacksEqual(output.getStackInSlot(i), next)) output.setStackInSlot(i, next);
+        }
         remainingTicks = 0;
         com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "millstone");
         markDirty();
+    }
+
+    @Nullable
+    private ItemStackHandler planOutputs(List<ItemStack> products, ItemStack returned) {
+        ItemStackHandler planned = new ItemStackHandler(output.getSlots());
+        for (int i = 0; i < output.getSlots(); i++) planned.setStackInSlot(i, output.getStackInSlot(i).copy());
+        for (ItemStack product : products) {
+            if (!ItemHandlerHelper.insertItemStacked(planned, product.copy(), false).isEmpty()) return null;
+        }
+        return ItemHandlerHelper.insertItemStacked(planned, returned.copy(), false).isEmpty() ? planned : null;
     }
 
     public ItemStack insertInput(ItemStack stack) { return inventory.insertItem(0, stack, false); }

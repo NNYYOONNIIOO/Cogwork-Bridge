@@ -5,6 +5,8 @@ import com.cogwork.cogworkbridge.client.render.FastStateRendering;
 import com.cogwork.cogworkbridge.client.render.GuiLightingState;
 import com.cogwork.cogworkbridge.content.kinetics.deployer.DeployerBlock;
 import com.cogwork.cogworkbridge.content.processing.AssemblyLineRecipes;
+import com.cogwork.cogworkbridge.content.processing.RecipeControl;
+import com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes;
 import com.cogwork.cogworkbridge.kinetic.KineticBlock;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
 import com.cogwork.cogworkbridge.registry.AllItems;
@@ -31,6 +33,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fluids.FluidStack;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** JEI view for the implemented assembly lines. */
@@ -47,7 +50,15 @@ public final class AssemblyLineJEI {
     public static void register(IModRegistry registry) {
         registry.handleRecipes(Wrapper.class, recipe -> recipe, UID);
         List<Wrapper> recipes = new ArrayList<>();
-        for (AssemblyLineRecipes.Recipe recipe : AssemblyLineRecipes.all()) recipes.add(new Wrapper(recipe));
+        for (AssemblyLineRecipes.Recipe recipe : AssemblyLineRecipes.builtins()) {
+            if (ScriptedAssemblyRecipes.allowBuiltin(recipe.kind())) {
+                recipes.add(new Wrapper(recipe, RecipeControl.isReusable(recipe.input()), Collections.emptyList()));
+            }
+        }
+        // Read per-step retention from the script model; the display conversion can omit it.
+        for (ScriptedAssemblyRecipes.Line line : ScriptedAssemblyRecipes.all()) {
+            recipes.add(new Wrapper(line.display(), RecipeControl.isReusable(line.input()), line.steps()));
+        }
         registry.addRecipes(recipes, UID);
         registry.addRecipeCatalyst(new ItemStack(AllBlocks.DEPLOYER), UID);
         registry.addRecipeCatalyst(new ItemStack(AllBlocks.MECHANICAL_PRESS), UID);
@@ -73,12 +84,23 @@ public final class AssemblyLineJEI {
 
     private static final class Wrapper implements IRecipeWrapper {
         private final AssemblyLineRecipes.Recipe recipe;
-        private Wrapper(AssemblyLineRecipes.Recipe recipe) { this.recipe = recipe; }
+        private final boolean reusableBase;
+        private final List<ScriptedAssemblyRecipes.Step> scriptedSteps;
+
+        private Wrapper(AssemblyLineRecipes.Recipe recipe, boolean reusableBase, List<ScriptedAssemblyRecipes.Step> scriptedSteps) {
+            this.recipe = recipe;
+            this.reusableBase = reusableBase;
+            this.scriptedSteps = scriptedSteps;
+        }
+
+        private boolean keepsStepItem(int stepIndex) {
+            return !scriptedSteps.isEmpty() && scriptedSteps.get(stepIndex).keepHeld();
+        }
 
         @Override public void getIngredients(IIngredients ingredients) {
             List<List<ItemStack>> inputs = new ArrayList<>();
             inputs.add(recipe.input());
-            inputs.add(java.util.Collections.singletonList(recipe.transitional()));
+            inputs.add(Collections.singletonList(recipe.transitional()));
             for (int loop = 0; loop < recipe.loops(); loop++)
                 for (AssemblyLineRecipes.Step step : recipe.steps()) if (!step.items().isEmpty()) inputs.add(step.items());
             ingredients.setInputLists(VanillaTypes.ITEM, inputs);
@@ -156,9 +178,12 @@ public final class AssemblyLineJEI {
             AssemblyLineRecipes.Recipe recipe = wrapper.recipe;
             boolean randomOutput = recipe.outputs().size() > 1;
             int shift = randomOutput ? -7 : 0;
+            InputSlotTooltips inputTooltips = new InputSlotTooltips();
             layout.getItemStacks().init(0, true, 27 + shift, 91);
             layout.getItemStacks().setBackground(0, slot);
             layout.getItemStacks().set(0, recipe.input());
+            inputTooltips.register(0, wrapper.reusableBase);
+            // Slot 99 is an intermediate preview, not a separately supplied ingredient.
             layout.getItemStacks().init(99, true, 80 + shift, 91);
             layout.getItemStacks().setBackground(99, slot);
             layout.getItemStacks().set(99, recipe.transitional());
@@ -169,7 +194,8 @@ public final class AssemblyLineJEI {
                 if (!step.items().isEmpty()) {
                     layout.getItemStacks().init(itemSlot, true, x, 15);
                     layout.getItemStacks().setBackground(itemSlot, slot);
-                    layout.getItemStacks().set(itemSlot++, step.items());
+                    layout.getItemStacks().set(itemSlot, step.items());
+                    inputTooltips.register(itemSlot++, wrapper.keepsStepItem(i));
                 }
                 if (step.fluid() != null) {
                     layout.getFluidStacks().init(fluidSlot, true, x, 15, 16, 16,
@@ -182,7 +208,8 @@ public final class AssemblyLineJEI {
             layout.getItemStacks().setBackground(100, randomOutput ? chanceSlot : slot);
             layout.getItemStacks().set(100, recipe.outputs().get(0).stack());
             layout.getItemStacks().addTooltipCallback((index, input, stack, tooltip) -> {
-                if (index == 100 && randomOutput)
+                inputTooltips.append(index, input, tooltip);
+                if (!input && index == 100 && randomOutput)
                     tooltip.add(I18n.format("jei.cogworkbridge.chance", Math.round(recipe.outputs().get(0).chance() * 100F)));
             });
         }

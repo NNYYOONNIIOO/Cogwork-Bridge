@@ -1,95 +1,130 @@
 package com.cogwork.cogworkbridge.content.fluids;
 
-import com.google.common.collect.ImmutableList;
+import com.cogwork.cogworkbridge.content.processing.AssemblyLineRecipes;
+import com.cogwork.cogworkbridge.content.processing.ObsidianSheetSequence;
+import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 import com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes;
 import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
-import net.minecraftforge.fluids.capability.IFluidTankProperties;
+import com.google.common.collect.ImmutableList;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidTank;
 import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidTankProperties;
+
+import javax.annotation.Nullable;
+import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
 
 /** Upstream filling recipes using items and fluids present in 1.12. */
 final class FillingRecipes {
     private static final int GRASS_WATER = 500;
     private FillingRecipes() { }
 
-    static boolean isCandidate(ItemStack stack) {
-        return !stack.isEmpty() && (com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("filling", stack) != null
-                || assembly(stack, null) != null
-                || com.cogwork.cogworkbridge.content.processing.ObsidianSheetSequence.isPowder(stack)
-                || stack.getItem() == Item.getItemFromBlock(Blocks.DIRT) && stack.getMetadata() == 0);
+    static final class Plan {
+        private final FluidStack fluid;
+        private final boolean reuseInput;
+        private final Function<Random, ItemStack> output;
+
+        private Plan(FluidStack fluid, boolean reuseInput, Function<Random, ItemStack> output) {
+            this.fluid = fluid.copy();
+            this.reuseInput = reuseInput;
+            this.output = output;
+        }
+
+        boolean reuseInput() { return reuseInput; }
+        ItemStack result(Random random) { return output.apply(random); }
+
+        boolean drain(IFluidHandler source) {
+            FluidStack used = source.drain(fluid, true);
+            return used != null && used.amount == fluid.amount && used.isFluidEqual(fluid);
+        }
     }
 
-    private static com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.Recipe find(ItemStack stack, IFluidHandler source) {
-        for (UpstreamProcessingRecipes.Recipe recipe : com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.all("filling")) {
-            if (!recipe.matches(stack) || recipe.outputs().size() != 1 || recipe.outputs().get(0).chance() < 1F) continue;
-            FluidStack available = source.drain(recipe.fluid(), false);
-            if (available != null && available.amount >= recipe.fluid().amount && available.isFluidEqual(recipe.fluid())) return recipe;
+    static boolean isCandidate(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (assembly(stack, null) != null) return true;
+        if (ScriptedAssemblyRecipes.inProgress(stack)) return false;
+        return UpstreamProcessingRecipes.find("filling", stack) != null
+                || ObsidianSheetSequence.isPowder(stack) || isDirt(stack) || FluidContainerHelper.canPossiblyFill(stack);
+    }
+
+    private static boolean isDirt(ItemStack stack) {
+        return stack.getItem() == Item.getItemFromBlock(Blocks.DIRT) && stack.getMetadata() == 0;
+    }
+
+    private static boolean canDrain(IFluidHandler source, FluidStack fluid) {
+        FluidStack available = source.drain(fluid, false);
+        return available != null && available.amount >= fluid.amount && available.isFluidEqual(fluid);
+    }
+
+    @Nullable private static Plan recipePlan(ItemStack stack, IFluidHandler source) {
+        if (stack.isEmpty()) return null;
+        boolean inProgress = ScriptedAssemblyRecipes.inProgress(stack);
+        ScriptedAssemblyRecipes.Match match = assembly(stack, source);
+        if (match != null) return new Plan(match.step().fluid(), !inProgress && match.reuseInput(), match::result);
+        if (inProgress) return null;
+
+        for (UpstreamProcessingRecipes.Recipe recipe : UpstreamProcessingRecipes.all("filling")) {
+            FluidStack fluid = recipe.fluid();
+            if (fluid == null || fluid.amount <= 0 || recipe.outputs().size() != 1
+                    || recipe.outputs().get(0).chance() < 1F || !recipe.matches(stack) || !canDrain(source, fluid)) continue;
+            ItemStack result = recipe.outputs().get(0).stack();
+            return new Plan(fluid, recipe.reuseInput(), random -> result.copy());
         }
-        return null;
+        if (ObsidianSheetSequence.isPowder(stack)) {
+            FluidStack lava = new FluidStack(FluidRegistry.LAVA, 500);
+            ItemStack result = ObsidianSheetSequence.filled();
+            return canDrain(source, lava) && allowed(stack, result, lava)
+                    ? new Plan(lava, false, random -> result.copy()) : null;
+        }
+        if (!isDirt(stack)) return null;
+        FluidStack water = source.drain(GRASS_WATER, false);
+        if (water == null || water.getFluid() != FluidRegistry.WATER || water.amount < GRASS_WATER) return null;
+        ItemStack result = new ItemStack(Blocks.GRASS);
+        return allowed(stack, result, new FluidStack(FluidRegistry.WATER, GRASS_WATER))
+                ? new Plan(new FluidStack(water, GRASS_WATER), false, random -> result.copy()) : null;
     }
 
     static boolean canFill(ItemStack stack, IFluidHandler source) {
-        if (assembly(stack, source) != null) return true;
-        if (com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes.inProgress(stack)) return false;
-        if (find(stack, source) != null) return true;
-        if (com.cogwork.cogworkbridge.content.processing.ObsidianSheetSequence.isPowder(stack)) {
-            FluidStack lava = source.drain(new FluidStack(FluidRegistry.LAVA, 500), false);
-            return lava != null && lava.getFluid() == FluidRegistry.LAVA && lava.amount >= 500
-                    && allowed(stack, com.cogwork.cogworkbridge.content.processing.ObsidianSheetSequence.filled(), new FluidStack(FluidRegistry.LAVA, 500));
-        }
-        if (!isCandidate(stack)) return false;
-        if (stack.getItem() != Item.getItemFromBlock(Blocks.DIRT) || stack.getMetadata() != 0) return false;
-        FluidStack fluid = source.drain(GRASS_WATER, false);
-        return fluid != null && fluid.getFluid() == FluidRegistry.WATER && fluid.amount >= GRASS_WATER
-                && allowed(stack, new ItemStack(Blocks.GRASS), new FluidStack(FluidRegistry.WATER, GRASS_WATER));
+        return recipePlan(stack, source) != null;
     }
 
     static ItemStack fill(ItemStack stack, IFluidHandler source) {
-        ScriptedAssemblyRecipes.Match assembly = assembly(stack, source);
-        if (assembly != null) {
-            FluidStack used = source.drain(assembly.step().fluid(), true);
-            return used != null && used.amount == assembly.step().fluid().amount
-                    ? assembly.result(java.util.concurrent.ThreadLocalRandom.current()) : ItemStack.EMPTY;
-        }
-        if (com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes.inProgress(stack)) return ItemStack.EMPTY;
-        UpstreamProcessingRecipes.Recipe registered = find(stack, source);
-        if (registered != null) {
-            FluidStack drained = source.drain(registered.fluid(), true);
-            return drained != null && drained.amount == registered.fluid().amount ? registered.outputs().get(0).stack().copy() : ItemStack.EMPTY;
-        }
-        if (com.cogwork.cogworkbridge.content.processing.ObsidianSheetSequence.isPowder(stack)) {
-            if (!canFill(stack, source)) return ItemStack.EMPTY;
-            FluidStack lava = source.drain(new FluidStack(FluidRegistry.LAVA, 500), true);
-            return lava != null && lava.getFluid() == FluidRegistry.LAVA && lava.amount == 500
-                    ? com.cogwork.cogworkbridge.content.processing.ObsidianSheetSequence.filled() : ItemStack.EMPTY;
-        }
-        if (!canFill(stack, source)) return ItemStack.EMPTY;
-        FluidStack fluid = source.drain(GRASS_WATER, true);
-        return fluid != null && fluid.getFluid() == FluidRegistry.WATER && fluid.amount == GRASS_WATER
-                ? new ItemStack(Blocks.GRASS) : ItemStack.EMPTY;
+        Plan plan = recipePlan(stack, source);
+        if (plan == null) return ItemStack.EMPTY;
+        ItemStack result = plan.result(ThreadLocalRandom.current());
+        return !result.isEmpty() && plan.drain(source) ? result : ItemStack.EMPTY;
     }
-    static com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes.Match assembly(ItemStack input, IFluidHandler source) {
-        return com.cogwork.cogworkbridge.content.processing.ScriptedAssemblyRecipes.find(
-                com.cogwork.cogworkbridge.content.processing.AssemblyLineRecipes.Operation.FILL, input, ItemStack.EMPTY, source);
+
+    @Nullable static ScriptedAssemblyRecipes.Match assembly(ItemStack input, @Nullable IFluidHandler source) {
+        return ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.FILL, input, ItemStack.EMPTY, source);
     }
+
     static boolean allowed(ItemStack input, ItemStack output, FluidStack fluid) {
-        return com.cogwork.cogworkbridge.content.processing.RecipeControl.allowed(new com.cogwork.cogworkbridge.content.processing.RecipeControl.View(
+        return RecipeControl.allowed(new RecipeControl.View(
                 "filling", "", ImmutableList.of(ImmutableList.of(input)), ImmutableList.of(), ImmutableList.of(output), ImmutableList.of(fluid), null));
     }
-    static boolean containerAllowed(ItemStack input, IFluidHandler source) {
+
+    @Nullable static Plan transportPlan(ItemStack input, IFluidHandler source, int capacity) {
+        Plan plan = recipePlan(input, source);
+        if (plan != null || input.isEmpty() || ScriptedAssemblyRecipes.inProgress(input)) return plan;
         for (IFluidTankProperties property : source.getTankProperties()) {
             FluidStack available = property.getContents();
-            if (available == null) continue;
-            SpoutRecipes.Result preview = SpoutRecipes.preview(input, available);
-            if (preview != null) {
-                FluidStack drained = source.drain(preview.fluid(), false);
-                if (drained != null && drained.amount == preview.fluid().amount) return true;
-            }
+            if (available == null || available.amount <= 0) continue;
+            // Work on a copy so the fallback can produce the actual container without touching the spout.
+            FluidTank simulated = new FluidTank(capacity);
+            simulated.setFluid(available.copy());
+            ItemStack result = FluidContainerHelper.fill(input, simulated, capacity);
+            int used = available.amount - simulated.getFluidAmount();
+            if (result == null || result.isEmpty() || used <= 0) continue;
+            FluidStack fluid = new FluidStack(available, used);
+            if (allowed(input, result, fluid) && canDrain(source, fluid)) return new Plan(fluid, false, random -> result.copy());
         }
-        return false;
+        return null;
     }
 }

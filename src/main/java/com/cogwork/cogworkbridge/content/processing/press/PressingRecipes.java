@@ -15,16 +15,26 @@ public final class PressingRecipes {
     private PressingRecipes() { }
 
     public static ItemStack result(ItemStack input) {
-        ScriptedAssemblyRecipes.Match assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.PRESS, input, ItemStack.EMPTY, null);
-        if (assembly != null) return assembly.result(null);
-        if (ScriptedAssemblyRecipes.inProgress(input)) return ItemStack.EMPTY;
-        UpstreamProcessingRecipes.Recipe recipe = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("pressing", input);
-        if (recipe != null) return recipe.outputs().get(0).stack().copy();
-        return RecipeControl.fallback("pressing", input, ItemStack.EMPTY, builtinResult(input));
+        return finish(input, null).stack;
     }
-    public static ItemStack finish(ItemStack input, java.util.Random random) {
+
+    static Result finish(ItemStack input, java.util.Random random) {
         ScriptedAssemblyRecipes.Match assembly = ScriptedAssemblyRecipes.find(AssemblyLineRecipes.Operation.PRESS, input, ItemStack.EMPTY, null);
-        return assembly == null ? result(input) : assembly.result(random);
+        if (assembly != null) return new Result(assembly.result(random), assembly.reuseInput());
+        if (ScriptedAssemblyRecipes.inProgress(input)) return new Result(ItemStack.EMPTY, false);
+        UpstreamProcessingRecipes.Recipe recipe = UpstreamProcessingRecipes.find("pressing", input);
+        if (recipe != null) return new Result(recipe.outputs().get(0).stack().copy(), recipe.reuseInput());
+        return new Result(RecipeControl.fallback("pressing", input, ItemStack.EMPTY, builtinResult(input)), false);
+    }
+
+    static final class Result {
+        final ItemStack stack;
+        final boolean reuseInput;
+
+        Result(ItemStack stack, boolean reuseInput) {
+            this.stack = stack;
+            this.reuseInput = reuseInput;
+        }
     }
     private static ItemStack builtinResult(ItemStack input) {
         if (input.isEmpty()) return ItemStack.EMPTY;

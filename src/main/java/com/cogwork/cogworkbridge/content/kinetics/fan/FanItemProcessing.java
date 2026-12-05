@@ -47,6 +47,12 @@ public final class FanItemProcessing {
     public static List<ItemStack> results(EncasedFanTileEntity.Medium medium, ItemStack input) {
         return results(medium, input, java.util.concurrent.ThreadLocalRandom.current());
     }
+    public static boolean reusesInput(EncasedFanTileEntity.Medium medium, ItemStack input) {
+        String type = recipeType(medium);
+        UpstreamProcessingRecipes.Recipe recipe = type == null ? null : UpstreamProcessingRecipes.find(type, input);
+        return recipe != null && recipe.reuseInput();
+    }
+
     /** Maximum possible outputs, for checking storage before rolling chance. */
     public static List<ItemStack> possible(EncasedFanTileEntity.Medium medium, ItemStack input) {
         String type = recipeType(medium);
@@ -119,6 +125,7 @@ public final class FanItemProcessing {
         data.setTag("CogworkBridgeFanProcessing", progressTag);
         if (!ready) return false;
 
+        boolean reuseInput = reusesInput(medium, input);
         List<EntityItem> spawned = new ArrayList<>();
         for (ItemStack stack : results(medium, input, entity.world.rand)) {
             EntityItem produced = new EntityItem(entity.world, entity.posX, entity.posY, entity.posZ, stack);
@@ -127,7 +134,10 @@ public final class FanItemProcessing {
             if (!entity.world.spawnEntity(produced)) { for (EntityItem rollback : spawned) rollback.setDead(); return false; }
             spawned.add(produced);
         }
-        entity.setDead();
+        if (reuseInput) {
+            progress.reset();
+            progress.write(progressTag);
+        } else entity.setDead();
         return true;
     }
 

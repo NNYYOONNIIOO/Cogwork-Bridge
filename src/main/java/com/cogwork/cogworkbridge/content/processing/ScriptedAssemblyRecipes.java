@@ -23,7 +23,7 @@ public final class ScriptedAssemblyRecipes {
             this.operation = operation;
             this.held = held;
             this.fluid = fluid;
-            this.keepHeld = keepHeld;
+            this.keepHeld = keepHeld || RecipeControl.isReusable(held);
         }
 
         public AssemblyLineRecipes.Operation operation() { return operation; }
@@ -156,6 +156,7 @@ public final class ScriptedAssemblyRecipes {
         }
 
         public Step step() { return line.steps().get(completed % line.steps().size()); }
+        public boolean reuseInput() { return completed == 0 && RecipeControl.isReusable(line.input()); }
         public ItemStack result(Random random) {
             if (completed + 1 >= line.steps().size() * line.loops()) {
                 if (random == null) return line.outputs().get(0).stack().copy();

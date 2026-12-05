@@ -1,6 +1,10 @@
 package com.cogwork.cogworkbridge.content.processing.millstone;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
+import java.util.Random;
 import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
 import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 
@@ -20,8 +24,8 @@ public final class MillstoneRecipes {
     @Nullable
     public static Recipe find(ItemStack input) {
         if (input.isEmpty()) return null;
-        UpstreamProcessingRecipes.Recipe upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("milling", input);
-        if (upstream != null) return new Recipe(upstream.outputs().get(0).stack().copy(), upstream.duration());
+        UpstreamProcessingRecipes.Recipe upstream = UpstreamProcessingRecipes.find("milling", input);
+        if (upstream != null) return new Recipe(upstream.outputs().get(0).stack().copy(), upstream.duration(), upstream);
         Recipe builtin = builtin(input);
         return builtin != null && RecipeControl.allow("milling", input, ItemStack.EMPTY, builtin.result()) ? builtin : null;
     }
@@ -41,32 +45,44 @@ public final class MillstoneRecipes {
         return null;
     }
 
-    public static java.util.List<ItemStack> possible(ItemStack input) {
-        UpstreamProcessingRecipes.Recipe upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("milling", input);
-        if (upstream == null) {
-            Recipe recipe = find(input);
-            return recipe == null ? java.util.Collections.emptyList() : java.util.Collections.singletonList(recipe.result().copy());
-        }
-        java.util.List<ItemStack> result = new java.util.ArrayList<>();
-        for (UpstreamProcessingRecipes.Output output : upstream.outputs()) result.add(output.stack().copy());
-        return result;
+    public static List<ItemStack> possible(ItemStack input) {
+        Recipe recipe = find(input);
+        return recipe == null ? Collections.emptyList() : recipe.possible();
     }
-    public static java.util.List<ItemStack> roll(ItemStack input, java.util.Random random) {
-        UpstreamProcessingRecipes.Recipe upstream = com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes.find("milling", input);
-        return upstream == null ? possible(input) : upstream.roll(random);
+    public static List<ItemStack> roll(ItemStack input, Random random) {
+        Recipe recipe = find(input);
+        return recipe == null ? Collections.emptyList() : recipe.roll(random);
     }
 
     public static final class Recipe {
         private final ItemStack result;
         private final int duration;
+        @Nullable private final UpstreamProcessingRecipes.Recipe upstream;
 
         public Recipe(ItemStack result, int duration) {
+            this(result, duration, null);
+        }
+
+        private Recipe(ItemStack result, int duration, @Nullable UpstreamProcessingRecipes.Recipe upstream) {
             this.result = result;
             this.duration = duration;
+            this.upstream = upstream;
         }
 
         public ItemStack result() { return result; }
         public int duration() { return duration; }
+        boolean reuseInput() { return upstream != null && upstream.reuseInput(); }
+
+        List<ItemStack> possible() {
+            if (upstream == null) return Collections.singletonList(result.copy());
+            List<ItemStack> possible = new ArrayList<>();
+            for (UpstreamProcessingRecipes.Output output : upstream.outputs()) possible.add(output.stack().copy());
+            return possible;
+        }
+
+        List<ItemStack> roll(Random random) {
+            return upstream == null ? possible() : upstream.roll(random);
+        }
 
         @Override
         public boolean equals(Object obj) {
@@ -74,13 +90,14 @@ public final class MillstoneRecipes {
             if (!(obj instanceof Recipe)) return false;
             Recipe other = (Recipe) obj;
             return Objects.equals(result, other.result)
-                    && duration == other.duration;
+                    && duration == other.duration
+                    && Objects.equals(upstream, other.upstream);
         }
 
         @Override
         public int hashCode() {
             int result = Objects.hashCode(this.result);
-            return 31 * result + duration;
+            return 31 * (31 * result + duration) + Objects.hashCode(upstream);
         }
 
         @Override

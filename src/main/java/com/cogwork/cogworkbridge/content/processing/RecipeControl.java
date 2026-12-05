@@ -89,13 +89,30 @@ public final class RecipeControl {
     public static final class Choices extends AbstractList<ItemStack> {
         private final List<ItemStack> examples;
         private final Predicate<ItemStack> predicate;
+        private final boolean reusable;
         public Choices(List<ItemStack> examples, Predicate<ItemStack> predicate) {
-            this.examples = ImmutableList.copyOf(examples); this.predicate = predicate;
+            this(examples, predicate, false);
+        }
+        public Choices(List<ItemStack> examples, Predicate<ItemStack> predicate, boolean reusable) {
+            this.examples = ImmutableList.copyOf(examples);
+            this.predicate = predicate;
+            this.reusable = reusable;
         }
         @Override public ItemStack get(int index) { return examples.get(index); }
         @Override public int size() { return examples.size(); }
         public boolean matches(ItemStack stack) { return !stack.isEmpty() && predicate.test(stack); }
     }
+    public static boolean isReusable(List<ItemStack> choices) {
+        return choices instanceof Choices && ((Choices) choices).reusable;
+    }
+
+    /** The actual matched item, not a JEI example or its normal container remainder. */
+    public static ItemStack oneUnit(ItemStack stack) {
+        ItemStack unit = stack.copy();
+        unit.setCount(1);
+        return unit;
+    }
+
     public static boolean matches(List<ItemStack> choices, ItemStack stack) {
         if (choices instanceof Choices) {
             Choices custom = (Choices) choices;

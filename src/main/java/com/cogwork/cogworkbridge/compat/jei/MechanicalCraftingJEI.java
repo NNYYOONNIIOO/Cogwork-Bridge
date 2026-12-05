@@ -3,6 +3,7 @@ package com.cogwork.cogworkbridge.compat.jei;
 import com.cogwork.cogworkbridge.Reference;
 import com.cogwork.cogworkbridge.client.render.FastStateRendering;
 import com.cogwork.cogworkbridge.client.render.GuiLightingState;
+import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
 import com.cogwork.cogworkbridge.content.processing.crafter.MechanicalCrafterBlock;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
@@ -86,7 +87,9 @@ public final class MechanicalCraftingJEI {
             int top = Math.round(53F - recipe.height() * step / 2F);
             ScaledIngredient renderer = new ScaledIngredient(scale);
             IDrawable background = new ScaledSlot(slot, scale);
+            InputSlotTooltips inputTooltips = new InputSlotTooltips();
             int index = 0;
+            // JEI slot IDs skip blanks in the actual crafting grid.
             for (int y = 0; y < recipe.height(); y++) for (int x = 0; x < recipe.width(); x++) {
                 List<ItemStack> options = recipe.ingredients().get(y * recipe.width() + x);
                 if (options.isEmpty()) continue;
@@ -94,11 +97,13 @@ public final class MechanicalCraftingJEI {
                 layout.getItemStacks().init(index, true, renderer, px, py, size, size, 0, 0);
                 layout.getItemStacks().setBackground(index, background);
                 layout.getItemStacks().set(index, options);
-                index++;
+                inputTooltips.register(index++, RecipeControl.isReusable(options));
             }
             layout.getItemStacks().init(index, false, 134, 81);
             layout.getItemStacks().setBackground(index, slot);
             layout.getItemStacks().set(index, recipe.result());
+            layout.getItemStacks().addTooltipCallback((slotIndex, input, stack, tooltip) ->
+                    inputTooltips.append(slotIndex, input, tooltip));
         }
 
         @Override public void drawExtras(Minecraft mc) {
