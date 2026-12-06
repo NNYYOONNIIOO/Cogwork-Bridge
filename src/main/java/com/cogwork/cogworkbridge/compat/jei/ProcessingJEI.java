@@ -16,6 +16,7 @@ import com.cogwork.cogworkbridge.content.processing.press.PressingRecipes;
 import com.cogwork.cogworkbridge.content.processing.UpstreamProcessingRecipes;
 import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 import com.cogwork.cogworkbridge.client.render.FastStateRendering;
+import com.cogwork.cogworkbridge.client.render.FluidSpoutRenderer;
 import com.cogwork.cogworkbridge.client.render.GuiLightingState;
 import com.cogwork.cogworkbridge.client.render.FluidTankRenderer;
 import com.cogwork.cogworkbridge.client.BlazeBurnerModels;
@@ -26,6 +27,7 @@ import com.cogwork.cogworkbridge.registry.AllItems;
 import mezz.jei.api.IGuiHelper;
 import mezz.jei.api.IModRegistry;
 import mezz.jei.api.gui.IDrawable;
+import mezz.jei.api.gui.IGuiFluidStackGroup;
 import mezz.jei.api.gui.IRecipeLayout;
 import mezz.jei.api.ingredients.IIngredients;
 import mezz.jei.api.ingredients.VanillaTypes;
@@ -663,8 +665,9 @@ public final class ProcessingJEI {
         }
     }
     private static final class Category implements IRecipeCategory<Recipe> {
+        private static final int MIXING_FLUID_INSET = 1;
         private final String id;
-        private final IDrawable background, icon, slot, chanceSlot, arrow, shortArrow, downArrow, shadow, light;
+        private final IDrawable background, icon, slot, fluidSlotBackground, chanceSlot, arrow, shortArrow, downArrow, shadow, light;
         private final FluidStack fanFluid;
         Category(IGuiHelper helper, String id) {
             this.id = id;
@@ -692,6 +695,15 @@ public final class ProcessingJEI {
             fanFluid = id.equals(SPLASH) ? new FluidStack(FluidRegistry.WATER, 1000)
                     : id.equals(BLAST) ? new FluidStack(FluidRegistry.LAVA, 1000) : null;
             slot = helper.createDrawable(WIDGETS, 0, 0, 18, 18);
+            // JEI draws the fluid and its backing at the same origin. Keep the frame on the slot grid
+            // while the fluid renderer starts one pixel inside it on each axis.
+            fluidSlotBackground = MIX.equals(id) ? new IDrawable() {
+                @Override public int getWidth() { return slot.getWidth(); }
+                @Override public int getHeight() { return slot.getHeight(); }
+                @Override public void draw(Minecraft mc, int x, int y) {
+                    slot.draw(mc, x - MIXING_FLUID_INSET, y - MIXING_FLUID_INSET);
+                }
+            } : slot;
             chanceSlot = helper.createDrawable(WIDGETS, 20, 156, 18, 18);
             arrow = helper.createDrawable(WIDGETS, 19, 0, 71, 10);
             shortArrow = helper.createDrawable(WIDGETS, 19, 10, 42, 10);
@@ -734,22 +746,20 @@ public final class ProcessingJEI {
             }
             List<FluidStack> fluidInputs = new ArrayList<>(recipe.fluids);
             if (recipe.fluid != null) fluidInputs.add(recipe.fluid);
+            IGuiFluidStackGroup fluidSlots = layout.getFluidStacks();
             for (int i = 0; i < fluidInputs.size(); i++) {
                 FluidStack fluid = fluidInputs.get(i);
                 int position = recipe.inputs().size() + i;
                 int x = id.equals(MIX) || id.equals(COMPACT) ? 17 + position % 3 * 19 : 51 + i * 19;
                 int y = id.equals(MIX) || id.equals(COMPACT) ? 51 - position / 3 * 19 : 5;
-                layout.getFluidStacks().init(i, true, x, y, 16, 16, Math.max(1000, fluid.amount), false, null);
-                layout.getFluidStacks().setBackground(i, slot);
-                layout.getFluidStacks().set(i, fluid);
+                setFluidSlot(fluidSlots, i, true, x, y, fluid);
             }
             if (recipe.fluidOutput != null) {
-                layout.getFluidStacks().init(100, false, id.equals(EMPTY) ? 132 : 139, id.equals(EMPTY) ? 8 : 51,
-                        16, 16, Math.max(1000, recipe.fluidOutput.amount), false, null);
-                layout.getFluidStacks().setBackground(100, slot);
-                layout.getFluidStacks().set(100, recipe.fluidOutput);
+                int x = id.equals(EMPTY) ? 132 : 139;
+                int y = id.equals(EMPTY) ? 8 : 51;
+                setFluidSlot(fluidSlots, 100, false, x, y, recipe.fluidOutput);
             }
-            layout.getFluidStacks().addTooltipCallback((index, input, fluid, tooltip) -> {
+            fluidSlots.addTooltipCallback((index, input, fluid, tooltip) -> {
                 if (!com.cogwork.cogworkbridge.content.fluids.PotionFluid.isPotionFluid(fluid)) return;
                 List<String> effects = new ArrayList<>();
                 net.minecraft.potion.PotionUtils.addPotionTooltip(
@@ -789,6 +799,12 @@ public final class ProcessingJEI {
                     tooltip.add(I18n.format("jei.cogworkbridge.chance", String.format(java.util.Locale.ROOT, chance == Math.round(chance) ? "%.0f" : "%.2f", chance)));
                 }
             });
+        }
+        private void setFluidSlot(IGuiFluidStackGroup slots, int index, boolean input, int x, int y, FluidStack fluid) {
+            int inset = MIX.equals(id) ? MIXING_FLUID_INSET : 0;
+            slots.init(index, input, x + inset, y + inset, 16, 16, Math.max(1000, fluid.amount), false, null);
+            slots.setBackground(index, fluidSlotBackground);
+            slots.set(index, fluid);
         }
         @Override public void drawExtras(Minecraft mc) {
             if (id.equals(POLISH)) {
@@ -900,7 +916,12 @@ public final class ProcessingJEI {
                 drawDownwardDeployerParts(); GlStateManager.popMatrix();
                 GlStateManager.translate(0, -2D, 0); draw(AllBlocks.DEPOT.getDefaultState()); return;
             }
-            if (id.equals(FILL)) { draw(AllBlocks.SPOUT.getDefaultState()); return; }
+            if (id.equals(FILL)) {
+                IBlockState state = AllBlocks.SPOUT.getDefaultState();
+                draw(state);
+                FluidSpoutRenderer.renderParts(state, 0F);
+                return;
+            }
             if (id.equals(EMPTY)) { draw(AllBlocks.ITEM_DRAIN.getDefaultState()); return; }
         }
         private void drawFan(Minecraft minecraft, float angle) {
