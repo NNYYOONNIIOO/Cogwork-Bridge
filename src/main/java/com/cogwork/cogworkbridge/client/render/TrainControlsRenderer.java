@@ -21,7 +21,6 @@ import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.client.event.ModelBakeEvent;
@@ -44,6 +43,11 @@ import javax.annotation.Nullable;
 /** Renders the cover and two levers omitted from the upstream open block model. */
 @Mod.EventBusSubscriber(modid=Reference.MOD_ID,value=Side.CLIENT)
 public final class TrainControlsRenderer {
+    private static final float NEUTRAL_LEVER_ANGLE = 22.5F;
+    private static final float BAKED_LEVER_ANGLE = 45F;
+    private static final double LEVER_PIVOT_Y = 12D / 16D;
+    private static final double LEVER_PIVOT_Z = 11D / 16D;
+    private static final double LEVER_SPACING = 6D / 16D;
     private static IBakedModel cover,lever;
     private final Map<BearingContraptionEntity,Controls> controls=new WeakHashMap<>();
 
@@ -67,18 +71,18 @@ public final class TrainControlsRenderer {
         for(EnumFacing facing:EnumFacing.HORIZONTALS) {
             ModelResourceLocation key=new ModelResourceLocation(AllBlocks.TRAIN_CONTROLS.getRegistryName(),
                     "facing="+facing.getName());
-            IBakedModel closed=event.getModelRegistry().getObject(key);
-            if(closed==null)continue;
+            IBakedModel idle=event.getModelRegistry().getObject(key);
+            if(idle==null)continue;
             int rotation=facing==EnumFacing.EAST?90:facing==EnumFacing.SOUTH?180:facing==EnumFacing.WEST?270:0;
             IBakedModel open=openModel().bake(ModelRotation.getModelRotation(0,rotation),DefaultVertexFormats.BLOCK,
                     r->atlas.getAtlasSprite(r.toString()));
-            event.getModelRegistry().putObject(key,new ControlsModel(closed,open));
+            event.getModelRegistry().putObject(key,new ControlsModel(idle,open));
         }
     }
 
     private static final class ControlsModel extends BakedModelWrapper<IBakedModel> {
         private final IBakedModel open;
-        private ControlsModel(IBakedModel closed,IBakedModel open){super(closed);this.open=open;}
+        private ControlsModel(IBakedModel idle,IBakedModel open){super(idle);this.open=open;}
         @Override public List<BakedQuad> getQuads(@Nullable IBlockState state,@Nullable EnumFacing side,long random) {
             Boolean opened=state instanceof IExtendedBlockState?((IExtendedBlockState) state).getValue(TrainControlsBlock.OPEN):null;
             return (Boolean.TRUE.equals(opened)?open:originalModel).getQuads(state,side,random);
@@ -86,10 +90,7 @@ public final class TrainControlsRenderer {
     }
 
     public void render(BearingContraptionEntity body,MobileChunkClient chunk,float partial) {
-        Object candidateCarriage;
-        if(MinecraftForgeClient.getRenderPass()==1||!((candidateCarriage = body.getMountedCart()) instanceof RailwayCarriageEntity)
-                ||body.getContraption()==null)return;
-        RailwayCarriageEntity carriage = (RailwayCarriageEntity) candidateCarriage;
+        if(MinecraftForgeClient.getRenderPass()==1||body.getContraption()==null)return;
         Controls cached=controls.computeIfAbsent(body,key->new Controls());
         BearingContraption structure=body.getContraption();
         if(cached.structure!=structure||cached.version!=structure.contentVersion()||!body.getAnchor().equals(cached.anchor)) {
@@ -103,6 +104,11 @@ public final class TrainControlsRenderer {
                     cached.parts.add(previous.getOrDefault(pos,new Part(pos)));
             }
         }
+        if(cached.parts.isEmpty())return;
+        // The mesh has only the housing. Draw both levers even if the client
+        // hasn't received the carriage yet (or the controls are on another contraption).
+        Object mounted=body.getMountedCart();
+        RailwayCarriageEntity carriage=mounted instanceof RailwayCarriageEntity?(RailwayCarriageEntity)mounted:null;
         float lightX=OpenGlHelper.lastBrightnessX,lightY=OpenGlHelper.lastBrightnessY;
         try {
             for(Part part:cached.parts) {
@@ -110,7 +116,7 @@ public final class TrainControlsRenderer {
                 IBlockState state=chunk.getBlockState(part.pos);
                 if(!(state.getBlock() instanceof TrainControlsBlock))continue;
                 EnumFacing facing=state.getValue(TrainControlsBlock.FACING);
-                boolean active=TrainControlClient.isControlling(carriage.getEntityId(),part.pos);
+                boolean active=carriage!=null&&TrainControlClient.isControlling(carriage.getEntityId(),part.pos);
                 Vec3d motion=new Vec3d(body.posX-body.lastTickPosX,body.posY-body.lastTickPosY,body.posZ-body.lastTickPosZ);
                 double direction=motion.dotProduct(body.localFacingVectorToWorld(facing.getOpposite()));
                 float speed=(float)(Math.min(motion.length(),.5D)*Math.signum(direction));
@@ -125,9 +131,11 @@ public final class TrainControlsRenderer {
                     GlStateManager.translate(-.5D,-.5D,-.5D);
                     FastStateRendering.getInstance().renderFast(cover,state);
                     float equip=lerp(part.previousEquip,part.equip,partial);
-                    float yOffset=-.15F+.2F*equip*equip;
-                    renderLever(state,yOffset,MathHelper.clamp(lerp(part.previousSpeed,part.speed,partial)*70F-25F,-45F,45F),true);
-                    renderLever(state,yOffset,MathHelper.clamp(lerp(part.previousSteering,part.steering,partial)*15F,-45F,45F),false);
+                    float yOffset=.05F*equip*equip;
+                    float powerAngle=NEUTRAL_LEVER_ANGLE+lerp(part.previousSpeed,part.speed,partial)*70F;
+                    float steeringAngle=NEUTRAL_LEVER_ANGLE+lerp(part.previousSteering,part.steering,partial)*15F;
+                    renderLever(state,yOffset,powerAngle,0D);
+                    renderLever(state,yOffset,steeringAngle,LEVER_SPACING);
                 } finally {
                     GlStateManager.popMatrix();
                 }
@@ -137,16 +145,14 @@ public final class TrainControlsRenderer {
         }
     }
 
-    private static void renderLever(IBlockState state,float yOffset,float angle,boolean first) {
+    private static void renderLever(IBlockState state,float yOffset,float angle,double xOffset) {
         GlStateManager.pushMatrix();
         try {
-            // Same pivot, retraction and lever spacing as the 1.21.1 ControlsRenderer.
-            GlStateManager.translate(.5D,.75D,.75D);
-            GlStateManager.rotate(angle-45F,1,0,0);
-            GlStateManager.translate(0,yOffset,0);
-            GlStateManager.rotate(45F,1,0,0);
-            GlStateManager.translate(-.5D,-.875D,-.6875D);
-            GlStateManager.translate(first?0D:.375D,0,0);
+            // Apply the difference from the JSON lever's baked angle around its pivot.
+            // At rest this matches the two levers in the static block_virtual model.
+            GlStateManager.translate(xOffset,LEVER_PIVOT_Y+yOffset,LEVER_PIVOT_Z);
+            GlStateManager.rotate(angle-BAKED_LEVER_ANGLE,1,0,0);
+            GlStateManager.translate(0,-LEVER_PIVOT_Y,-LEVER_PIVOT_Z);
             FastStateRendering.getInstance().renderFast(lever,state);
         } finally {
             GlStateManager.popMatrix();

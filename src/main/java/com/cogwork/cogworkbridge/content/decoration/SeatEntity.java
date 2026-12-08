@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.decoration;
 
+import java.util.function.Consumer;
+import javax.annotation.Nullable;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.datasync.DataParameter;
@@ -9,6 +11,8 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 
 /** Invisible mount used while an entity occupies a seat. */
@@ -46,6 +50,52 @@ public final class SeatEntity extends Entity {
         Vec3d base = parent.localBlockCenterToWorld(dataManager.get(LOCAL)).add(parent.localFacingVectorToWorld(EnumFacing.DOWN).scale(.5D));
         setPosition(base.x, base.y, base.z);
     }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void setPositionAndRotationDirect(double x, double y, double z, float yaw, float pitch,
+                                             int increments, boolean teleport) {
+        BearingContraptionEntity parent = getBoundContraption();
+        // Once the train is present, the anchor, not the independent seat tracker, owns its pose.
+        if (parent != null && !parent.isDead && parent.hasRailwayMotionPose() && parent.hasContraptionData()) return;
+        super.setPositionAndRotationDirect(x, y, z, yaw, pitch, increments, teleport);
+    }
+
+    public static void finishRailwaySeatUpdates(World world, @Nullable Consumer<SeatEntity> syncedSeat) {
+        // Seats are independently tracked entities, so their order relative to the
+        // carriage is not guaranteed (including after loading/tracking a chunk).
+        for (Entity entity : world.loadedEntityList) {
+            if (!(entity instanceof SeatEntity) || entity.isDead) continue;
+            SeatEntity seat = (SeatEntity) entity;
+            if (seat.finishRailwaySeatUpdate() && syncedSeat != null) syncedSeat.accept(seat);
+        }
+    }
+
+    private boolean finishRailwaySeatUpdate() {
+        if (getPassengers().isEmpty()) return false;
+        BearingContraptionEntity parent = getBoundContraption();
+        BlockPos local = localPosition();
+        if (parent == null || parent.isDead || !parent.hasRailwayMotionPose() || !parent.hasContraptionData()
+                || !parent.getContraption().snapshotAtLocal(local).isPresent()) return false;
+        follow(parent);
+        Vec3d previous = world.isRemote ? parent.railwayBlockPointToRenderWorld(local, 0D, 0F) : null;
+        if (previous != null) setRenderPreviousPosition(this, previous, 0D);
+        for (Entity passenger : getPassengers()) {
+            updatePassenger(passenger);
+            if (previous != null) {
+                setRenderPreviousPosition(passenger, previous, getMountedYOffset() + passenger.getYOffset());
+            }
+        }
+        return true;
+    }
+
+    private static void setRenderPreviousPosition(Entity entity, Vec3d previous, double yOffset) {
+        // The camera interpolates prevPos; the world renderer interpolates lastTickPos.
+        entity.prevPosX = entity.lastTickPosX = previous.x;
+        entity.prevPosY = entity.lastTickPosY = previous.y + yOffset;
+        entity.prevPosZ = entity.lastTickPosZ = previous.z;
+    }
+
     @Override protected void readEntityFromNBT(NBTTagCompound compound) {
         if (compound.hasUniqueId("Contraption")) ownerUuid = compound.getUniqueId("Contraption");
         if (compound.hasKey("Local")) dataManager.set(LOCAL, BlockPos.fromLong(compound.getLong("Local")));

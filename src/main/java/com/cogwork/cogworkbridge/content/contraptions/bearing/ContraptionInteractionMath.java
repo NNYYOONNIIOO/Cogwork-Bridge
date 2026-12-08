@@ -1,6 +1,8 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.Vec3d;
 
 /** Pure distance and explosion rules shared by interaction entry points. */
 public final class ContraptionInteractionMath {
@@ -10,6 +12,12 @@ public final class ContraptionInteractionMath {
             INTERACTION_REACH * INTERACTION_REACH;
     public static final double SELECTION_EPSILON = 0.002D;
     private ContraptionInteractionMath() {
+    }
+
+    static Vec3d boxCenter(AxisAlignedBB box) {
+        // AxisAlignedBB.getCenter is absent from the 1.12.2 dedicated server.
+        return new Vec3d((box.minX + box.maxX) * .5D, (box.minY + box.maxY) * .5D,
+                (box.minZ + box.maxZ) * .5D);
     }
 
     public static boolean withinInteractionReach(double dx, double dy,

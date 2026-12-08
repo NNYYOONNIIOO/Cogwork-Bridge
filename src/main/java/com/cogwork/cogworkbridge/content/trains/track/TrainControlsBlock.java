@@ -25,7 +25,7 @@ import net.minecraftforge.common.property.IUnlistedProperty;
 
 public final class TrainControlsBlock extends Block {
     public static final PropertyDirection FACING=PropertyDirection.create("facing",EnumFacing.Plane.HORIZONTAL);
-    /** Derived from the render world; never serialized into metadata or the chunk palette. */
+    /** Selects the bare housing where the contraption renderer supplies the moving parts. */
     public static final IUnlistedProperty<Boolean> OPEN=new IUnlistedProperty<Boolean>() {
         @Override public String getName(){return "open";}
         @Override public boolean isValid(Boolean value){return value!=null;}
@@ -37,8 +37,9 @@ public final class TrainControlsBlock extends Block {
         return new ExtendedBlockState(this,new IProperty<?>[]{FACING},new IUnlistedProperty<?>[]{OPEN});
     }
     @Override public IBlockState getExtendedState(IBlockState state,IBlockAccess world,BlockPos pos){
-        return ((IExtendedBlockState)state).withProperty(OPEN,world instanceof FakeWorld
-                || com.cogwork.cogworkbridge.client.TutorialRenderState.isOpen(world,pos));
+        boolean animated=world instanceof FakeWorld
+                && ((FakeWorld) world).getMobileChunk().getEntityMovingWorld() instanceof BearingContraptionEntity;
+        return ((IExtendedBlockState)state).withProperty(OPEN,animated);
     }
     @Override public int getMetaFromState(IBlockState state){return state.getValue(FACING).getHorizontalIndex();}
     @Override public IBlockState getStateFromMeta(int meta){return getDefaultState().withProperty(FACING,EnumFacing.byHorizontalIndex(meta));}
@@ -83,9 +84,13 @@ public final class TrainControlsBlock extends Block {
         }
         if(!world.isRemote && player instanceof EntityPlayerMP) {
             EntityPlayerMP serverPlayer = (EntityPlayerMP) player;
-            if(carriage.startDriving(serverPlayer,pos))
-                ModNetwork.CHANNEL.sendTo(new TrainControlClientPacket(carriage.getEntityId(),pos),serverPlayer);
-            else player.sendStatusMessage(new TextComponentTranslation("cogworkbridge.train.controls_busy"),true);
+            RailwayCarriageEntity.DriveStart result = carriage.tryStartDriving(serverPlayer, pos);
+            if (result == RailwayCarriageEntity.DriveStart.STARTED) {
+                ModNetwork.CHANNEL.sendTo(new TrainControlClientPacket(carriage.getEntityId(), pos), serverPlayer);
+            } else {
+                player.sendStatusMessage(new TextComponentTranslation(result == RailwayCarriageEntity.DriveStart.OCCUPIED
+                        ? "cogworkbridge.train.controls_busy" : "cogworkbridge.train.controls_unavailable"), true);
+            }
         }
         return true;
     }

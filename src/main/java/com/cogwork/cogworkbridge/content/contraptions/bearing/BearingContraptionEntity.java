@@ -93,6 +93,10 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     private static final DataParameter<com.google.common.base.Optional<java.util.UUID>> DATA_PARENT =
             EntityDataManager.createKey(
                     BearingContraptionEntity.class, DataSerializers.OPTIONAL_UNIQUE_ID);
+    // Kept in one metadata entry so two queued updates cannot mix translation from
+    // one server tick with heading from another.
+    private static final DataParameter<NBTTagCompound> DATA_RAILWAY_POSE =
+            EntityDataManager.createKey(BearingContraptionEntity.class, DataSerializers.COMPOUND_TAG);
     private static final java.util.Map<BlockPos, BearingContraptionEntity> ACTIVE =
             new java.util.HashMap<>();
     private static final java.util.Map<Integer, NBTTagCompound> PENDING_CLIENT_SNAPSHOTS =
@@ -134,6 +138,8 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     private Vec3d acceptedSecondaryCartPosition;
     private float cartX, cartY, cartZ;
     private float cartInitialYaw = Float.NaN;
+    private int railwayPoseGeneration;
+    private RailwayPoseBuffer clientRailwayPose;
     private int cartRotationMode;
     private boolean cartTurning;
     private boolean elevator;
@@ -323,6 +329,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         cartZ=(float)(cart.posZ-getAnchor().getZ()-.5D);
         Vec3d heading=cart.heading();
         if(heading!=null){angle=cartInitialYaw-mountedYaw(heading.x,heading.z);previousAngle=angle;}
+        railwayPoseGeneration++;
         setStalled(false);syncPoseToDataManager();syncEntityPosition();updateBounds();
         lastTickPosX=prevPosX=posX;lastTickPosY=prevPosY=posY;lastTickPosZ=prevPosZ=posZ;
     }
@@ -1029,6 +1036,36 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         return rootToLocalRaw(worldPoint, localAngle);
     }
 
+    private boolean isRailwayBody() {
+        return world.isRemote ? clientRailwayPose != null : loadedMountedCart instanceof RailwayCarriageEntity;
+    }
+
+    public boolean hasRailwayMotionPose() {
+        return parentContraption == null ? isRailwayBody() : parentContraption.hasRailwayMotionPose();
+    }
+
+    private Vec3d interpolatedRailwayAnchor(float partialTicks) {
+        return new Vec3d(lastTickPosX + (posX - lastTickPosX) * partialTicks,
+                lastTickPosY + (posY - lastTickPosY) * partialTicks,
+                lastTickPosZ + (posZ - lastTickPosZ) * partialTicks);
+    }
+
+    /** Transforms a point in a carried block using the same pose as the railway renderer. */
+    public Vec3d railwayBlockPointToRenderWorld(BlockPos local, double blockY, float partialTicks) {
+        ContraptionTransform.Point point = new ContraptionTransform.Point(local.getX() + .5D,
+                local.getY() + blockY, local.getZ() + .5D);
+        for (BearingContraptionEntity part = this; ; part = part.parentContraption) {
+            point = point.add(-.5D, -.5D, -.5D).rotate(part.getRotationAxis(), part.getRenderAngle(partialTicks))
+                    .add(.5D, .5D, .5D);
+            if (part.parentContraption == null) {
+                Vec3d anchor = part.interpolatedRailwayAnchor(partialTicks);
+                return anchor.add(point.x(), point.y(), point.z());
+            }
+            BlockPos anchor = part.getAnchor();
+            point = point.add(anchor.getX(), anchor.getY(), anchor.getZ());
+        }
+    }
+
     public java.util.List<ContraptionTransform.Point> renderTransformChain(
             float partialTicks) {
         java.util.List<ContraptionTransform.Point> chain =
@@ -1036,8 +1073,16 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         BearingContraptionEntity current = this;
         while (current != null) {
             ContraptionTransform.Point pivot = current.getRotationPivot();
-            if (current.parentContraption == null && current.elevator)
-                pivot = pivot.add(current.translationX(), current.translationY(), current.translationZ());
+            if (current.parentContraption == null && current.elevator) {
+                if (isNested() && current.isRailwayBody()) {
+                    // Nested renderers include the root's absolute translation; the root
+                    // renderer itself already gets the interpolated position from RenderManager.
+                    Vec3d position = current.interpolatedRailwayAnchor(partialTicks);
+                    pivot = new ContraptionTransform.Point(position.x + .5D, position.y + .5D, position.z + .5D);
+                } else {
+                    pivot = pivot.add(current.translationX(), current.translationY(), current.translationZ());
+                }
+            }
             chain.add(0, pivot);
             current = current.parentContraption;
         }
@@ -1334,7 +1379,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     public void setAngle(float angle) {
         this.previousAngle = this.angle;
         this.angle = angle % 360.0F;
-        if (!world.isRemote) {
+        if (!world.isRemote && !isRailwayBody()) {
             dataManager.set(DATA_ANGLE, this.angle);
         }
         updateBounds();
@@ -1434,7 +1479,9 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         ContraptionTransform.Axis axis = getRotationAxis();
         Vec3d localStart = compositeWorldToLocal(start, tracedAngle);
         Vec3d localEnd = compositeWorldToLocal(end, tracedAngle);
-        AxisAlignedBB bounds = new AxisAlignedBB(localStart, localEnd).grow(1.0D);
+        // The Vec3d constructor is client-only in vanilla 1.12.2.
+        AxisAlignedBB bounds = new AxisAlignedBB(localStart.x, localStart.y, localStart.z,
+                localEnd.x, localEnd.y, localEnd.z).grow(1.0D);
         ContraptionBlockAccess contraptionWorld = new ContraptionBlockAccess(
                 contraption, world, pivot, axis, tracedAngle);
         ContraptionHit best = null;
@@ -1561,6 +1608,9 @@ public class BearingContraptionEntity extends EntityMovingWorld {
 
     public Vec3d localBlockCenterToRenderWorld(BlockPos localPos,
                                                float partialTicks) {
+        if (world.isRemote && hasRailwayMotionPose()) {
+            return railwayBlockPointToRenderWorld(localPos, .5D, partialTicks);
+        }
         ContraptionTransform.Point result = compositeLocalToWorldRaw(
                 new ContraptionTransform.Point(
                         getAnchor().getX() + localPos.getX() + 0.5D,
@@ -1877,14 +1927,11 @@ public class BearingContraptionEntity extends EntityMovingWorld {
                                                  CollisionFrame frame) {
         Vec3d origin = frame.origin();
         Vec3d[] axes = frame.axes();
-        Vec3d localCenter = new Vec3d(
-                (localShape.minX + localShape.maxX) * 0.5D,
-                (localShape.minY + localShape.maxY) * 0.5D,
-                (localShape.minZ + localShape.maxZ) * 0.5D);
+        Vec3d localCenter = ContraptionInteractionMath.boxCenter(localShape);
         Vec3d center = origin.add(axes[0].scale(localCenter.x))
                 .add(axes[1].scale(localCenter.y))
                 .add(axes[2].scale(localCenter.z));
-        Vec3d delta = center.subtract(worldBox.getCenter());
+        Vec3d delta = center.subtract(ContraptionInteractionMath.boxCenter(worldBox));
         double[] worldHalf = {(worldBox.maxX - worldBox.minX) * 0.5D,
                 (worldBox.maxY - worldBox.minY) * 0.5D,
                 (worldBox.maxZ - worldBox.minZ) * 0.5D};
@@ -3387,11 +3434,11 @@ public class BearingContraptionEntity extends EntityMovingWorld {
                                                       AxisAlignedBB localShape,
                                                       CollisionFrame frame) {
         Vec3d[] localAxes = frame.axes();
-        Vec3d localCenter = localShape.getCenter();
+        Vec3d localCenter = ContraptionInteractionMath.boxCenter(localShape);
         Vec3d center = frame.origin().add(localAxes[0].scale(localCenter.x))
                 .add(localAxes[1].scale(localCenter.y))
                 .add(localAxes[2].scale(localCenter.z));
-        Vec3d delta = worldBox.getCenter().subtract(center);
+        Vec3d delta = ContraptionInteractionMath.boxCenter(worldBox).subtract(center);
         double[] worldHalf = {(worldBox.maxX - worldBox.minX) * 0.5D,
                 (worldBox.maxY - worldBox.minY) * 0.5D,
                 (worldBox.maxZ - worldBox.minZ) * 0.5D};
@@ -3492,7 +3539,9 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         if(!world.isRemote&&(railwayCandidate = getMountedCart()) instanceof com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity&&((com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity) railwayCandidate).awaitingPortalTransfer())return;
         double previousLinearX = posX, previousLinearY = posY, previousLinearZ = posZ;
         boolean hadClientLinearPose = world.isRemote && elevator && clientElevatorPoseInitialized;
+        boolean resetRailwayPose = false;
         if (world.isRemote) {
+            float oldAngle = angle;
             float oldOffset = verticalOffset;
             float oldX = cartX, oldY = cartY, oldZ = cartZ;
             java.util.List<AxisAlignedBB> oldBoxes = elevator && clientElevatorPoseInitialized
@@ -3503,10 +3552,20 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             floorElevator = dataManager.get(DATA_IS_FLOOR_ELEVATOR);
             verticalOffset = dataManager.get(DATA_VERTICAL_OFFSET);
             mountedCart = dataManager.get(DATA_CART).orNull();
-            cartX = dataManager.get(DATA_CART_X);
-            cartY = dataManager.get(DATA_CART_Y);
-            cartZ = dataManager.get(DATA_CART_Z);
-            if (elevator && clientElevatorPoseInitialized && mountedCart != null) {
+            if (clientRailwayPose != null) {
+                resetRailwayPose = clientRailwayPose.tick();
+                applyRailwayPose();
+                if (resetRailwayPose) {
+                    // Do not pass a teleport delta to standing passengers or reuse the old bounds.
+                    pendingClientElevatorBoxes = null;
+                    collisionCacheTick = Long.MIN_VALUE;
+                }
+            } else {
+                cartX = dataManager.get(DATA_CART_X);
+                cartY = dataManager.get(DATA_CART_Y);
+                cartZ = dataManager.get(DATA_CART_Z);
+            }
+            if (elevator && clientElevatorPoseInitialized && mountedCart != null && !resetRailwayPose) {
                 double dx = cartX - oldX, dy = cartY - oldY, dz = cartZ - oldZ;
                 if (dx != 0D || dy != 0D || dz != 0D) {
                     rememberLinearMotion(dx, dy, dz);
@@ -3517,7 +3576,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
                 pendingClientElevatorBoxes = oldBoxes;
                 pendingClientElevatorX = dx; pendingClientElevatorY = dy; pendingClientElevatorZ = dz;
                 pendingClientMountedMovement = true;
-                pendingClientMountedAngle = angle;
+                pendingClientMountedAngle = oldAngle;
                 pendingClientMountedPivotX = getAnchor().getX() + .5D + oldX;
                 pendingClientMountedPivotZ = getAnchor().getZ() + .5D + oldZ;
             } else if (elevator && mountedCart == null && clientElevatorPoseInitialized && oldOffset != verticalOffset) {
@@ -3543,7 +3602,11 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         holdAnchor();
         super.onUpdate();
         holdAnchor();
-        if (hadClientLinearPose) {
+        if (resetRailwayPose) {
+            lastTickPosX = prevPosX = posX;
+            lastTickPosY = prevPosY = posY;
+            lastTickPosZ = prevPosZ = posZ;
+        } else if (hadClientLinearPose) {
             // The synchronized pose is applied before the MovingWorld tick.
             // Retain the old position for RenderManager's partial-tick lerp.
             lastTickPosX = previousLinearX;
@@ -3860,7 +3923,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     }
 
     private void updateClientPoseClock() {
-        if (!world.isRemote || !clientPoseInitialized || clientTargetStalled) {
+        if (!world.isRemote || clientRailwayPose != null || !clientPoseInitialized || clientTargetStalled) {
             return;
         }
         float uncorrected = clientAdvance(angle, speed);
@@ -4005,6 +4068,38 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         dataManager.register(DATA_PORTAL,false);dataManager.register(DATA_PORTAL_COPY,false);
         dataManager.register(DATA_PORTAL_AXIS,EnumFacing.SOUTH);dataManager.register(DATA_PORTAL_SEAM,0);
         dataManager.register(DATA_PARENT, com.google.common.base.Optional.absent());
+        dataManager.register(DATA_RAILWAY_POSE, new NBTTagCompound());
+    }
+
+    @Override
+    public void notifyDataManagerChange(DataParameter<?> key) {
+        super.notifyDataManagerChange(key);
+        if (world.isRemote && DATA_RAILWAY_POSE.equals(key)) {
+            NBTTagCompound tag = dataManager.get(DATA_RAILWAY_POSE);
+            if (!tag.hasKey("G")) return;
+            if (clientRailwayPose == null) clientRailwayPose = new RailwayPoseBuffer();
+            clientRailwayPose.receive(RailwayPoseBuffer.Pose.read(tag));
+        }
+    }
+
+    private void applyRailwayPose() {
+        RailwayPoseBuffer.Pose pose = clientRailwayPose.current();
+        cartX = pose.x;
+        cartY = pose.y;
+        cartZ = pose.z;
+        previousAngle = clientRailwayPose.previous().angle;
+        angle = pose.angle;
+        speed = (float) ContraptionTransform.shortestDelta(previousAngle, angle) / .3F;
+    }
+
+    private void publishRailwayPose() {
+        NBTTagCompound previous = dataManager.get(DATA_RAILWAY_POSE);
+        if (!previous.hasKey("G") || railwayPoseGeneration != previous.getInteger("G")
+                || cartX != previous.getFloat("X") || cartY != previous.getFloat("Y")
+                || cartZ != previous.getFloat("Z") || angle != previous.getFloat("A")) {
+            dataManager.set(DATA_RAILWAY_POSE,
+                    new RailwayPoseBuffer.Pose(railwayPoseGeneration, cartX, cartY, cartZ, angle).write());
+        }
     }
 
     @Override
@@ -4201,13 +4296,16 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             linearDirection = tag.hasKey("LinearDirection") ? EnumFacing.byIndex(tag.getByte("LinearDirection")) : EnumFacing.UP;
             floorElevator = tag.hasKey("FloorElevator") ? tag.getBoolean("FloorElevator") : elevator;
             mountedCart = tag.hasUniqueId("MountedCart") ? tag.getUniqueId("MountedCart") : null;
-            cartX = tag.getFloat("CartX"); cartY = tag.getFloat("CartY"); cartZ = tag.getFloat("CartZ");
+            if (clientRailwayPose == null) {
+                cartX = tag.getFloat("CartX"); cartY = tag.getFloat("CartY"); cartZ = tag.getFloat("CartZ");
+            }
         }
         bearingX = tag.getInteger("BearingX");
         bearingY = tag.getInteger("BearingY");
         bearingZ = tag.getInteger("BearingZ");
         facing = EnumFacing.byIndex(tag.getByte("Facing"));
-        if (tag.hasKey("Angle")) {
+        // Block snapshots can arrive mid-motion and must not reset the railway playback.
+        if (clientRailwayPose == null && tag.hasKey("Angle")) {
             angle = tag.getFloat("Angle");
             previousAngle = tag.getFloat("PreviousAngle");
             speed = tag.getFloat("Speed");
@@ -4234,17 +4332,21 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         }
         dataManager.set(DATA_BEARING_POS, getBearingPos());
         dataManager.set(DATA_FACING, facing);
-        dataManager.set(DATA_ANGLE, angle);
-        dataManager.set(DATA_SPEED, speed);
         dataManager.set(DATA_ELEVATOR, elevator);
         dataManager.set(DATA_VERTICAL_OFFSET, verticalOffset);
         dataManager.set(DATA_ELEVATOR_CONTROLLER, elevatorController);
         dataManager.set(DATA_LINEAR_DIRECTION, linearDirection);
         dataManager.set(DATA_IS_FLOOR_ELEVATOR, floorElevator);
         dataManager.set(DATA_CART, com.google.common.base.Optional.fromNullable(mountedCart));
-        dataManager.set(DATA_CART_X, cartX);
-        dataManager.set(DATA_CART_Y, cartY);
-        dataManager.set(DATA_CART_Z, cartZ);
+        if (isRailwayBody()) {
+            publishRailwayPose();
+        } else {
+            dataManager.set(DATA_ANGLE, angle);
+            dataManager.set(DATA_SPEED, speed);
+            dataManager.set(DATA_CART_X, cartX);
+            dataManager.set(DATA_CART_Y, cartY);
+            dataManager.set(DATA_CART_Z, cartZ);
+        }
         dataManager.set(DATA_PARENT,
                 com.google.common.base.Optional.fromNullable(parentContraptionUuid));
     }
@@ -4303,10 +4405,20 @@ public class BearingContraptionEntity extends EntityMovingWorld {
                 ? null : syncedBearingPos.toImmutable();
         bindParentFromUuid();
         anchor = getBearingPos().offset(facing);
-        angle = dataManager.get(DATA_ANGLE) % 360.0F;
-        previousAngle = angle;
-        speed = dataManager.get(DATA_SPEED);
+        if (clientRailwayPose != null) {
+            clientRailwayPose.tick();
+            applyRailwayPose();
+        } else {
+            angle = dataManager.get(DATA_ANGLE) % 360.0F;
+            previousAngle = angle;
+            speed = dataManager.get(DATA_SPEED);
+        }
         syncEntityPosition();
+        if (clientRailwayPose != null) {
+            lastTickPosX = prevPosX = posX;
+            lastTickPosY = prevPosY = posY;
+            lastTickPosZ = prevPosZ = posZ;
+        }
     }
 
     private static void clearClientTileCache(MobileChunk chunk) {
@@ -4640,6 +4752,10 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         net.minecraft.entity.item.EntityMinecart minecart=findMountedCart(mountedCart);
         if (minecart == null) return; // The minecart's chunk may be temporarily unloaded.
         loadedMountedCart = minecart;
+        if (isRailwayBody() && !dataManager.get(DATA_RAILWAY_POSE).hasKey("G")) {
+            // Loaded carriages may already be stopped before the first accepted movement.
+            publishRailwayPose();
+        }
         net.minecraft.entity.item.EntityMinecart secondary = findMountedCart(secondaryMountedCart);
         if (secondaryMountedCart != null && secondary == null) {
             minecart.motionX = minecart.motionY = minecart.motionZ = 0D;
@@ -4722,7 +4838,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         carryTransformedEntities(oldBoxes, dx, dy, dz, angularDelta,
                 getAnchor().getX() + .5D + cartX - dx, getAnchor().getZ() + .5D + cartZ - dz);
         syncPoseToDataManager();
-        sendPoseToTrackingPlayers();
+        if (!isRailwayBody()) sendPoseToTrackingPlayers();
     }
 
     private void stopMountedCart(net.minecraft.entity.item.EntityMinecart minecart) {

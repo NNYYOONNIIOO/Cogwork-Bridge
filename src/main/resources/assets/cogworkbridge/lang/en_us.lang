@@ -1413,6 +1413,7 @@ gui.cogworkbridge.station.default_name=Track Station
 gui.cogworkbridge.station.assembly_hint=Place railway casings on the straight track to install bogeys. Connect the structure to them, then assemble the train.
 tile.cogworkbridge.controls.name=Train Controls
 cogworkbridge.train.controls_busy=These controls are already in use
+cogworkbridge.train.controls_unavailable=These controls are currently unavailable
 cogworkbridge.train.controls_hint=Movement keys: drive | Hold %s: approach station | %s: whistle | %s: stop controlling
 cogworkbridge.train.approach_station=Hold %s to approach %s
 cogworkbridge.train.approaching_station=Approaching %s (%s m)

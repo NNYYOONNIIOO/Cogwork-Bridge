@@ -1,7 +1,10 @@
 package com.cogwork.cogworkbridge.content.decoration;
 
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
+import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.registry.AllBlocks;
+import com.cogwork.cogworkbridge.vendor.movingworld.common.chunk.mobilechunk.world.FakeWorld;
+import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
@@ -17,8 +20,10 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.oredict.OreDictionary;
 
@@ -60,11 +65,10 @@ public final class SeatBlock extends Block {
         if (entity instanceof EntityLiving && !(entity instanceof EntityShulker) && !occupied
                 && !entity.isRiding() && world.getBlockState(pos).getBlock() == this) {
                     EntityLiving living = (EntityLiving) entity;
-            if (!world.isRemote) {
+            if (world instanceof WorldServer && living.world == world) {
                 SeatEntity seat = new SeatEntity(world);
                 seat.setPosition(pos.getX() + .5D, pos.getY(), pos.getZ() + .5D);
-                world.spawnEntity(seat);
-                mount(living, seat);
+                if (world.spawnEntity(seat)) mount(living, seat);
             }
             return;
         }
@@ -82,25 +86,25 @@ public final class SeatBlock extends Block {
             if (!world.isRemote) world.setBlockState(pos, AllBlocks.SEATS[dye].getDefaultState(), 3);
             return true;
         }
-        List<SeatEntity> seats = world.getEntitiesWithinAABB(SeatEntity.class, new AxisAlignedBB(pos));
-        if (!seats.isEmpty() && !seats.get(0).getPassengers().isEmpty()
-                && seats.get(0).getPassengers().get(0) instanceof EntityPlayer) return false;
-        if (world.isRemote) return true;
-        Entity passenger = player;
-        for (EntityLiving living : world.getEntitiesWithinAABB(EntityLiving.class, player.getEntityBoundingBox().grow(10))) {
-            if (!(living instanceof EntityShulker) && living.getLeashed() && living.getLeashHolder() == player) {
-                passenger = living;
-                living.clearLeashed(true, true);
-                break;
-            }
+        if (world instanceof FakeWorld) {
+            EntityMovingWorld owner = ((FakeWorld) world).getMobileChunk().getEntityMovingWorld();
+            // A refused mount must never fall through to spawning a static seat
+            // in a virtual world, even for a dye that matches the seat's color.
+            return owner instanceof BearingContraptionEntity && (world.isRemote
+                    || sitOnContraption(player, (BearingContraptionEntity) owner, pos));
         }
-        SeatEntity seat = seats.isEmpty() ? new SeatEntity(world) : seats.get(0);
-        if (seats.isEmpty()) {
+        if (!world.isRemote && (!(world instanceof WorldServer) || player.world != world)) return false;
+        List<SeatEntity> seats = world.getEntitiesWithinAABB(SeatEntity.class, new AxisAlignedBB(pos),
+                seat -> !seat.isDead && seat.isStaticSeat());
+        SeatEntity seat = seats.isEmpty() ? null : seats.get(0);
+        if (occupiedByPlayer(seat)) return false;
+        if (world.isRemote) return true;
+        if (seat == null) {
+            seat = new SeatEntity(world);
             seat.setPosition(pos.getX() + .5D, pos.getY(), pos.getZ() + .5D);
-            world.spawnEntity(seat);
+            if (!world.spawnEntity(seat)) return false;
         } else seat.removePassengers();
-        mount(passenger, seat);
-        return true;
+        return mountPlayerOrLeashedMob(player, seat);
     }
 
     private static boolean mount(Entity passenger, SeatEntity seat) {
@@ -122,28 +126,41 @@ public final class SeatBlock extends Block {
         return -1;
     }
 
-    public static boolean sitOnContraption(EntityPlayer player, com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity parent, BlockPos local) {
-        if (player.world.isRemote || player.isSneaking() || player instanceof FakePlayer) return false;
-        net.minecraft.util.math.Vec3d center = parent.localBlockCenterToWorld(local);
-        SeatEntity found = null;
-        for (SeatEntity seat : player.world.getEntitiesWithinAABB(SeatEntity.class, new AxisAlignedBB(center.x - 1, center.y - 1, center.z - 1, center.x + 1, center.y + 1, center.z + 1)))
-            if (seat.belongsTo(parent, local)) { found = seat; break; }
-        if (found != null && !found.getPassengers().isEmpty() && found.getPassengers().get(0) instanceof EntityPlayer) return false;
-        Entity passenger = player;
-        for (EntityLiving living : player.world.getEntitiesWithinAABB(EntityLiving.class, player.getEntityBoundingBox().grow(10))) {
+    public static boolean sitOnContraption(EntityPlayer player, BearingContraptionEntity parent, BlockPos local) {
+        World world = parent.world;
+        if (!(world instanceof WorldServer) || player.world != world || parent.isDead
+                || player.isSneaking() || player.isSpectator() || player instanceof FakePlayer) return false;
+        Vec3d center = parent.localBlockCenterToWorld(local);
+        List<SeatEntity> seats = world.getEntitiesWithinAABB(SeatEntity.class,
+                new AxisAlignedBB(center.x - 1, center.y - 1, center.z - 1, center.x + 1, center.y + 1, center.z + 1),
+                seat -> !seat.isDead && seat.belongsTo(parent, local));
+        SeatEntity seat = seats.isEmpty() ? null : seats.get(0);
+        if (occupiedByPlayer(seat)) return false;
+        if (seat == null) {
+            seat = new SeatEntity(world);
+            seat.bind(parent, local);
+            if (!world.spawnEntity(seat)) return false;
+        } else seat.removePassengers();
+        return mountPlayerOrLeashedMob(player, seat);
+    }
+
+    private static boolean occupiedByPlayer(@Nullable SeatEntity seat) {
+        return seat != null && !seat.getPassengers().isEmpty() && seat.getPassengers().get(0) instanceof EntityPlayer;
+    }
+
+    private static boolean mountPlayerOrLeashedMob(EntityPlayer player, SeatEntity seat) {
+        for (EntityLiving living : seat.world.getEntitiesWithinAABB(EntityLiving.class, player.getEntityBoundingBox().grow(10))) {
             if (!(living instanceof EntityShulker) && living.getLeashed() && living.getLeashHolder() == player) {
-                passenger = living; living.clearLeashed(true, true); break;
+                if (!mount(living, seat)) return false;
+                living.clearLeashed(true, true);
+                return true;
             }
         }
-        if (found == null) {
-            found = new SeatEntity(player.world); found.bind(parent, local); player.world.spawnEntity(found);
-        } else found.removePassengers();
-        return mount(passenger, found);
+        return mount(player, seat);
     }
 
     /** Keep occupants mounted when an existing seat is captured into a structure. */
-    public static void transferOccupants(com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity parent,
-                                         com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption structure) {
+    public static void transferOccupants(BearingContraptionEntity parent, BearingContraption structure) {
         World world = parent.world;
         if (world.isRemote) return;
         for (BearingContraption.Snapshot snapshot : structure.blocks().values()) {

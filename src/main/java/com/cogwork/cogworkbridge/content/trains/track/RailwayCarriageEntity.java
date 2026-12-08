@@ -11,6 +11,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
+import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionInteractionMath;
+import com.cogwork.cogworkbridge.content.decoration.SeatEntity;
+import com.cogwork.cogworkbridge.network.ModNetwork;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityMinecartEmpty;
 import net.minecraft.entity.player.EntityPlayer;
@@ -19,6 +22,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.EnumHand;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -30,6 +34,9 @@ import java.util.List;
 
 /** Server-authoritative track position carrying one moving-world carriage. */
 public final class RailwayCarriageEntity extends EntityMinecartEmpty {
+    enum DriveStart { STARTED, OCCUPIED, UNAVAILABLE }
+
+    private static final int DRIVER_TIMEOUT = 20;
     @Nullable private TrackCursor cursor,previousCursor;
     @Nullable private TrackCursor secondBogeyCursor;
     @Nullable private TrackCursor previousSecondBogeyCursor;
@@ -40,6 +47,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     private int controls;
     private int driverDirection=1;
     @Nullable private BlockPos driverControls;
+    private boolean driverWasSeated;
     private long lastInput;
     private long lastHonk = Long.MIN_VALUE / 2;
     private boolean crashed;
@@ -247,7 +255,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     void transferredFrom(RailwayCarriageEntity old) {
         speed=old.speed;portalPending=false;route=old.route;destination=old.destination;automaticDirection=old.automaticDirection;nextRouteAttempt=0;
         driver=old.driver;driverCarriage=old.driverCarriage;controls=old.controls;lastInput=world.getTotalWorldTime();secondBogeyCursor=old.secondBogeyCursor;
-        driverDirection=old.driverDirection;driverControls=old.driverControls;
+        driverDirection=old.driverDirection;driverControls=old.driverControls;driverWasSeated=old.driverWasSeated;
         manualDocking=old.manualDocking;nearbyStation=old.nearbyStation;
         dockedStation=old.dockedStation;dockedDimension=old.dockedDimension;
         destinationStation=old.destinationStation;destinationDimension=old.destinationDimension;
@@ -527,29 +535,36 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         if (train == null || world.getMinecraftServer() == null) return null;
         for (WorldServer level : world.getMinecraftServer().worlds) {
             Entity entity = level.getEntityFromUuid(train);
-            if (entity instanceof RailwayCarriageEntity && ((RailwayCarriageEntity) entity).driver != null
-                    && world.getTotalWorldTime() - ((RailwayCarriageEntity) entity).lastInput <= 20)
-                {
-                    RailwayCarriageEntity carriage = (RailwayCarriageEntity) entity;
-                    return world.getMinecraftServer().getPlayerList().getPlayerByUUID(carriage.driver);
-                }
+            if (entity instanceof RailwayCarriageEntity && !entity.isDead) {
+                EntityPlayerMP player = ((RailwayCarriageEntity) entity).activeDriver();
+                if (player != null) return player;
+            }
         }
         return null;
     }
-    public boolean startDriving(EntityPlayerMP player,BlockPos controlsPos) {
-        BearingContraptionEntity structure=body();
+
+    public boolean startDriving(EntityPlayerMP player, BlockPos controlsPos) {
+        return tryStartDriving(player, controlsPos) == DriveStart.STARTED;
+    }
+
+    DriveStart tryStartDriving(EntityPlayerMP player, BlockPos controlsPos) {
+        BearingContraptionEntity structure = body();
         RailwayCarriageEntity leader = trainController();
-        if(structure==null || leader==null || leader.crashed || leader.trainCarriages()==null || leader.driver!=null&&!leader.driver.equals(player.getUniqueID())
-                || !structure.getEntityBoundingBox().grow(4D).contains(player.getPositionVector()))return false;
-        Vec3d heading=heading();
-        if(structure.getContraptionLocalWorld()==null||heading==null)return false;
-        IBlockState state=structure.getContraptionLocalWorld().getBlockState(controlsPos);
-        if(!(state.getBlock() instanceof TrainControlsBlock))return false;
+        if (structure == null || leader == null || leader.crashed || leader.trainCarriages() == null)
+            return DriveStart.UNAVAILABLE;
+        IBlockState state = reachableControls(structure, player, controlsPos);
+        Vec3d heading = heading();
+        if (state == null || heading == null) return DriveStart.UNAVAILABLE;
+        if (leader.driver != null && !leader.driver.equals(player.getUniqueID())) {
+            if (leader.activeDriver() != null) return DriveStart.OCCUPIED;
+            leader.releaseDriver();
+        }
         // FACING points towards the operator; forward is away from that face.
         Vec3d forward=structure.localFacingVectorToWorld(state.getValue(TrainControlsBlock.FACING).getOpposite());
         leader.driverDirection=forward.dotProduct(heading)<0D?-1:1;
         leader.driverControls=controlsPos.toImmutable();
         leader.driver=player.getUniqueID();leader.driverCarriage=getUniqueID();leader.controls=0;
+        leader.driverWasSeated = player.getRidingEntity() instanceof SeatEntity;
         leader.cancelManualDocking();leader.nearbyStation=null;leader.nextManualStationSearch=0;
         if(leader.schedule!=null) {
             leader.schedulePaused=true;leader.scheduleWaiting=false;leader.waitTicks=0;leader.waitRuntime.reset();
@@ -559,23 +574,63 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
             RailwayTargetTile.Station station=TrainStationNavigation.parkedAt(leader.world,leader);
             if(station!=null)leader.dockAt(station);
         }
-        leader.lastInput=world.getTotalWorldTime();return true;
+        leader.lastInput = leader.world.getTotalWorldTime();
+        return DriveStart.STARTED;
     }
+
+    @Nullable private static IBlockState reachableControls(@Nullable BearingContraptionEntity structure,
+                                                            EntityPlayerMP player, @Nullable BlockPos pos) {
+        if (pos == null || structure == null || player.world != structure.world || !player.isEntityAlive()
+                || player.isSpectator() || structure.getContraptionLocalWorld() == null) return null;
+        IBlockState state = structure.getContraptionLocalWorld().getBlockState(pos);
+        if (!(state.getBlock() instanceof TrainControlsBlock)) return null;
+        // Measure reach to the actual carried block, not the MovingWorld entity's bounds.
+        // Use the unclipped shape so crossing a portal with the controls still on the
+        // other side does not immediately release the driver.
+        AxisAlignedBB target = structure.localBlockShapeToWorld(pos, structure.getPartialAngle(1F));
+        Vec3d eyes = player.getPositionEyes(1F);
+        return target != null && ContraptionInteractionMath.intersectsInteractionReach(player, eyes.x, eyes.y, eyes.z,
+                target.minX, target.minY, target.minZ, target.maxX, target.maxY, target.maxZ) ? state : null;
+    }
+
+    @Nullable private EntityPlayerMP driverPlayer() {
+        MinecraftServer server = world.getMinecraftServer();
+        return driver == null || server == null ? null : server.getPlayerList().getPlayerByUUID(driver);
+    }
+
+    @Nullable private RailwayCarriageEntity drivingCarriage(EntityPlayerMP player) {
+        if (driverCarriage == null || !(player.world instanceof WorldServer)) return null;
+        Entity entity = ((WorldServer) player.world).getEntityFromUuid(driverCarriage);
+        return entity instanceof RailwayCarriageEntity && !entity.isDead ? (RailwayCarriageEntity) entity : null;
+    }
+
+    private boolean driverAtControls(EntityPlayerMP player) {
+        if (driverWasSeated && !(player.getRidingEntity() instanceof SeatEntity)) return false;
+        RailwayCarriageEntity carriage = drivingCarriage(player);
+        return carriage != null && reachableControls(carriage.body(), player, driverControls) != null;
+    }
+
+    @Nullable private EntityPlayerMP activeDriver() {
+        EntityPlayerMP player = driverPlayer();
+        return player != null && world.getTotalWorldTime() - lastInput <= DRIVER_TIMEOUT && driverAtControls(player)
+                ? player : null;
+    }
+
     public boolean input(EntityPlayerMP player,int mask) {
         RailwayCarriageEntity leader = trainController();
         if(leader==null||leader.driver==null||!leader.driver.equals(player.getUniqueID())
                 ||!getUniqueID().equals(leader.driverCarriage))return false;
-        RailwayCarriageEntity local=player.world==world?this:portalCopy();
-        BearingContraptionEntity structure=local==null?null:local.body();
-        if(structure==null||!structure.getEntityBoundingBox().grow(4D).contains(player.getPositionVector())||player.isSpectator()){
-            leader.clearDriving();return false;
+        if (leader.world.getTotalWorldTime() - leader.lastInput > DRIVER_TIMEOUT || !leader.driverAtControls(player)) {
+            leader.releaseDriver();
+            return false;
         }
+        leader.driverWasSeated |= player.getRidingEntity() instanceof SeatEntity;
         leader.controls=mask&63;
         if ((mask & 32) != 0 && world.getTotalWorldTime() - leader.lastHonk >= 10) {
             leader.lastHonk = world.getTotalWorldTime();
             leader.honk(player);
         }
-        leader.lastInput=world.getTotalWorldTime();return true;
+        leader.lastInput=leader.world.getTotalWorldTime();return true;
     }
     private void honk(EntityPlayerMP player) {
         List<RailwayCarriageEntity> cars = trainCarriages();
@@ -599,13 +654,23 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     }
     public void stopDriving(EntityPlayerMP player){
         RailwayCarriageEntity leader = trainController();
-        if(leader!=null&&leader.driver!=null&&leader.driver.equals(player.getUniqueID())){
+        if(leader!=null && player.getUniqueID().equals(leader.driver) && getUniqueID().equals(leader.driverCarriage)) {
             leader.clearDriving();
         }
     }
+
+    private void releaseDriver() {
+        EntityPlayerMP player = driverPlayer();
+        RailwayCarriageEntity carriage = player == null ? null : drivingCarriage(player);
+        clearDriving();
+        if (carriage != null && player.connection != null) {
+            ModNetwork.CHANNEL.sendTo(new TrainControlClientPacket(carriage.getEntityId()), player);
+        }
+    }
+
     private void clearDriving(){
         cancelManualDocking();nearbyStation=null;nextManualStationSearch=0;
-        driver=null;driverCarriage=null;driverControls=null;driverDirection=1;controls=0;
+        driver=null;driverCarriage=null;driverControls=null;driverDirection=1;controls=0;driverWasSeated=false;
     }
     private void cancelManualDocking() {
         if(manualDocking){route=null;destination=null;destinationStation=null;}
@@ -829,6 +894,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         if(portalProxy)return;
         if(portalPending)return;
         if (trainLeader != null && !trainLeader.equals(getUniqueID())) return;
+        if (driver != null && activeDriver() == null) releaseDriver();
         if (damageGraceTicks > 0) damageGraceTicks--;
         if (crashed) { haltLoadedCarriages(); return; }
         prevPosX=posX;prevPosY=posY;prevPosZ=posZ;
@@ -865,7 +931,6 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         Vec3d at=cursor.position(graph);
         World cursorWorld=cursor.world(world);
         if(at==null||cursorWorld==null||!cursorWorld.isBlockLoaded(cursor.track())){speed=0D;motionX=motionY=motionZ=0D;return;}
-        if(driver!=null && world.getTotalWorldTime()-lastInput>20)clearDriving();
         int direction=driverDirection*(((controls&1)!=0?1:0)-((controls&2)!=0?1:0));
         TrackCursor speedCursor = trainPath == null ? cursor : trainPath.at(graph, speed >= 0D ? trainPath.span() : 0D);
         double max=speedCursor!=null&&speedCursor.edge(graph)!=null&&speedCursor.edge(graph).curve()!=null?.525D:1.05D;

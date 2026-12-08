@@ -23,7 +23,14 @@ public final class TrainControlClient {
     private static int carriage=-1,lastMask=-1,refresh,spawnGrace;
     private static BlockPos controlsPos;
     private TrainControlClient() { }
-    public static void start(int entityId,BlockPos pos){carriage=entityId;if(pos!=null)controlsPos=pos.toImmutable();lastMask=-1;refresh=0;spawnGrace=40;}
+    public static void start(int entityId, BlockPos pos) {
+        if (pos == null) {
+            // A server-side release for another carriage must not clear a newer session.
+            if (entityId < 0 || carriage == entityId) reset();
+            return;
+        }
+        carriage=entityId;controlsPos=pos.toImmutable();lastMask=-1;refresh=0;spawnGrace=40;
+    }
     public static boolean isControlling(int entityId,BlockPos pos){return carriage==entityId&&pos.equals(controlsPos);}
     public static int inputMask(){return Math.max(0,lastMask);}
     private static boolean pressed(KeyBinding key){
@@ -31,12 +38,13 @@ public final class TrainControlClient {
     }
     private static void stop(){
         if(carriage>=0)ModNetwork.CHANNEL.sendToServer(new TrainControlInputPacket(carriage,0,true));
-        carriage=-1;lastMask=-1;controlsPos=null;
+        reset();
     }
+    private static void reset(){carriage=-1;lastMask=-1;controlsPos=null;}
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(event.phase!=TickEvent.Phase.END||carriage<0)return;
         Minecraft mc=Minecraft.getMinecraft();
-        if(mc.player==null||mc.world==null){carriage=-1;controlsPos=null;return;}
+        if(mc.player==null||mc.world==null){reset();return;}
         if(mc.currentScreen!=null||pressed(mc.gameSettings.keyBindSneak)||mc.player.isSpectator()){stop();return;}
         if(!(mc.world.getEntityByID(carriage) instanceof RailwayCarriageEntity)){if(spawnGrace-->0)return;stop();return;}
         spawnGrace=0;

@@ -1,6 +1,7 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
 import com.cogwork.cogworkbridge.Reference;
+import com.cogwork.cogworkbridge.content.decoration.SeatEntity;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
@@ -30,6 +31,7 @@ public final class BearingContraptionCollisionEvents {
             return;
         }
         if (!event.world.isRemote) {
+            SeatEntity.finishRailwaySeatUpdates(event.world, null);
             for (net.minecraft.entity.player.EntityPlayerMP player :
                     event.world.getMinecraftServer().getPlayerList().getPlayers()) {
                 if (player.world == event.world) {

@@ -1,5 +1,7 @@
 package com.cogwork.cogworkbridge.content.contraptions.bearing;
 
+import com.cogwork.cogworkbridge.content.decoration.SeatBlock;
+import com.cogwork.cogworkbridge.content.trains.track.TrainControlsBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -102,12 +104,6 @@ public final class BearingContraptionInteractionHandler {
             }
 
             IBlockState state = snapshot.state();
-            if (state.getBlock() instanceof com.cogwork.cogworkbridge.content.decoration.SeatBlock
-                    && com.cogwork.cogworkbridge.content.decoration.SeatBlock.dyeColor(player.getHeldItem(hand)) < 0
-                    && com.cogwork.cogworkbridge.content.decoration.SeatBlock.sitOnContraption(player, entity, localPos)) {
-                player.swingArm(hand);
-                return;
-            }
             World previousWorld = player.world;
             World interactionWorld = entity.getInteractionWorld();
             boolean opened;
@@ -122,69 +118,73 @@ public final class BearingContraptionInteractionHandler {
                 player.swingArm(hand);
                 return;
             }
-            try {
-                // Vanilla and modded block hooks frequently mix the supplied
-                // world with player.world. Keep the player and block call in
-                // the same virtual-world context for the duration of the use.
-                player.setWorld(interactionWorld);
-                blockHit(player, entity, localPos, referencePos, state, hand,
-                        side, hitX, hitY, hitZ, secondaryUse);
-            } finally {
-                player.setWorld(previousWorld);
-            }
+            blockHit(player, entity, localPos, referencePos, state, hand,
+                    side, hitX, hitY, hitZ, secondaryUse);
         } finally {
             entity.commitInteractionChanges();
             entity.finishInteractionSession();
         }
     }
 
-    private static boolean blockHit(EntityPlayerMP player,
-                                    BearingContraptionEntity entity,
-                                    BlockPos localPos, BlockPos referencePos,
-                                    IBlockState state,
-                                    EnumHand hand, EnumFacing side,
-                                    float hitX, float hitY, float hitZ,
-                                    boolean secondaryUse) {
-        World interactionWorld = entity.getInteractionWorld();
-        Vec3d virtualHit = entity.localBlockCenterToWorld(localPos);
+    private static void blockHit(EntityPlayerMP player,
+                                 BearingContraptionEntity entity,
+                                 BlockPos localPos, BlockPos referencePos,
+                                 IBlockState state,
+                                 EnumHand hand, EnumFacing side,
+                                 float hitX, float hitY, float hitZ,
+                                 boolean secondaryUse) {
+        Vec3d worldHit = entity.localBlockCenterToWorld(localPos);
+        // Public Forge listeners receive world coordinates and the real WorldServer.
+        // EntityPlayerMP#getServerWorld cannot be called with a FakeWorld installed.
         PlayerInteractEvent.RightClickBlock event =
                 new PlayerInteractEvent.RightClickBlock(
-                        player, hand, referencePos, side, virtualHit);
+                        player, hand, referencePos, side, worldHit);
         MinecraftForge.EVENT_BUS.post(event);
-        if (event.isCanceled()
-                || event.getUseBlock() == Event.Result.DENY) {
-            return false;
+        if (event.isCanceled() || event.getUseBlock() == Event.Result.DENY) {
+            return;
         }
-        // Let third-party blocks receive their normal activation callback.
-        // Their GUI bridge is responsible for translating the carried block;
-        // silently vetoing the callback made Mekanism and other machines
-        // appear non-interactive even when their tile was valid.
-        boolean activated = state.getBlock().onBlockActivated(
-                interactionWorld, localPos, state, player, hand,
-                side, hitX, hitY, hitZ);
-        if (secondaryUse) {
-            activated = false;
-        }
-        if (activated) {
+        if (activateOrUseItem(player, entity, localPos, state, hand, side,
+                hitX, hitY, hitZ, secondaryUse, event.getUseItem())) {
             player.swingArm(hand);
-            return true;
         }
-        ItemStack stack = player.getHeldItem(hand);
-        if (!stack.isEmpty()
-                && (event.getUseItem() == Event.Result.ALLOW
-                || event.getUseItem() != Event.Result.DENY)) {
+    }
+
+    private static boolean activateOrUseItem(EntityPlayerMP player,
+                                              BearingContraptionEntity entity,
+                                              BlockPos localPos, IBlockState state,
+                                              EnumHand hand, EnumFacing side,
+                                              float hitX, float hitY, float hitZ,
+                                              boolean secondaryUse, Event.Result useItem) {
+        World realWorld = player.world;
+        World interactionWorld = entity.getInteractionWorld();
+        try {
+            // Seats and train controls take local block coordinates but must
+            // mount or control from the real player world. Other hooks may
+            // read local blocks through player.world (e.g. carried machine GUIs).
+            if (!(state.getBlock() instanceof SeatBlock) && !(state.getBlock() instanceof TrainControlsBlock)) {
+                player.setWorld(interactionWorld);
+            }
+            boolean activated = state.getBlock().onBlockActivated(
+                    interactionWorld, localPos, state, player, hand,
+                    side, hitX, hitY, hitZ);
+            if (activated && !secondaryUse) {
+                return true;
+            }
+            ItemStack stack = player.getHeldItem(hand);
+            if (stack.isEmpty() || useItem == Event.Result.DENY) {
+                return false;
+            }
+            player.setWorld(interactionWorld);
             EnumActionResult result = stack.onItemUse(
                     player, interactionWorld, localPos, hand, side,
                     hitX, hitY, hitZ);
             if (result != EnumActionResult.FAIL) {
                 entity.syncInteractionBlock(localPos);
             }
-            if (result == EnumActionResult.SUCCESS) {
-                player.swingArm(hand);
-                return true;
-            }
+            return result == EnumActionResult.SUCCESS;
+        } finally {
+            player.setWorld(realWorld);
         }
-        return false;
     }
 
     private static BearingContraptionEntity findEntity(World world, int entityId) {
@@ -225,7 +225,7 @@ public final class BearingContraptionInteractionHandler {
         }
         Vec3d traceEnd = clientTraceEnd != null
                 && eyes.squareDistanceTo(clientTraceEnd) > 0.0D
-                ? clientTraceEnd : target.getCenter();
+                ? clientTraceEnd : ContraptionInteractionMath.boxCenter(target);
         BearingContraptionEntity.ContraptionHit hit =
                 entity.rayTraceAtAngle(traceOrigin, traceEnd, tracedAngle);
         if (hit != null && hit.localPos().equals(localPos)) {

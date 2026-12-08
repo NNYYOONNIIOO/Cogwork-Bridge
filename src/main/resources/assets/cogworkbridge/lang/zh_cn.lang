@@ -1413,6 +1413,7 @@ gui.cogworkbridge.station.default_name=轨道站
 gui.cogworkbridge.station.assembly_hint=在直轨上放置铁路机壳以安装转向架，将结构连接到转向架后组装列车。
 tile.cogworkbridge.controls.name=列车驾驶台
 cogworkbridge.train.controls_busy=驾驶台已被占用
+cogworkbridge.train.controls_unavailable=驾驶台暂不可用
 cogworkbridge.train.controls_hint=移动按键驾驶 | 按住%s进站 | %s鸣笛 | %s退出驾驶
 cogworkbridge.train.approach_station=按住%s以停靠%s
 cogworkbridge.train.approaching_station=正在停靠%s（%s米）

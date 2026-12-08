@@ -22,6 +22,7 @@ public final class BearingContraptionClientCollisionEvents {
         }
         Minecraft minecraft = Minecraft.getMinecraft();
         EntityPlayerSP player = minecraft.player;
+        RailwaySeatClientEvents.updateSeats(minecraft.world);
         if (player == null || minecraft.world == null) {
             return;
         }
