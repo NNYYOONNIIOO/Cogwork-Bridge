@@ -1,6 +1,7 @@
 package com.cogwork.cogworkbridge.core;
 
 import net.minecraft.launchwrapper.Launch;
+import net.minecraft.launchwrapper.LaunchClassLoader;
 import net.minecraftforge.fml.relauncher.CoreModManager;
 import net.minecraftforge.fml.relauncher.libraries.LibraryManager;
 import org.junit.jupiter.api.AfterEach;
@@ -11,6 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -80,6 +82,21 @@ class TargetJarLocatorTest {
         assertEquals(Collections.singletonList(siblingMod.toFile()), LibraryManager.gatherLegacyCanidates(gameDir.toFile()));
         assertEquals(file.toRealPath(), TargetJarLocator.resolve(gameDir.toFile()).getFile().toPath());
         assertTrue(CoreModManager.getIgnoredMods().isEmpty());
+    }
+
+    @Test
+    void refusesAnArchiveAlreadyOnTheLaunchClasspathWithoutTrustingAFileNameSkip() throws IOException {
+        Path archive = fixture(mods(), "renamed-create.jar", METADATA, "1.21.1", true, true);
+        LaunchClassLoader original = Launch.classLoader;
+        try (LaunchClassLoader candidate = new LaunchClassLoader(new URL[]{archive.toUri().toURL()})) {
+            Launch.classLoader = candidate;
+            IOException failure = assertThrows(TargetJarLocator.IsolationException.class,
+                    () -> TargetJarLocator.resolve(gameDir.toFile()));
+            assertTrue(failure.getMessage().contains("already on the LaunchWrapper classpath"));
+            assertTrue(CoreModManager.getIgnoredMods().isEmpty());
+        } finally {
+            Launch.classLoader = original;
+        }
     }
 
     @Test

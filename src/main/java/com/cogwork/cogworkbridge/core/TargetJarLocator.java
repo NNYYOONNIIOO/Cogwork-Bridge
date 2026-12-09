@@ -47,11 +47,15 @@ public final class TargetJarLocator {
     private TargetJarLocator() {}
 
     static TargetJar resolve(File gameDirectory) throws IOException {
+        return resolve(gameDirectory, null);
+    }
+
+    static TargetJar resolve(File gameDirectory, CleanroomArchiveIsolation cleanroom) throws IOException {
         Path home = gameDirectory.toPath().toAbsolutePath().normalize();
         Path mods = home.resolve("mods");
         Path resources = home.resolve(RESOURCE_DIRECTORY);
         try {
-            return resolveArchive(home.toRealPath());
+            return resolveArchive(home.toRealPath(), cleanroom);
         } catch (IOException | SecurityException failure) {
             String message = "Cogwork Bridge requires the original Create JAR for Minecraft 1.21.1. "
                     + failure.getMessage() + "\n"
@@ -64,7 +68,7 @@ public final class TargetJarLocator {
         }
     }
 
-    private static TargetJar resolveArchive(Path gameDirectory) throws IOException {
+    private static TargetJar resolveArchive(Path gameDirectory, CleanroomArchiveIsolation cleanroom) throws IOException {
         Path mods = gameDirectory.resolve("mods");
         List<File> inMods = new ArrayList<>();
         findModernCreate(mods.toFile(), inMods);
@@ -74,9 +78,10 @@ public final class TargetJarLocator {
             try {
                 // Also exclude recognizable but wrong-version, incomplete or duplicate Create archives.
                 // In those cases resolution fails, but FML must not add them as non-mod libraries.
-                ForgeArchiveIsolation.exclude(gameDirectory.toFile(), inMods);
+                ForgeArchiveIsolation.exclude(gameDirectory.toFile(), inMods, cleanroom);
             } catch (IOException | SecurityException failure) {
-                throw new IsolationException("Cannot safely keep Create out of Forge mod discovery: "
+                throw new IsolationException("Cannot safely keep Create out of "
+                        + (cleanroom == null ? "Forge" : "Cleanroom") + " mod discovery: "
                         + failure.getMessage() + ". Remove it from the mod directory before trying the separate data folder.", failure);
             }
             if (inMods.size() != 1) {

@@ -1,5 +1,6 @@
 package com.cogwork.cogworkbridge.core;
 
+import net.minecraftforge.fml.relauncher.FMLInjectionData;
 import net.minecraftforge.fml.relauncher.IFMLLoadingPlugin;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -19,7 +20,19 @@ public final class CogworkBridgeCore implements IFMLLoadingPlugin {
     private static final Logger LOGGER = LogManager.getLogger("CogworkBridgeCore");
 
     private static volatile List<TargetJar> targets = Collections.emptyList();
-    private static volatile Exception archiveFailure;
+    private static volatile IOException archiveFailure;
+
+    private static final CleanroomArchiveIsolation CLEANROOM = CleanroomArchiveIsolation.detect();
+
+    static {
+        if (CLEANROOM != null) {
+            // CoreModManager initializes discovered coremod classes before Cleanroom registers Mixins.
+            // A failed constructor can be skipped by that manager; a failed class initialization stops
+            // launch instead of leaving the original Create Mixin container eligible for registration.
+            initializeArchive(FMLInjectionData.data()[6]);
+            if (archiveFailure != null) throw new IllegalStateException(archiveFailure.getMessage(), archiveFailure);
+        }
+    }
 
     @Override
     public String[] getASMTransformerClass() {
@@ -45,21 +58,35 @@ public final class CogworkBridgeCore implements IFMLLoadingPlugin {
 
     @Override
     public void injectData(Map<String, Object> data) {
-        // Forge supplies mcLocation on both sides. The manifest pass is complete,
-        // but FML has not yet scanned ordinary mod and library candidates.
-        Object location = data.get("mcLocation");
+        if (CLEANROOM == null) {
+            // Stock Forge has finished the manifest pass but has not scanned ordinary mod candidates.
+            initializeArchive(data.get("mcLocation"));
+        }
+        IOException failure = archiveFailure;
+        if (failure instanceof TargetJarLocator.IsolationException) {
+            throw new IllegalStateException(failure.getMessage(), failure);
+        }
+        for (TargetJar target : targets) {
+            try {
+                ForgeArchiveIsolation.verifyNotOnLaunchClasspath(target.getFile());
+            } catch (IOException unsafe) {
+                throw new IllegalStateException("Cogwork Bridge cannot use Create as data: " + unsafe.getMessage()
+                        + ". Remove the JAR from the classpath and put it in the separate "
+                        + TargetJarLocator.RESOURCE_DIRECTORY + " directory.", unsafe);
+            }
+        }
+    }
+
+    private static void initializeArchive(Object location) {
         targets = Collections.emptyList();
         File gameDirectory = location instanceof File ? (File) location : null;
         archiveFailure = null;
         try {
             if (gameDirectory == null) throw new IOException("Forge did not supply mcLocation to Cogwork Bridge's core plugin.");
-            TargetJar target = TargetJarLocator.resolve(gameDirectory);
+            TargetJar target = TargetJarLocator.resolve(gameDirectory, CLEANROOM);
             targets = Collections.singletonList(target);
             LOGGER.info("Using Create 1.21.1 archive as resources and recipes only: {} (version {})",
                     target.getFile(), target.getImplementationVersion());
-        } catch (TargetJarLocator.IsolationException failure) {
-            LOGGER.error(failure.getMessage());
-            throw new IllegalStateException(failure.getMessage(), failure);
         } catch (IOException failure) {
             archiveFailure = failure;
             // This log message is emitted even if a missing Forge mod dependency prevents

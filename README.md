@@ -31,6 +31,8 @@
 
 只有安装思索的客户端才需要 MixinBooter。`libs/` 是构建依赖目录，不是整包安装清单，不要把整个目录复制到 `mods/`。
 
+在 **Cleanroom 0.6.5-alpha** 上运行这份 Forge 包时，原版 Create 同样可以直接放在 `mods/`：桥接器会在 Cleanroom 注册 Mixin 前隔离它，不需要创建或修改 `.meta`。Cleanroom 本身仍需使用它要求的 Java 版本；不要同时安装两个桥接器版本。
+
 ### CraftTweaker：保留配方输入
 
 在脚本的物品输入后加 `.reuse()`，就能让机器检查这份物品但不消耗它。没有标记的其他物品和流体照常消耗；JEI 会按槽位标注「催化剂（保留，不消耗）」或「加工时消耗」。
@@ -74,6 +76,8 @@ On **both sides**, put `cogworkbridge-forge-0.1.0-alpha.jar`, **Farmer's Future 
 
 - **Tutorials:** The normal build includes the adapter. Install [Forge Ponder `0.3.7-beta-forge.1`](libs/ponder_legacy-0.3.7-beta-forge.1.jar) and **MixinBooter 10.7** on the client only. Do not use Ponder Legacy `1.7.1` for Cleanroom or the older `1.3.0-alpha.1`. Cleanroom-dependent subprocess recording is unavailable in the Forge Ponder build.
 - **Other optional mods:** JEI **4.24.0.1040** for recipe browsing, Just Enough Characters **1.12.0-3.7.4** for pinyin search in the Cogwork creative tab, and [CraftTweaker **4.1.20.699**](libs/CraftTweaker2-1.12-4.1.20.699.jar) for scripting. JEI and Just Enough Characters are client mods for these integrations; use matching CraftTweaker scripts on both sides in multiplayer.
+
+On **Cleanroom 0.6.5-alpha**, this Forge build keeps the original Create JAR out of Mixin registration without creating or changing a `.meta` file. You can still put it directly in `mods/`. Use the Java version required by Cleanroom itself; do not install both Bridge editions.
 
 ### CraftTweaker: reusable inputs
 

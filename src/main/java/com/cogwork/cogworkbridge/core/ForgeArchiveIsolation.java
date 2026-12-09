@@ -15,6 +15,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,7 +24,7 @@ import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 
-/** Excludes a passive, modern Create archive from stock Forge 2864's ordinary mod scan. */
+/** Checks that a modern Create archive is passive and excludes it from mod discovery. */
 final class ForgeArchiveIsolation {
     private static final Logger LOGGER = LogManager.getLogger("CogworkBridgeCore");
     // LibraryManager.setup and CoreModManager.discoverCoreMods run before injectData.
@@ -34,7 +35,7 @@ final class ForgeArchiveIsolation {
 
     private ForgeArchiveIsolation() {}
 
-    static void exclude(File gameDirectory, List<File> archives) throws IOException {
+    static void exclude(File gameDirectory, List<File> archives, CleanroomArchiveIsolation cleanroom) throws IOException {
         Set<File> dataFiles = new HashSet<>();
         Set<String> ignoredNames = new LinkedHashSet<>();
         for (File archive : archives) {
@@ -47,30 +48,46 @@ final class ForgeArchiveIsolation {
         }
         verifyNotOnLaunchClasspath(dataFiles);
 
-        // Use the same candidate sources as Loader.identifyMods. Its skip list is keyed by
-        // basename, not path: check aliases and refuse to accidentally hide another mod.
+        if (cleanroom != null) {
+            cleanroom.exclude(dataFiles, ignoredNames);
+            CoreModManager.getReparseableCoremods().removeAll(ignoredNames);
+        } else {
+            checkForgeCandidates(gameDirectory, dataFiles, ignoredNames);
+        }
+        List<String> ignored = CoreModManager.getIgnoredMods();
+        for (String name : ignoredNames) {
+            if (!ignored.contains(name)) ignored.add(name);
+        }
+        LOGGER.info(cleanroom == null ? "Excluded Create from Forge mod and library discovery: {}" :
+                "Excluded Create before Cleanroom registers Mixin containers: {}", archives);
+    }
+
+    private static void checkForgeCandidates(File gameDirectory, Set<File> dataFiles, Set<String> ignoredNames)
+            throws IOException {
+        // Use the same candidate sources as Loader.identifyMods.
         List<File> candidates = LibraryManager.gatherLegacyCanidates(gameDirectory);
         for (Artifact artifact : LibraryManager.flattenLists(gameDirectory)) {
             Artifact resolved = Repository.resolveAll(artifact);
             if (resolved != null) candidates.add(resolved.getFile());
         }
         for (File candidate : candidates) {
-            if (dataFiles.contains(candidate.getCanonicalFile())) {
-                checkSidecar(candidate);
-                ignoredNames.add(candidate.getName());
-            }
+            if (dataFiles.contains(candidate.getCanonicalFile())) checkSidecar(candidate);
+        }
+        checkCandidateNames(candidates, dataFiles, ignoredNames, "Forge");
+    }
+
+    static void checkCandidateNames(Iterable<File> candidates, Set<File> dataFiles, Set<String> ignoredNames,
+                                    String loader) throws IOException {
+        // The skip list is keyed by basename, not path; don't accidentally hide an unrelated mod.
+        for (File candidate : candidates) {
+            if (dataFiles.contains(candidate.getCanonicalFile())) ignoredNames.add(candidate.getName());
         }
         for (File candidate : candidates) {
             if (ignoredNames.contains(candidate.getName()) && !dataFiles.contains(candidate.getCanonicalFile())) {
-                throw new IOException("an unrelated Forge candidate has the same filename at " + candidate
+                throw new IOException("an unrelated " + loader + " candidate has the same filename at " + candidate
                         + "; rename the Create file so its basename is unique");
             }
         }
-        List<String> ignored = CoreModManager.getIgnoredMods();
-        for (String name : ignoredNames) {
-            if (!ignored.contains(name)) ignored.add(name);
-        }
-        LOGGER.info("Excluded Create from Forge mod and library discovery: {}", archives);
     }
 
     private static void checkSidecar(File archive) throws IOException {
@@ -92,6 +109,10 @@ final class ForgeArchiveIsolation {
                         + " (Forge reads it before Cogwork Bridge starts)");
             }
         }
+    }
+
+    static void verifyNotOnLaunchClasspath(File archive) throws IOException {
+        verifyNotOnLaunchClasspath(Collections.singleton(archive.getCanonicalFile()));
     }
 
     private static void verifyNotOnLaunchClasspath(Set<File> dataFiles) throws IOException {
