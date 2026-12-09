@@ -209,6 +209,19 @@ public final class TargetResourcePack extends FMLFileResourcePack {
         }
 
         boolean remappedTextures = false;
+        String modelPath = location.getPath();
+        if ("create".equals(location.getNamespace())
+                && ("models/block/track/bogey/coupling_head.json".equals(modelPath)
+                || "models/block/track/bogey/coupling_cable.json".equals(modelPath))) {
+            // 1.12 cannot resolve the child's #0 -> #wheel alias in its parent model.
+            JsonObject textures = model.getAsJsonObject("textures");
+            if (textures != null && textures.has("0") && "#wheel".equals(textures.get("0").getAsString())) {
+                String wheel = "create:block/bogey/wheel";
+                textures.addProperty("0", wheel);
+                if (!textures.has("particle")) textures.addProperty("particle", wheel);
+                remappedTextures = true;
+            }
+        }
         // These generated overlays belong to the modern trim atlas (not individual PNGs).
         // Vanilla 1.12 cannot set the trim_type predicate; keep the base cardboard model
         // and any unrelated item overrides instead of asking Forge to bake missing sprites.

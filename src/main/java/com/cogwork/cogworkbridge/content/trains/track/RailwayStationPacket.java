@@ -31,7 +31,7 @@ public final class RailwayStationPacket implements IMessage {
                         // A stale GUI cannot silently re-enter assembly or disassemble a train.
                         station.assemble(player);return;
                     }
-                    if(msg.assembling&&!station.assembling()&&station.trainPresent()&&!station.disassemble(player))return;
+                    if(msg.assembling&&!station.assembling()&&station.stoppedTrain()!=null&&!station.disassemble(player))return;
                     station.configure(msg.name,msg.assembling);
                     if(msg.assembling&&!station.assembling())
                         player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation("cogworkbridge.train.invalid_station"),true);

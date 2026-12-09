@@ -2,6 +2,7 @@ package com.cogwork.cogworkbridge.content.trains.track;
 
 import net.minecraft.block.Block;
 import java.util.Objects;
+import java.util.UUID;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraption;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.CarriedBearingAssembly;
@@ -63,12 +64,16 @@ public abstract class RailwayTargetTile extends TileEntity {
     public static final class Station extends RailwayTargetTile implements net.minecraft.util.ITickable {
         private String name="Track Station";
         private boolean assembling;
-        private boolean trainPresent;
+        @Nullable private UUID presentTrainId;
+        private String presentTrainName = "";
+        private String lastDisassembledTrainName = "";
         @Override protected String kind(){return "station";}
         @Override protected String targetName(){return name;}
         public String name(){return name;}
         public boolean assembling(){return assembling;}
-        public boolean trainPresent(){return trainPresent;}
+        public boolean trainPresent(){return presentTrainId != null;}
+        @Nullable public UUID presentTrainId(){return presentTrainId;}
+        public String presentTrainName(){return presentTrainName;}
         @Nullable public RailwayCarriageEntity stoppedTrain() {
             if(!hasValidTarget())return null;
             TrackShape shape=world.getBlockState(target()).getValue(TrackBlock.SHAPE);
@@ -88,10 +93,29 @@ public abstract class RailwayTargetTile extends TileEntity {
         }
         @Override public void update() {
             if(world==null||world.isRemote||(world.getTotalWorldTime()+pos.hashCode())%5!=0)return;
-            RailwayCarriageEntity train=stoppedTrain();boolean present=train!=null;
+            RailwayCarriageEntity train=stoppedTrain();
             if(train!=null)com.cogwork.cogworkbridge.content.logistics.port.MailboxNetwork.get(world).exchange(world,pos,train);
-            if(trainPresent==present)return;
-            trainPresent=present;changed();world.updateComparatorOutputLevel(pos,getBlockType());
+            showTrain(train);
+        }
+        private void showTrain(@Nullable RailwayCarriageEntity train) {
+            UUID id = train == null ? null : train.trainId();
+            String trainName = train == null ? "" : train.trainName();
+            if (Objects.equals(id, presentTrainId) && trainName.equals(presentTrainName)) return;
+            boolean presenceChanged = (id == null) != (presentTrainId == null);
+            presentTrainId = id;
+            presentTrainName = trainName;
+            changed();
+            if (presenceChanged) world.updateComparatorOutputLevel(pos, getBlockType());
+        }
+        boolean renameStoppedTrain(UUID expectedTrain, String requestedName) {
+            if (world == null || world.isRemote || assembling) return false;
+            String newName = RailwayTrainNamePacket.validName(requestedName);
+            if (newName == null) return false;
+            RailwayCarriageEntity train = stoppedTrain();
+            if (train == null || !expectedTrain.equals(train.trainId())) return false;
+            train.setCustomNameTag(newName);
+            showTrain(train);
+            return true;
         }
         public boolean disassemble(net.minecraft.entity.player.EntityPlayer player) {
             RailwayCarriageEntity train=stoppedTrain();
@@ -109,8 +133,12 @@ public abstract class RailwayTargetTile extends TileEntity {
             }
             net.minecraft.item.ItemStack schedule=train.removeSchedule();
             if(!schedule.isEmpty())net.minecraftforge.items.ItemHandlerHelper.giveItemToPlayer(player,schedule);
+            lastDisassembledTrainName = train.hasCustomName() ? train.getCustomNameTag() : "";
             for(RailwayCarriageEntity carriage:carriages)carriage.setDead();
-            trainPresent=false;changed();return true;
+            // Persist the remembered name even if no presence update has run yet.
+            markDirty();
+            showTrain(null);
+            return true;
         }
         /** Straight tracks available for bogey placement while assembling. */
         public java.util.List<BlockPos> assemblyTracks() {
@@ -331,7 +359,10 @@ public abstract class RailwayTargetTile extends TileEntity {
                         +(plan.second().getZ()-origin.getZ())*dz));
             }
             RailwayCarriageEntity.configureTrain(carriages,path,offsets,secondOffsets);
-            carriages.get(0).dockAt(this);
+            RailwayCarriageEntity train = carriages.get(0);
+            if (!lastDisassembledTrainName.isEmpty()) train.setCustomNameTag(lastDisassembledTrainName);
+            lastDisassembledTrainName = "";
+            train.dockAt(this);
             com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "train");
             if (carriages.size() >= 6) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "long_train");
             for (CarriagePlan plan : plans) com.cogwork.cogworkbridge.content.advancement.AllAdvancements.assembled(world, pos, plan.structure());
@@ -343,7 +374,9 @@ public abstract class RailwayTargetTile extends TileEntity {
                 children.get(i).removeFromWorld();structure.removeFromWorld(world,true);
                 body.sendSnapshotToTrackingPlayers();body.sendNestedSnapshots();
             }
-            assembling=false;changed();return true;
+            assembling=false;
+            showTrain(train);
+            return true;
         }
         private static void discardAssembly(java.util.List<RailwayCarriageEntity> carriages,
                 java.util.List<com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity> bodies) {
@@ -354,10 +387,27 @@ public abstract class RailwayTargetTile extends TileEntity {
             player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation("cogworkbridge.train."+reason),true);
         }
         @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {
-            super.writeToNBT(tag);tag.setString("StationName",name);tag.setBoolean("Assembling",assembling);tag.setBoolean("TrainPresent",trainPresent);return tag;
+            super.writeToNBT(tag);
+            tag.setString("StationName", name);
+            tag.setBoolean("Assembling", assembling);
+            if (!lastDisassembledTrainName.isEmpty()) tag.setString("LastDisassembledTrainName", lastDisassembledTrainName);
+            return tag;
+        }
+        @Override public NBTTagCompound getUpdateTag() {
+            NBTTagCompound tag = super.getUpdateTag();
+            if (presentTrainId != null) {
+                tag.setUniqueId("PresentTrain", presentTrainId);
+                tag.setString("PresentTrainName", presentTrainName);
+            }
+            return tag;
         }
         @Override public void readFromNBT(NBTTagCompound tag) {
-            super.readFromNBT(tag);name=tag.hasKey("StationName")?tag.getString("StationName"):"Track Station";assembling=tag.getBoolean("Assembling");trainPresent=tag.getBoolean("TrainPresent");
+            super.readFromNBT(tag);
+            name = tag.hasKey("StationName") ? tag.getString("StationName") : "Track Station";
+            assembling = tag.getBoolean("Assembling");
+            lastDisassembledTrainName = tag.getString("LastDisassembledTrainName");
+            presentTrainId = tag.hasUniqueId("PresentTrain") ? tag.getUniqueId("PresentTrain") : null;
+            presentTrainName = tag.getString("PresentTrainName");
         }
     }
     public static final class Signal extends RailwayTargetTile implements net.minecraft.util.ITickable {

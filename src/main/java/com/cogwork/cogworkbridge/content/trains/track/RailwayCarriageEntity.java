@@ -20,6 +20,9 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.network.datasync.DataParameter;
+import net.minecraft.network.datasync.DataSerializers;
+import net.minecraft.network.datasync.EntityDataManager;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -37,6 +40,10 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     enum DriveStart { STARTED, OCCUPIED, UNAVAILABLE }
 
     private static final int DRIVER_TIMEOUT = 20;
+    private static final DataParameter<NBTTagCompound> DATA_COUPLING =
+            EntityDataManager.createKey(RailwayCarriageEntity.class, DataSerializers.COMPOUND_TAG);
+    @Nullable private TrainCoupling coupling;
+    private boolean couplingsInitialized;
     @Nullable private TrackCursor cursor,previousCursor;
     @Nullable private TrackCursor secondBogeyCursor;
     @Nullable private TrackCursor previousSecondBogeyCursor;
@@ -198,6 +205,16 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     public RailwayCarriageEntity(World world) {
         super(world);setSize(.05F,.05F);noClip=true;canBePushed=false;setInvisible(true);setNoGravity(true);
     }
+    @Override protected void entityInit() {
+        super.entityInit();
+        dataManager.register(DATA_COUPLING, new NBTTagCompound());
+    }
+    @Override public void notifyDataManagerChange(DataParameter<?> key) {
+        super.notifyDataManagerChange(key);
+        if (DATA_COUPLING.equals(key)) coupling = TrainCoupling.read(dataManager.get(DATA_COUPLING));
+    }
+    @Nullable public TrainCoupling coupling() { return coupling; }
+
     public void initialize(TrackCursor cursor) {
         this.cursor=cursor;
         Vec3d position=cursor.position(RailwayNetworkData.get(world));
@@ -247,7 +264,27 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
             leader.trainMembers.add(carriage.getUniqueID());
         }
         leader.placeTrain(RailwayNetworkData.get(leader.world), carriages, false);
+        leader.initializeCouplings(carriages);
     }
+
+    private void initializeCouplings(@Nullable List<RailwayCarriageEntity> carriages) {
+        if (couplingsInitialized || carriages == null) return;
+        for (int i = 0; i + 1 < carriages.size(); i++) {
+            RailwayCarriageEntity carriage = carriages.get(i), next = carriages.get(i + 1);
+            if (carriage.coupling != null && carriage.coupling.nextCarriage.equals(next.getUniqueID())) continue;
+            BearingContraptionEntity firstBody = carriage.body(), nextBody = next.body();
+            if (firstBody == null || nextBody == null) return;
+            int bogeySpacing = carriage.secondBogeyOffset < 0D ? 0
+                    : (int) Math.round(carriage.secondBogeyOffset - carriage.trainOffset);
+            TrainCoupling link = TrainCoupling.between(next.getUniqueID(), firstBody.getAnchor(), bogeySpacing, nextBody.getAnchor());
+            if (link == null) continue;
+            carriage.dataManager.set(DATA_COUPLING, link.write());
+            RailwayCarriageEntity copy = carriage.portalCopy();
+            if (copy != null) copy.dataManager.set(DATA_COUPLING, link.write());
+        }
+        couplingsInitialized = true;
+    }
+
     private Entity findTrainEntity(UUID id) {
         if(world.getMinecraftServer()==null)return null;
         for(WorldServer level:world.getMinecraftServer().worlds){Entity entity=level.getEntityFromUuid(id);if(entity!=null&&!entity.isDead&&! (entity instanceof RailwayCarriageEntity&&(((RailwayCarriageEntity) entity).portalPending||((RailwayCarriageEntity) entity).portalProxy)))return entity;}return null;
@@ -896,13 +933,19 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         if (trainLeader != null && !trainLeader.equals(getUniqueID())) return;
         if (driver != null && activeDriver() == null) releaseDriver();
         if (damageGraceTicks > 0) damageGraceTicks--;
-        if (crashed) { haltLoadedCarriages(); return; }
+        if (crashed) {
+            if (!couplingsInitialized) initializeCouplings(trainCarriages());
+            haltLoadedCarriages();
+            return;
+        }
         prevPosX=posX;prevPosY=posY;prevPosZ=posZ;
         if(cursor==null){motionX=motionY=motionZ=0D;return;}
         RailwayNetworkData graph=RailwayNetworkData.get(world);
         List<RailwayCarriageEntity> carriages = null;
         if (trainLeader != null) {
             carriages = trainCarriages();
+            // Populate links for trains saved before couplers were added.
+            initializeCouplings(carriages);
             if (trainPath == null || carriages == null || !trainPath.usable(world, graph)) {
                 haltLoadedCarriages();
                 return;
@@ -1020,6 +1063,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         tag.setBoolean("TrainCrashed", crashed); tag.setInteger("CrashDirection", crashDirection);
         if(dockedStation!=null){tag.setLong("DockedStation",dockedStation.toLong());tag.setInteger("DockedDimension",dockedDimension);}
         if(bodyId!=null)tag.setUniqueId("CarriageBody",bodyId);
+        if(coupling!=null)tag.setTag("CarriageCoupling",coupling.write());
         if(portalPassage!=null)tag.setTag("PortalPassage",portalPassage.write());
         tag.setBoolean("PortalProxy",portalProxy);if(portalBodyId!=null)tag.setUniqueId("PortalBody",portalBodyId);
         if(secondBogeyCursor!=null)tag.setTag("SecondBogeyCursor",secondBogeyCursor.write());
@@ -1058,6 +1102,8 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         waitRuntime.read(tag.getTagList("WaitGroups",10));
         destinationDimension=tag.hasKey("ScheduleDimension")?tag.getInteger("ScheduleDimension"):world.provider.getDimension();
         bodyId=tag.hasUniqueId("CarriageBody")?tag.getUniqueId("CarriageBody"):null;speed=0D;
+        dataManager.set(DATA_COUPLING, tag.getCompoundTag("CarriageCoupling"));
+        couplingsInitialized = false;
         trainLeader=tag.hasUniqueId("TrainLeader")?tag.getUniqueId("TrainLeader"):null;
         trainOffset=tag.getDouble("TrainOffset");
         secondBogeyOffset=tag.hasKey("SecondBogeyOffset")?tag.getDouble("SecondBogeyOffset"):-1D;

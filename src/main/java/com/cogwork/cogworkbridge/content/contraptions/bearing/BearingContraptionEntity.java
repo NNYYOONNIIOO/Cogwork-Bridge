@@ -320,6 +320,11 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     public net.minecraft.entity.item.EntityMinecart getMountedCart() {
         return findMountedCart(mountedCart);
     }
+    /** Identifies the mount without scanning client entities. */
+    @javax.annotation.Nullable
+    public java.util.UUID mountedCartId() {
+        return world.isRemote ? dataManager.get(DATA_CART).orNull() : mountedCart;
+    }
     /** Reset both interpolation endpoints after a railway dimension transition. */
     public void setRailwayPortalPose(com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity cart) {
         mountedCart=cart.getUniqueID();loadedMountedCart=cart;

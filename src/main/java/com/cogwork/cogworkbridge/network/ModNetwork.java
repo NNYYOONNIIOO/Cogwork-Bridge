@@ -151,6 +151,8 @@ public final class ModNetwork {
                 com.cogwork.cogworkbridge.content.logistics.table.TableClothPricePacket.class, 60, Side.SERVER);
         CHANNEL.registerMessage(com.cogwork.cogworkbridge.content.trains.track.TrackConnectPacket.Handler.class,
                 com.cogwork.cogworkbridge.content.trains.track.TrackConnectPacket.class, 61, Side.SERVER);
+        CHANNEL.registerMessage(com.cogwork.cogworkbridge.content.trains.track.RailwayTrainNamePacket.Handler.class,
+                com.cogwork.cogworkbridge.content.trains.track.RailwayTrainNamePacket.class, 62, Side.SERVER);
         registered = true;
     }
 

@@ -26,7 +26,7 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid=Reference.MOD_ID,value=Side.CLIENT)
 public final class BogeyRenderer extends TileEntitySpecialRenderer<BogeyTile> {
     private static final String[] PARTS={"bogey_frame","bogey_wheel","bogey_drive","bogey_drive_belt",
-            "bogey_drive_piston","bogey_drive_wheel","bogey_drive_wheel_pin"};
+            "bogey_drive_piston","bogey_drive_wheel","bogey_drive_wheel_pin","coupling_head","coupling_cable"};
     private static final Map<String,IBakedModel> MODELS=new HashMap<>();
     private static IModel model(String part) {
         return ModelLoaderRegistry.getModelOrLogError(new ResourceLocation("create","block/track/bogey/"+part),
@@ -40,7 +40,7 @@ public final class BogeyRenderer extends TileEntitySpecialRenderer<BogeyTile> {
         for(String part:PARTS)MODELS.put(part,model(part).bake(ModelRotation.X0_Y0,DefaultVertexFormats.BLOCK,
                 s->atlas.getAtlasSprite(s.toString())));
     }
-    private static void part(String name){FastStateRendering.getInstance().renderFast(MODELS.get(name),Blocks.AIR.getDefaultState());}
+    static void part(String name){FastStateRendering.getInstance().renderFast(MODELS.get(name),Blocks.AIR.getDefaultState());}
     @Override public void render(BogeyTile tile,double x,double y,double z,float partial,int destroy,float alpha){
         Object candidateBogey = tile.getBlockType();
         if(!(candidateBogey instanceof BogeyBlock))return;

@@ -1410,6 +1410,7 @@ gui.cogworkbridge.station.assembly=列车组装
 gui.cogworkbridge.station.assemble=组装
 gui.cogworkbridge.station.disassemble=拆卸列车
 gui.cogworkbridge.station.default_name=轨道站
+gui.cogworkbridge.station.train_name=列车名称
 gui.cogworkbridge.station.assembly_hint=在直轨上放置铁路机壳以安装转向架，将结构连接到转向架后组装列车。
 tile.cogworkbridge.controls.name=列车驾驶台
 cogworkbridge.train.controls_busy=驾驶台已被占用

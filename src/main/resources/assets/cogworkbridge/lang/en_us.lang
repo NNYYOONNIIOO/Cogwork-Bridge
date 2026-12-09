@@ -1410,6 +1410,7 @@ gui.cogworkbridge.station.assembly=Train assembly
 gui.cogworkbridge.station.assemble=Assemble
 gui.cogworkbridge.station.disassemble=Disassemble train
 gui.cogworkbridge.station.default_name=Track Station
+gui.cogworkbridge.station.train_name=Train Name
 gui.cogworkbridge.station.assembly_hint=Place railway casings on the straight track to install bogeys. Connect the structure to them, then assemble the train.
 tile.cogworkbridge.controls.name=Train Controls
 cogworkbridge.train.controls_busy=These controls are already in use
