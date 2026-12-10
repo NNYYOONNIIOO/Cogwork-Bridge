@@ -8,6 +8,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
+import net.minecraft.init.SoundEvents;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
@@ -15,6 +16,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
+import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.RayTraceResult;
@@ -90,13 +92,15 @@ public class PaletteDoor extends BlockDoor {
         TileEntity tile = world.getTileEntity(bottom);
         if (!(tile instanceof DoorStateTile)) return false;
         DoorStateTile door = (DoorStateTile) tile;
-        if (!world.isRemote) setOpen(world, bottom, door, !door.open, player);
+        if (!world.isRemote) setOpen(world, bottom, door, !door.open);
         return true;
     }
-    private void setOpen(World world, BlockPos pos, DoorStateTile door, boolean open, @Nullable EntityPlayer player) {
+    private void setOpen(World world, BlockPos pos, DoorStateTile door, boolean open) {
         if (door.open == open) return;
         door.open = open; door.changed();
-        world.playEvent(player, open ? 1005 : 1011, pos, 0);
+        // The server owns this toggle; include the interacting player in the sound broadcast.
+        world.playSound(null, pos, open ? SoundEvents.BLOCK_IRON_DOOR_OPEN : SoundEvents.BLOCK_IRON_DOOR_CLOSE,
+            SoundCategory.BLOCKS, 1F, .9F + world.rand.nextFloat() * .1F);
         IBlockState state = world.getBlockState(pos);
         if (state.getBlock() != this) return;
         DoorStateTile paired = pairedDoor(world, pos, door);
@@ -138,7 +142,7 @@ public class PaletteDoor extends BlockDoor {
         if (powered != door.powered || paired != null && powered != paired.powered) {
             door.powered = powered;
             if (paired != null) { paired.powered = powered; paired.changed(); }
-            setOpen(world, pos, door, powered, null);
+            setOpen(world, pos, door, powered);
             door.changed();
         }
     }

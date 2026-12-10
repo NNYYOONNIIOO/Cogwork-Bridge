@@ -7,10 +7,12 @@ import net.minecraft.block.material.Material;
 import net.minecraft.block.state.BlockFaceShape;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.SoundEvents;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.BlockRenderLayer;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
+import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockAccess;
@@ -45,7 +47,11 @@ public class PaletteTrapdoor extends BlockTrapDoor {
         TileEntity tile = world.getTileEntity(pos);
         if (!(tile instanceof DoorStateTile)) return false;
         DoorStateTile door = (DoorStateTile) tile;
-        if (!world.isRemote) { door.open = !door.open; door.changed(); playSound(player, world, pos, door.open); }
+        if (!world.isRemote) {
+            door.open = !door.open;
+            door.changed();
+            playToggleSound(world, pos, door.open);
+        }
         return true;
     }
     @Override public void neighborChanged(IBlockState state, World world, BlockPos pos, Block from, BlockPos fromPos) {
@@ -54,7 +60,16 @@ public class PaletteTrapdoor extends BlockTrapDoor {
         if (!(tile instanceof DoorStateTile)) return;
         DoorStateTile door = (DoorStateTile) tile;
         boolean powered = world.isBlockPowered(pos);
-        if (powered != door.powered) { door.powered = powered; door.open = powered; door.changed(); playSound(null, world, pos, powered); }
+        if (powered == door.powered) return;
+        boolean openChanged = door.open != powered;
+        door.powered = powered;
+        door.open = powered;
+        door.changed();
+        if (openChanged) playToggleSound(world, pos, powered);
+    }
+    private static void playToggleSound(World world, BlockPos pos, boolean open) {
+        world.playSound(null, pos, open ? SoundEvents.BLOCK_IRON_TRAPDOOR_OPEN : SoundEvents.BLOCK_IRON_TRAPDOOR_CLOSE,
+            SoundCategory.BLOCKS, 1F, .9F + world.rand.nextFloat() * .1F);
     }
     @Override @SideOnly(Side.CLIENT) public BlockRenderLayer getRenderLayer() { return BlockRenderLayer.CUTOUT; }
 }
