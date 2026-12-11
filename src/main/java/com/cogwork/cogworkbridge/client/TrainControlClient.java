@@ -1,14 +1,20 @@
 package com.cogwork.cogworkbridge.client;
 
 import com.cogwork.cogworkbridge.Reference;
+import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.trains.track.RailwayCarriageEntity;
 import com.cogwork.cogworkbridge.content.trains.track.TrainControlInputPacket;
+import com.cogwork.cogworkbridge.content.trains.track.TrainControlsBlock;
 import com.cogwork.cogworkbridge.network.ModNetwork;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraftforge.client.event.InputUpdateEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -18,12 +24,14 @@ import net.minecraftforge.fml.relauncher.Side;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import java.util.List;
+import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid=Reference.MOD_ID,value=Side.CLIENT)
 public final class TrainControlClient {
     private static final TrainSpeedHud SPEED_HUD = new TrainSpeedHud();
     private static int carriage=-1,lastMask=-1,refresh,spawnGrace;
     private static BlockPos controlsPos;
+    private static BearingContraptionEntity cabBody;
     private TrainControlClient() { }
     public static void start(int entityId, BlockPos pos) {
         if (pos == null) {
@@ -32,6 +40,7 @@ public final class TrainControlClient {
             return;
         }
         SPEED_HUD.reset();
+        cabBody = null;
         carriage=entityId;controlsPos=pos.toImmutable();lastMask=-1;refresh=0;spawnGrace=40;
     }
     public static boolean isControlling(int entityId,BlockPos pos){return carriage==entityId&&pos.equals(controlsPos);}
@@ -43,12 +52,52 @@ public final class TrainControlClient {
         if(carriage>=0)ModNetwork.CHANNEL.sendToServer(new TrainControlInputPacket(carriage,0,true));
         reset();
     }
-    private static void reset(){carriage=-1;lastMask=-1;controlsPos=null;SPEED_HUD.reset();}
+    private static void reset(){carriage=-1;lastMask=-1;controlsPos=null;cabBody=null;SPEED_HUD.reset();}
 
     private static RailwayCarriageEntity controlledCarriage(Minecraft mc) {
         if (carriage < 0 || mc.world == null) return null;
         Entity entity = mc.world.getEntityByID(carriage);
         return entity instanceof RailwayCarriageEntity && !entity.isDead ? (RailwayCarriageEntity) entity : null;
+    }
+
+    private static void updateCabBody(Minecraft mc, RailwayCarriageEntity controlled) {
+        UUID mountId = controlled.getUniqueID();
+        if (cabBody != null && !cabBody.isDead && cabBody.world == mc.world
+                && mountId.equals(cabBody.mountedCartId())) return;
+
+        cabBody = null;
+        // The carriage's body ID is server-side; the carried body syncs its mount UUID to clients.
+        for (Entity entity : mc.world.loadedEntityList) {
+            if (entity instanceof BearingContraptionEntity && !entity.isDead) {
+                BearingContraptionEntity body = (BearingContraptionEntity) entity;
+                if (mountId.equals(body.mountedCartId())) {
+                    cabBody = body;
+                    break;
+                }
+            }
+        }
+    }
+
+    private static int directionFrame(Minecraft mc, float partialTicks) {
+        Entity view = mc.getRenderViewEntity();
+        BearingContraptionEntity cab = cabBody;
+        int mask = inputMask();
+        if (view == null || controlsPos == null || cab == null || cab.world != mc.world
+                || !cab.hasContraptionData() || cab.getMobileChunk() == null) {
+            return TrainSpeedHud.directionFrame(0F, 0F, mask);
+        }
+        IBlockState controls = cab.getMobileChunk().getBlockState(controlsPos);
+        if (!(controls.getBlock() instanceof TrainControlsBlock)) return TrainSpeedHud.directionFrame(0F, 0F, mask);
+
+        EnumFacing forward = controls.getValue(TrainControlsBlock.FACING).getOpposite();
+        // Use the interpolated carriage pose, not its velocity (which is zero when stopped).
+        Vec3d forwardPoint = cab.railwayBlockPointToRenderWorld(controlsPos.offset(forward), .5D, partialTicks);
+        Vec3d origin = cab.railwayBlockPointToRenderWorld(controlsPos, .5D, partialTicks);
+        float forwardYaw = (float) Math.toDegrees(Math.atan2(origin.x - forwardPoint.x, forwardPoint.z - origin.z));
+        float viewYaw = view.prevRotationYaw
+                + MathHelper.wrapDegrees(view.rotationYaw - view.prevRotationYaw) * partialTicks;
+        if (mc.gameSettings.thirdPersonView == 2) viewYaw += 180F;
+        return TrainSpeedHud.directionFrame(forwardYaw, viewYaw, mask);
     }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
@@ -59,6 +108,7 @@ public final class TrainControlClient {
         RailwayCarriageEntity controlled = controlledCarriage(mc);
         if(controlled==null){if(spawnGrace-->0)return;stop();return;}
         spawnGrace=0;
+        updateCabBody(mc, controlled);
         SPEED_HUD.tick(controlled.drivingSpeed());
         int mask=(pressed(mc.gameSettings.keyBindForward)?1:0)|(pressed(mc.gameSettings.keyBindBack)?2:0)
                 |(pressed(mc.gameSettings.keyBindLeft)?4:0)|(pressed(mc.gameSettings.keyBindRight)?8:0)|(pressed(mc.gameSettings.keyBindJump)?16:0)
@@ -86,11 +136,12 @@ public final class TrainControlClient {
         if(event.getType()!=RenderGameOverlayEvent.ElementType.ALL)return;
         Minecraft mc=Minecraft.getMinecraft();
         if (!showDrivingHud(mc)) return;
-        SPEED_HUD.render(mc, event.getResolution(), event.getPartialTicks());
+        float partialTicks = event.getPartialTicks();
+        SPEED_HUD.render(mc, event.getResolution(), partialTicks, directionFrame(mc, partialTicks));
         String hint=I18n.format("cogworkbridge.train.controls_hint",mc.gameSettings.keyBindJump.getDisplayName(),
                 mc.gameSettings.keyBindSprint.getDisplayName(),mc.gameSettings.keyBindSneak.getDisplayName());
         List<String> lines=mc.fontRenderer.listFormattedStringToWidth(hint,Math.max(1,event.getResolution().getScaledWidth()-20));
-        int y=event.getResolution().getScaledHeight()-55-(lines.size()-1)*mc.fontRenderer.FONT_HEIGHT;
+        int y=event.getResolution().getScaledHeight()-62-(lines.size()-1)*mc.fontRenderer.FONT_HEIGHT;
         for(String line:lines) {
             mc.fontRenderer.drawStringWithShadow(line,(event.getResolution().getScaledWidth()-mc.fontRenderer.getStringWidth(line))/2F,y,0xffffff);
             y+=mc.fontRenderer.FONT_HEIGHT;

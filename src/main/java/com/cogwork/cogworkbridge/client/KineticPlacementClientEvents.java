@@ -231,10 +231,11 @@ public final class KineticPlacementClientEvents {
         int frame = Math.floorMod(Math.round(indicatorAngle / 22.5F), 16);
         float alpha = indicatorTicks / 10.0F;
         drawIndicator(mc, event.getResolution().getScaledWidth() / 2,
-                event.getResolution().getScaledHeight() / 2, frame, alpha * alpha);
+                event.getResolution().getScaledHeight() / 2, frame, alpha * alpha, 1F);
     }
 
-    private static void drawIndicator(Minecraft mc, int x, int y, int frame, float alpha) {
+    // The train HUD uses the same 16-direction sprite sheet at a smaller scale.
+    static void drawIndicator(Minecraft mc, int x, int y, int frame, float alpha, float scale) {
         boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
         boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         boolean texture = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
@@ -252,6 +253,7 @@ public final class KineticPlacementClientEvents {
             GlStateManager.disableDepth();
             GlStateManager.alphaFunc(GL11.GL_GREATER, 0.0F);
             GlStateManager.translate(x, y, 0.0F);
+            GlStateManager.scale(scale, scale, 1.0F);
             GlStateManager.color(1.0F, 1.0F, 1.0F, alpha);
             if (hasIndicatorTexture(mc)) {
                 GlStateManager.enableTexture2D();
