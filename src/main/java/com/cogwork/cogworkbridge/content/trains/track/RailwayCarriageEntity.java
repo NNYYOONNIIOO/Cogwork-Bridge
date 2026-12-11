@@ -39,9 +39,12 @@ import java.util.List;
 public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     enum DriveStart { STARTED, OCCUPIED, UNAVAILABLE }
 
+    public static final double MAX_STRAIGHT_SPEED = 1.05D;
     private static final int DRIVER_TIMEOUT = 20;
     private static final DataParameter<NBTTagCompound> DATA_COUPLING =
             EntityDataManager.createKey(RailwayCarriageEntity.class, DataSerializers.COMPOUND_TAG);
+    private static final DataParameter<Float> DATA_DRIVING_SPEED =
+            EntityDataManager.createKey(RailwayCarriageEntity.class, DataSerializers.FLOAT);
     @Nullable private TrainCoupling coupling;
     private boolean couplingsInitialized;
     @Nullable private TrackCursor cursor,previousCursor;
@@ -208,6 +211,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     @Override protected void entityInit() {
         super.entityInit();
         dataManager.register(DATA_COUPLING, new NBTTagCompound());
+        dataManager.register(DATA_DRIVING_SPEED, 0F);
     }
     @Override public void notifyDataManagerChange(DataParameter<?> key) {
         super.notifyDataManagerChange(key);
@@ -389,6 +393,8 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         return direction!=null&&portalPassage!=null&&cursor.dimension(graph)==portalPassage.targetDimension()?portalPassage.reverse().mapVector(direction):direction;
     }
     public double speed(){return speed;}
+    /** Latest server speed sample for the cab the player is driving. */
+    public float drivingSpeed() { return dataManager.get(DATA_DRIVING_SPEED); }
     public boolean isCrashed() {
         RailwayCarriageEntity controller = trainController();
         return controller == null ? crashed : controller.crashed;
@@ -612,6 +618,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
             if(station!=null)leader.dockAt(station);
         }
         leader.lastInput = leader.world.getTotalWorldTime();
+        dataManager.set(DATA_DRIVING_SPEED, (float) leader.speed);
         return DriveStart.STARTED;
     }
 
@@ -667,7 +674,10 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
             leader.lastHonk = world.getTotalWorldTime();
             leader.honk(player);
         }
-        leader.lastInput=leader.world.getTotalWorldTime();return true;
+        leader.lastInput = leader.world.getTotalWorldTime();
+        // Use the input heartbeat to sample the leader, even when the driver is in another carriage.
+        dataManager.set(DATA_DRIVING_SPEED, (float) leader.speed);
+        return true;
     }
     private void honk(EntityPlayerMP player) {
         List<RailwayCarriageEntity> cars = trainCarriages();
@@ -692,6 +702,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
     public void stopDriving(EntityPlayerMP player){
         RailwayCarriageEntity leader = trainController();
         if(leader!=null && player.getUniqueID().equals(leader.driver) && getUniqueID().equals(leader.driverCarriage)) {
+            dataManager.set(DATA_DRIVING_SPEED, 0F);
             leader.clearDriving();
         }
     }
@@ -701,6 +712,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         RailwayCarriageEntity carriage = player == null ? null : drivingCarriage(player);
         clearDriving();
         if (carriage != null && player.connection != null) {
+            carriage.dataManager.set(DATA_DRIVING_SPEED, 0F);
             ModNetwork.CHANNEL.sendTo(new TrainControlClientPacket(carriage.getEntityId()), player);
         }
     }
@@ -976,7 +988,7 @@ public final class RailwayCarriageEntity extends EntityMinecartEmpty {
         if(at==null||cursorWorld==null||!cursorWorld.isBlockLoaded(cursor.track())){speed=0D;motionX=motionY=motionZ=0D;return;}
         int direction=driverDirection*(((controls&1)!=0?1:0)-((controls&2)!=0?1:0));
         TrackCursor speedCursor = trainPath == null ? cursor : trainPath.at(graph, speed >= 0D ? trainPath.span() : 0D);
-        double max=speedCursor!=null&&speedCursor.edge(graph)!=null&&speedCursor.edge(graph).curve()!=null?.525D:1.05D;
+        double max=speedCursor!=null&&speedCursor.edge(graph)!=null&&speedCursor.edge(graph).curve()!=null?.525D:MAX_STRAIGHT_SPEED;
         double desired=direction*max;
         int steering=driverDirection*(((controls&8)!=0?1:0)-((controls&4)!=0?1:0));
         if(speed<0D||speed==0D&&direction<0)steering=-steering;

@@ -7,6 +7,7 @@ import com.cogwork.cogworkbridge.network.ModNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraftforge.client.event.InputUpdateEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
@@ -20,6 +21,7 @@ import java.util.List;
 
 @Mod.EventBusSubscriber(modid=Reference.MOD_ID,value=Side.CLIENT)
 public final class TrainControlClient {
+    private static final TrainSpeedHud SPEED_HUD = new TrainSpeedHud();
     private static int carriage=-1,lastMask=-1,refresh,spawnGrace;
     private static BlockPos controlsPos;
     private TrainControlClient() { }
@@ -29,6 +31,7 @@ public final class TrainControlClient {
             if (entityId < 0 || carriage == entityId) reset();
             return;
         }
+        SPEED_HUD.reset();
         carriage=entityId;controlsPos=pos.toImmutable();lastMask=-1;refresh=0;spawnGrace=40;
     }
     public static boolean isControlling(int entityId,BlockPos pos){return carriage==entityId&&pos.equals(controlsPos);}
@@ -40,14 +43,23 @@ public final class TrainControlClient {
         if(carriage>=0)ModNetwork.CHANNEL.sendToServer(new TrainControlInputPacket(carriage,0,true));
         reset();
     }
-    private static void reset(){carriage=-1;lastMask=-1;controlsPos=null;}
+    private static void reset(){carriage=-1;lastMask=-1;controlsPos=null;SPEED_HUD.reset();}
+
+    private static RailwayCarriageEntity controlledCarriage(Minecraft mc) {
+        if (carriage < 0 || mc.world == null) return null;
+        Entity entity = mc.world.getEntityByID(carriage);
+        return entity instanceof RailwayCarriageEntity && !entity.isDead ? (RailwayCarriageEntity) entity : null;
+    }
+
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(event.phase!=TickEvent.Phase.END||carriage<0)return;
         Minecraft mc=Minecraft.getMinecraft();
         if(mc.player==null||mc.world==null){reset();return;}
         if(mc.currentScreen!=null||pressed(mc.gameSettings.keyBindSneak)||mc.player.isSpectator()){stop();return;}
-        if(!(mc.world.getEntityByID(carriage) instanceof RailwayCarriageEntity)){if(spawnGrace-->0)return;stop();return;}
+        RailwayCarriageEntity controlled = controlledCarriage(mc);
+        if(controlled==null){if(spawnGrace-->0)return;stop();return;}
         spawnGrace=0;
+        SPEED_HUD.tick(controlled.drivingSpeed());
         int mask=(pressed(mc.gameSettings.keyBindForward)?1:0)|(pressed(mc.gameSettings.keyBindBack)?2:0)
                 |(pressed(mc.gameSettings.keyBindLeft)?4:0)|(pressed(mc.gameSettings.keyBindRight)?8:0)|(pressed(mc.gameSettings.keyBindJump)?16:0)
                 |(pressed(mc.gameSettings.keyBindSprint)?32:0);
@@ -57,9 +69,24 @@ public final class TrainControlClient {
         if(carriage<0||event.getEntityPlayer()!=Minecraft.getMinecraft().player)return;
         event.getMovementInput().moveForward=0F;event.getMovementInput().moveStrafe=0F;event.getMovementInput().jump=false;
     }
-    @SubscribeEvent public static void hint(RenderGameOverlayEvent.Post event){
-        if(carriage<0||event.getType()!=RenderGameOverlayEvent.ElementType.ALL)return;
+
+    private static boolean showDrivingHud(Minecraft mc) {
+        return mc.player != null && mc.player.isEntityAlive() && !mc.player.isSpectator()
+                && mc.currentScreen == null && !mc.gameSettings.hideGUI && controlledCarriage(mc) != null;
+    }
+
+    @SubscribeEvent public static void replaceVanillaMeter(RenderGameOverlayEvent.Pre event) {
+        RenderGameOverlayEvent.ElementType type = event.getType();
+        // Create puts the speed bar on the experience row, which can also host the mount meter.
+        if ((type == RenderGameOverlayEvent.ElementType.EXPERIENCE || type == RenderGameOverlayEvent.ElementType.JUMPBAR)
+                && showDrivingHud(Minecraft.getMinecraft())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent public static void renderHud(RenderGameOverlayEvent.Post event){
+        if(event.getType()!=RenderGameOverlayEvent.ElementType.ALL)return;
         Minecraft mc=Minecraft.getMinecraft();
+        if (!showDrivingHud(mc)) return;
+        SPEED_HUD.render(mc, event.getResolution(), event.getPartialTicks());
         String hint=I18n.format("cogworkbridge.train.controls_hint",mc.gameSettings.keyBindJump.getDisplayName(),
                 mc.gameSettings.keyBindSprint.getDisplayName(),mc.gameSettings.keyBindSneak.getDisplayName());
         List<String> lines=mc.fontRenderer.listFormattedStringToWidth(hint,Math.max(1,event.getResolution().getScaledWidth()-20));
