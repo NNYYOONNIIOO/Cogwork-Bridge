@@ -209,6 +209,8 @@ public class BearingContraptionEntity extends EntityMovingWorld {
     private long bottomYCacheVersion = Long.MIN_VALUE;
     private int bottomYCache = Integer.MIN_VALUE;
     private java.util.List<AxisAlignedBB> cachedCollisionBoxes = ImmutableList.of();
+    private transient ContraptionHit clientMouseOverHit;
+    private transient net.minecraft.entity.player.EntityPlayer clientMouseOverPlayer;
     private BearingContraptionEntity parentContraption;
     private BlockPos parentLocalBearingPos;
     private java.util.UUID parentContraptionUuid;
@@ -1462,11 +1464,7 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         }
     }
 
-    /**
-     * Traces the contraption in its unrotated grid, then evaluates the actual
-     * per-block collision shape. This yields the same hit block and hit point
-     * as the rendered structure without relying on an enclosing AABB.
-     */
+    /** Traces each carried block with vanilla's block-selection ray contract. */
     public ContraptionHit rayTrace(Vec3d start, Vec3d end) {
         return rayTrace(start, end, interactionAngle());
     }
@@ -1480,31 +1478,38 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         if (contraption == null || start == null || end == null) {
             return null;
         }
-        ContraptionTransform.Point pivot = getRotationPivot();
-        ContraptionTransform.Axis axis = getRotationAxis();
-        Vec3d localStart = compositeWorldToLocal(start, tracedAngle);
-        Vec3d localEnd = compositeWorldToLocal(end, tracedAngle);
-        // The Vec3d constructor is client-only in vanilla 1.12.2.
+        Vec3d anchorOffset = new Vec3d(
+                getAnchor().getX(), getAnchor().getY(), getAnchor().getZ());
+        Vec3d localStart = compositeWorldToLocal(start, tracedAngle)
+                .subtract(anchorOffset);
+        Vec3d localEnd = compositeWorldToLocal(end, tracedAngle)
+                .subtract(anchorOffset);
         AxisAlignedBB bounds = new AxisAlignedBB(localStart.x, localStart.y, localStart.z,
                 localEnd.x, localEnd.y, localEnd.z).grow(1.0D);
-        ContraptionBlockAccess contraptionWorld = new ContraptionBlockAccess(
-                contraption, world, pivot, axis, tracedAngle);
+        ContraptionWorld localWorld = carriedWorld();
+        if (localWorld == null) {
+            return null;
+        }
         ContraptionHit best = null;
         double bestDistance = Double.POSITIVE_INFINITY;
         for (BearingContraption.Snapshot snapshot : contraption.blocks().values()) {
             BlockPos local = localPos(snapshot);
             if(!isRailwayBlockVisible(local))continue;
-            if (!bounds.intersects(snapshotBounds(snapshot, local, contraptionWorld))) {
+            net.minecraft.block.state.IBlockState state =
+                    localWorld.getBlockState(local);
+            if (state.getBlock().isAir(state, localWorld, local)) {
                 continue;
             }
-            AxisAlignedBB shape = snapshot.state().getCollisionBoundingBox(
-                    contraptionWorld, local);
-            if (shape == null) {
-                shape = snapshot.state().getBlock().getBoundingBox(
-                        snapshot.state(), contraptionWorld, local);
+            AxisAlignedBB selectionShape = state.getBoundingBox(localWorld, local);
+            if (selectionShape == null) {
+                selectionShape = new AxisAlignedBB(0.0D, 0.0D, 0.0D,
+                        1.0D, 1.0D, 1.0D);
             }
-            AxisAlignedBB absoluteShape = shape.offset(snapshot.pos());
-            RayTraceResult clip = absoluteShape.calculateIntercept(localStart, localEnd);
+            if (!bounds.intersects(selectionShape.offset(local))) {
+                continue;
+            }
+            RayTraceResult clip = state.getBlock().collisionRayTrace(
+                    state, localWorld, local, localStart, localEnd);
             if (clip == null || clip.hitVec == null) {
                 continue;
             }
@@ -1514,13 +1519,14 @@ public class BearingContraptionEntity extends EntityMovingWorld {
             }
             ContraptionTransform.Point worldHitPoint = compositeLocalToWorldRaw(
                     new ContraptionTransform.Point(
-                            clip.hitVec.x, clip.hitVec.y, clip.hitVec.z),
+                            clip.hitVec.x + anchorOffset.x,
+                            clip.hitVec.y + anchorOffset.y,
+                            clip.hitVec.z + anchorOffset.z),
                     tracedAngle);
             Vec3d worldHit = new Vec3d(
                     worldHitPoint.x(), worldHitPoint.y(), worldHitPoint.z());
             Vec3d localHit = clip.hitVec.subtract(
-                    snapshot.pos().getX(), snapshot.pos().getY(),
-                    snapshot.pos().getZ());
+                    local.getX(), local.getY(), local.getZ());
             bestDistance = distance;
             best = new ContraptionHit(local.toImmutable(), snapshot,
                     clip.sideHit, worldHit,
@@ -1530,16 +1536,107 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         return best;
     }
 
-    private static AxisAlignedBB snapshotBounds(
-            BearingContraption.Snapshot snapshot, BlockPos local,
-            ContraptionBlockAccess contraptionWorld) {
-        AxisAlignedBB box = snapshot.state().getCollisionBoundingBox(
-                contraptionWorld, local);
-        if (box == null) {
-            box = snapshot.state().getBlock().getBoundingBox(
-                    snapshot.state(), contraptionWorld, local);
+    /** Returns the nearest hit against carried block cells for entity-overlay fallback. */
+    public Vec3d rayTraceRenderedBounds(Vec3d start, Vec3d end,
+                                        float partialTicks) {
+        if (contraption == null || start == null || end == null) {
+            return null;
         }
-        return box.offset(snapshot.pos());
+        float tracedAngle = (float) getPartialAngle(partialTicks);
+        Vec3d anchorOffset = new Vec3d(
+                getAnchor().getX(), getAnchor().getY(), getAnchor().getZ());
+        Vec3d localStart = compositeWorldToLocal(start, tracedAngle)
+                .subtract(anchorOffset);
+        Vec3d localEnd = compositeWorldToLocal(end, tracedAngle)
+                .subtract(anchorOffset);
+        Vec3d bestWorldHit = null;
+        double bestDistance = Double.POSITIVE_INFINITY;
+        for (BearingContraption.Snapshot snapshot : contraption.blocks().values()) {
+            BlockPos local = localPos(snapshot);
+            if (!isRailwayBlockVisible(local)) {
+                continue;
+            }
+            RayTraceResult clip = new AxisAlignedBB(local).calculateIntercept(
+                    localStart, localEnd);
+            if (clip == null || clip.hitVec == null) {
+                continue;
+            }
+            double distance = localStart.squareDistanceTo(clip.hitVec);
+            if (distance >= bestDistance) {
+                continue;
+            }
+            ContraptionTransform.Point worldPoint = compositeLocalToWorldRaw(
+                    new ContraptionTransform.Point(
+                            clip.hitVec.x + anchorOffset.x,
+                            clip.hitVec.y + anchorOffset.y,
+                            clip.hitVec.z + anchorOffset.z),
+                    tracedAngle);
+            bestDistance = distance;
+            bestWorldHit = new Vec3d(
+                    worldPoint.x(), worldPoint.y(), worldPoint.z());
+        }
+        return bestWorldHit;
+    }
+
+    /** World-space bounds for the coarse, whole-entity hover fallback. */
+    public AxisAlignedBB renderedSelectionBounds(float partialTicks) {
+        if (contraption == null || contraption.blocks().isEmpty()) {
+            return getEntityBoundingBox();
+        }
+        float tracedAngle = (float) getPartialAngle(partialTicks);
+        AxisAlignedBB bounds = null;
+        for (BearingContraption.Snapshot snapshot : contraption.blocks().values()) {
+            BlockPos local = localPos(snapshot);
+            if (!isRailwayBlockVisible(local)) {
+                continue;
+            }
+            ContraptionTransform.Box transformed = transformLocalBoxToWorld(
+                    new ContraptionTransform.Box(
+                            local.getX(), local.getY(), local.getZ(),
+                            local.getX() + 1.0D, local.getY() + 1.0D,
+                            local.getZ() + 1.0D), tracedAngle);
+            AxisAlignedBB blockBounds = new AxisAlignedBB(
+                    transformed.minX(), transformed.minY(), transformed.minZ(),
+                    transformed.maxX(), transformed.maxY(), transformed.maxZ());
+            bounds = bounds == null ? blockBounds : bounds.union(blockBounds);
+        }
+        return bounds == null ? getEntityBoundingBox() : bounds;
+    }
+
+    /** Supplies the selected internal block to vanilla's entity-pick path. */
+    public void setClientMouseOver(ContraptionHit hit,
+                                   net.minecraft.entity.player.EntityPlayer player) {
+        if (world.isRemote) {
+            clientMouseOverHit = hit;
+            clientMouseOverPlayer = hit == null ? null : player;
+        }
+    }
+
+    @Override
+    public ItemStack getPickedResult(RayTraceResult target) {
+        if (!world.isRemote || clientMouseOverHit == null
+                || clientMouseOverPlayer == null) {
+            return ItemStack.EMPTY;
+        }
+        ContraptionWorld localWorld = carriedWorld();
+        if (localWorld == null) {
+            return ItemStack.EMPTY;
+        }
+        BlockPos localPos = clientMouseOverHit.localPos();
+        net.minecraft.block.state.IBlockState state =
+                localWorld.getBlockState(localPos);
+        if (state.getBlock().isAir(state, localWorld, localPos)) {
+            return ItemStack.EMPTY;
+        }
+        Vec3d localHit = new Vec3d(
+                localPos.getX() + clientMouseOverHit.hitX(),
+                localPos.getY() + clientMouseOverHit.hitY(),
+                localPos.getZ() + clientMouseOverHit.hitZ());
+        RayTraceResult blockTarget = new RayTraceResult(
+                localHit, clientMouseOverHit.side(), localPos);
+        ItemStack picked = state.getBlock().getPickBlock(
+                state, blockTarget, localWorld, localPos, clientMouseOverPlayer);
+        return picked == null ? ItemStack.EMPTY : picked;
     }
 
     public Vec3d worldPointToLocal(Vec3d worldPoint) {
@@ -1647,6 +1744,43 @@ public class BearingContraptionEntity extends EntityMovingWorld {
         AxisAlignedBB shape = collisionShape(snapshot, access, localPos);
         if (shape == null) {
             return null;
+        }
+        ContraptionTransform.Box local = new ContraptionTransform.Box(
+                localPos.getX() + shape.minX,
+                localPos.getY() + shape.minY,
+                localPos.getZ() + shape.minZ,
+                localPos.getX() + shape.maxX,
+                localPos.getY() + shape.maxY,
+                localPos.getZ() + shape.maxZ);
+        ContraptionTransform.Box rotated =
+                transformLocalBoxToWorld(local, (float) degrees);
+        return new AxisAlignedBB(
+                rotated.minX(), rotated.minY(), rotated.minZ(),
+                rotated.maxX(), rotated.maxY(), rotated.maxZ());
+    }
+
+    public AxisAlignedBB localSelectionBoxToWorld(
+            BlockPos localPos, float partialTicks) {
+        return localSelectionBoxToWorld(
+                localPos, getPartialAngle(partialTicks));
+    }
+
+    public AxisAlignedBB localSelectionBoxToWorld(
+            BlockPos localPos, double degrees) {
+        if (contraption == null || !isRailwayBlockVisible(localPos)) {
+            return null;
+        }
+        BearingContraption.Snapshot snapshot =
+                contraption.snapshotAtLocal(localPos).orElse(null);
+        ContraptionWorld localWorld = carriedWorld();
+        if (snapshot == null || localWorld == null) {
+            return null;
+        }
+        AxisAlignedBB shape = snapshot.state().getBoundingBox(
+                localWorld, localPos);
+        if (shape == null) {
+            shape = new AxisAlignedBB(0.0D, 0.0D, 0.0D,
+                    1.0D, 1.0D, 1.0D);
         }
         ContraptionTransform.Box local = new ContraptionTransform.Box(
                 localPos.getX() + shape.minX,

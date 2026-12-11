@@ -39,6 +39,7 @@ public final class ContraptionInteractionClientEvents {
 
     private static ContraptionMiningSession miningSession;
     private static boolean miningHeld;
+    private static BearingContraptionEntity mouseOverEntity;
 
     private ContraptionInteractionClientEvents() {
     }
@@ -222,6 +223,7 @@ public final class ContraptionInteractionClientEvents {
     public static void worldUnload(
             net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent event) {
         releaseMining();
+        clearMouseOverEntity();
         ClientContraptionMiningProgress.clear();
     }
 
@@ -229,6 +231,7 @@ public final class ContraptionInteractionClientEvents {
     public static void worldUnload(net.minecraftforge.event.world.WorldEvent.Unload event) {
         if (event.getWorld().isRemote) {
             releaseMining();
+            clearMouseOverEntity();
             ClientContraptionMiningProgress.clear();
         }
     }
@@ -268,16 +271,23 @@ public final class ContraptionInteractionClientEvents {
     @SubscribeEvent
     public static void renderSelection(RenderWorldLastEvent event) {
         ContraptionHit hit = currentHit();
-        if (hit == null) {
+        Minecraft mc = Minecraft.getMinecraft();
+        AxisAlignedBB box;
+        if (hit != null) {
+            box = hit.entity.localSelectionBoxToWorld(
+                    hit.hit.localPos(), event.getPartialTicks());
+        } else if (mc.objectMouseOver != null
+                && mc.objectMouseOver.typeOfHit == RayTraceResult.Type.ENTITY
+                && mc.objectMouseOver.entityHit instanceof BearingContraptionEntity) {
+            box = ((BearingContraptionEntity) mc.objectMouseOver.entityHit)
+                    .renderedSelectionBounds(event.getPartialTicks());
+        } else {
             return;
         }
-        AxisAlignedBB box = hit.entity.localCollisionBoxToWorld(
-                hit.hit.localPos(), event.getPartialTicks());
         if (box == null) {
             return;
         }
-        net.minecraft.entity.Entity view = Minecraft.getMinecraft()
-                .getRenderViewEntity();
+        net.minecraft.entity.Entity view = mc.getRenderViewEntity();
         if (view == null) {
             return;
         }
@@ -293,7 +303,12 @@ public final class ContraptionInteractionClientEvents {
 
     private static ContraptionHit traceIgnoringScreen(
             Minecraft mc, EntityPlayerSP player, WorldClient world) {
-        float partialTicks = mc.getRenderPartialTicks();
+        return traceIgnoringScreen(mc, player, world, mc.getRenderPartialTicks());
+    }
+
+    private static ContraptionHit traceIgnoringScreen(
+            Minecraft mc, EntityPlayerSP player, WorldClient world,
+            float partialTicks) {
         Vec3d start = player.getPositionEyes(partialTicks);
         Vec3d look = player.getLook(partialTicks);
         double reach = mc.playerController.getBlockReachDistance();
@@ -343,6 +358,83 @@ public final class ContraptionInteractionClientEvents {
     }
 
     private static final double SELECTION_TOLERANCE = 0.08D;
+
+    /** Called at the end of vanilla's mouse-over calculation. */
+    public static void updateObjectMouseOver(float partialTicks) {
+        Minecraft mc = Minecraft.getMinecraft();
+        clearMouseOverEntity();
+        EntityPlayerSP player = mc.player;
+        WorldClient world = mc.world;
+        if (player == null || world == null || mc.playerController == null
+                || mc.currentScreen != null) {
+            return;
+        }
+
+        RayTraceResult vanillaHit = mc.objectMouseOver;
+        Vec3d start = player.getPositionEyes(partialTicks);
+        double vanillaDistance = vanillaHit == null || vanillaHit.hitVec == null
+                ? Double.POSITIVE_INFINITY : start.distanceTo(vanillaHit.hitVec);
+        ContraptionHit internalHit = traceIgnoringScreen(
+                mc, player, world, partialTicks);
+        if (internalHit != null) {
+            double distance = start.distanceTo(internalHit.hit.worldHit());
+            if (distance <= vanillaDistance + SELECTION_TOLERANCE) {
+                internalHit.entity.setClientMouseOver(internalHit.hit, player);
+                mouseOverEntity = internalHit.entity;
+                mc.objectMouseOver = new RayTraceResult(
+                        internalHit.entity, internalHit.hit.worldHit());
+                return;
+            }
+        }
+
+        RayTraceResult renderedFallback = traceRenderedFallback(
+                mc, player, world, partialTicks,
+                vanillaDistance);
+        if (renderedFallback != null) {
+            mc.objectMouseOver = renderedFallback;
+        }
+    }
+
+    private static void clearMouseOverEntity() {
+        if (mouseOverEntity != null) {
+            mouseOverEntity.setClientMouseOver(null, null);
+            mouseOverEntity = null;
+        }
+    }
+
+    private static RayTraceResult traceRenderedFallback(
+            Minecraft mc, EntityPlayerSP player, WorldClient world,
+            float partialTicks, double vanillaDistance) {
+        Vec3d start = player.getPositionEyes(partialTicks);
+        Vec3d look = player.getLook(partialTicks);
+        double reach = mc.playerController.getBlockReachDistance();
+        Vec3d end = start.add(look.x * reach, look.y * reach, look.z * reach);
+        RayTraceResult worldHit = world.rayTraceBlocks(
+                start, end, false, false, true);
+        double worldDistance = worldHit == null
+                ? Double.POSITIVE_INFINITY : start.distanceTo(worldHit.hitVec);
+        double bestDistance = Math.min(reach, vanillaDistance);
+        BearingContraptionEntity bestEntity = null;
+        Vec3d bestHit = null;
+        for (BearingContraptionEntity entity : world.getEntities(
+                BearingContraptionEntity.class,
+                candidate -> candidate != null && !candidate.isDead
+                        && candidate.hasContraptionData())) {
+            Vec3d hit = entity.rayTraceRenderedBounds(start, end, partialTicks);
+            if (hit == null) {
+                continue;
+            }
+            double distance = start.distanceTo(hit);
+            if (distance <= worldDistance + SELECTION_TOLERANCE
+                    && distance <= vanillaDistance + SELECTION_TOLERANCE
+                    && distance < bestDistance) {
+                bestDistance = distance;
+                bestEntity = entity;
+                bestHit = hit;
+            }
+        }
+        return bestEntity == null ? null : new RayTraceResult(bestEntity, bestHit);
+    }
 
     private static void sendCompletedBreak(ContraptionMiningSession session) {
         ContraptionMiningController.completed();

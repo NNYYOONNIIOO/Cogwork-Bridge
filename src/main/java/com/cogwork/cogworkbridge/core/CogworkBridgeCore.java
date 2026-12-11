@@ -43,7 +43,8 @@ public final class CogworkBridgeCore implements IFMLLoadingPlugin {
                 "com.cogwork.cogworkbridge.core.GlassFurnaceTransformer",
                 "com.cogwork.cogworkbridge.core.DivingEquipmentTransformer",
                 "com.cogwork.cogworkbridge.core.DivingBootsTravelTransformer",
-                "com.cogwork.cogworkbridge.core.EntityTrackerSafetyTransformer"};
+                "com.cogwork.cogworkbridge.core.EntityTrackerSafetyTransformer",
+                "com.cogwork.cogworkbridge.core.ContraptionMouseOverTransformer"};
     }
 
     @Override
