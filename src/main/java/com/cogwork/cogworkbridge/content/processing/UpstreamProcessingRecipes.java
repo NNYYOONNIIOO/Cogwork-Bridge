@@ -419,7 +419,10 @@ public final class UpstreamProcessingRecipes {
         List<Output> outputs = new ArrayList<>();
         for (JsonElement item : outputData) {
             JsonObject data = item.getAsJsonObject();
-            ItemStack stack = resolve(data.get("id").getAsString());
+            String outputId = data.get("id").getAsString();
+            if (remainder.equals("milling/calcite.json") && outputId.equals("minecraft:bone_meal"))
+                outputId = "minecraft:white_dye";
+            ItemStack stack = resolve(outputId);
             if (stack.isEmpty()) return;
             stack.setCount(data.has("count") ? data.get("count").getAsInt() : 1);
             outputs.add(new Output(stack, data.has("chance") ? data.get("chance").getAsFloat() : 1F));
