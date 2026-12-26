@@ -68,7 +68,7 @@ public final class AllItems {
     public static final BeltConnectorItem BELT_CONNECTOR = register("belt_connector", new BeltConnectorItem());
     public static final AttributeFilterItem ATTRIBUTE_FILTER = register("attribute_filter", new AttributeFilterItem());
     public static final ExtendoGripItem EXTENDO_GRIP = register("extendo_grip", new ExtendoGripItem());
-    public static final GogglesItem GOGGLES = register("goggles", new GogglesItem());
+    public static final GogglesItem GOGGLES = register("goggles", GogglesItem.create());
     public static final SandPaperItem SAND_PAPER = register("sand_paper", new SandPaperItem());
     public static final SandPaperItem RED_SAND_PAPER = register("red_sand_paper", new SandPaperItem());
     public static final Item ROSE_QUARTZ = register("rose_quartz", new Item().setCreativeTab(ModCreativeTab.INSTANCE));

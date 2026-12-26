@@ -9,7 +9,6 @@ import net.minecraft.advancements.Advancement;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
-import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
@@ -100,7 +99,7 @@ public final class AllAdvancements {
         boolean off = p.getHeldItemOffhand().getItem() == AllItems.EXTENDO_GRIP;
         if (main || off) award(p, "extendo_grip");
         if (main && off) award(p, "extendo_grip_dual");
-        if (p.getItemStackFromSlot(EntityEquipmentSlot.HEAD).getItem() == AllItems.GOGGLES) {
+        if (AllItems.GOGGLES.isWornBy(p)) {
             net.minecraft.util.math.Vec3d eye = p.getPositionEyes(1);
             net.minecraft.util.math.RayTraceResult hit = p.world.rayTraceBlocks(eye, eye.add(p.getLookVec().scale(6)), false, false, false);
             TileEntity gaugeCandidate;

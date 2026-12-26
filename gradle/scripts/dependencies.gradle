@@ -141,6 +141,10 @@ def verifyLocalCraftTweaker = tasks.register('verifyLocalCraftTweaker') {
 
 dependencies {
     // These mods remain external, even when the source tree ships a compile input for them.
+    // BaublesEX implements the same 1.12 API. Neither mod is required at runtime.
+    def baublesApi = 'curse.maven:baubles-227083:2518667'
+    compileOnly baublesApi
+    testImplementation baublesApi
     compileOnly fg.deobf('curse.maven:jei-238222:9334752')
     compileOnly fg.deobf('curse.maven:just-enough-characters-250702:9163752')
     if (localPonderJar != null) compileOnly files(localPonderJar).builtBy(prepareForgePonderApi)

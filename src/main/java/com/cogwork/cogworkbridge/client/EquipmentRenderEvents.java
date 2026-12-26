@@ -91,12 +91,16 @@ public final class EquipmentRenderEvents {
         BOX_RENDERERS.clear();
     }
     @SubscribeEvent
-    public static void installBacktankLayer(RenderPlayerEvent.Pre event) {
+    public static void installEquipmentLayer(RenderPlayerEvent.Pre event) {
         RenderPlayer renderer = event.getRenderer();
         if (!INSTALLED.add(renderer)) return;
         renderer.addLayer(new LayerRenderer<AbstractClientPlayer>() {
             @Override public void doRenderLayer(AbstractClientPlayer player, float swing, float swingAmount, float partial,
                                                 float age, float yaw, float pitch, float scale) {
+                if (!player.isInvisible() && !player.isSpectator()) {
+                    ItemStack goggles = AllItems.GOGGLES.visibleBauble(player);
+                    if (!goggles.isEmpty()) renderGoggles(renderer, player, goggles, scale);
+                }
                 ItemStack stack = player.getItemStackFromSlot(EntityEquipmentSlot.CHEST);
                 if (!(stack.getItem() instanceof BacktankItem)) return;
                 boolean netherite = stack.getItem() == AllItems.NETHERITE_BACKTANK;
@@ -115,6 +119,26 @@ public final class EquipmentRenderEvents {
             @Override public boolean shouldCombineTextures() { return false; }
         });
     }
+
+    // Match LayerCustomHead without temporarily changing the player's actual helmet.
+    private static void renderGoggles(RenderPlayer renderer, AbstractClientPlayer player, ItemStack goggles, float scale) {
+        GlStateManager.pushMatrix();
+        try {
+            if (player.isSneaking()) GlStateManager.translate(0F, .2F, 0F);
+            renderer.getMainModel().bipedHead.postRender(scale);
+            GlStateManager.color(1F, 1F, 1F, 1F);
+            GlStateManager.translate(0F, -.25F, 0F);
+            GlStateManager.rotate(180F, 0F, 1F, 0F);
+            // Armor adds a one-pixel shell around each side of the eight-pixel head.
+            float size = player.getItemStackFromSlot(EntityEquipmentSlot.HEAD).getItem() instanceof net.minecraft.item.ItemArmor
+                    ? .625F * 1.25F : .625F;
+            GlStateManager.scale(size, -size, -size);
+            Minecraft.getMinecraft().getItemRenderer().renderItem(player, goggles, ItemCameraTransforms.TransformType.HEAD);
+        } finally {
+            GlStateManager.popMatrix();
+        }
+    }
+
     @SubscribeEvent
     public static void installMobBacktankLayer(RenderLivingEvent.Pre<?> event) {
         RenderLivingBase<?> renderer = event.getRenderer();

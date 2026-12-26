@@ -17,7 +17,6 @@ import com.cogwork.cogworkbridge.registry.AllItems;
 import net.minecraft.block.Block;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.text.TextFormatting;
@@ -47,7 +46,7 @@ public final class KineticItemTooltips {
         if (block.getRegistryName() == null || !Reference.MOD_ID.equals(block.getRegistryName().getNamespace())) return;
 
         EntityPlayer player = event.getEntityPlayer();
-        boolean goggles = player != null && player.getItemStackFromSlot(EntityEquipmentSlot.HEAD).getItem() == AllItems.GOGGLES;
+        boolean goggles = AllItems.GOGGLES.isWornBy(player);
         List<String> tooltip = event.getToolTip();
         if (block instanceof SteamEngineBlock) {
             tooltip.add("");

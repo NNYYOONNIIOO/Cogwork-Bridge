@@ -5,7 +5,6 @@ import com.cogwork.cogworkbridge.kinetic.KineticTileEntity;
 import com.cogwork.cogworkbridge.registry.AllItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.RayTraceResult;
@@ -35,7 +34,7 @@ public final class GogglesOverlay {
         Minecraft mc = Minecraft.getMinecraft();
         if (event.getType() != RenderGameOverlayEvent.ElementType.ALL || mc.player == null || mc.world == null
                 || mc.currentScreen != null || mc.gameSettings.hideGUI || mc.player.isSpectator()
-                || mc.player.getItemStackFromSlot(EntityEquipmentSlot.HEAD).getItem() != AllItems.GOGGLES) return;
+                || !AllItems.GOGGLES.isWornBy(mc.player)) return;
         TileEntity tile;
         EnumFacing side;
         World hoverWorld;

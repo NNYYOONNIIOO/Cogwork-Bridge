@@ -10,9 +10,20 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
 import net.minecraft.world.World;
+import net.minecraftforge.fml.common.Loader;
 
 /** A head-slot item without armour points, matching Create's goggles. */
-public final class GogglesItem extends Item {
+public class GogglesItem extends Item {
+    public static GogglesItem create() {
+        return Loader.isModLoaded("baubles") ? BaubleGogglesItem.createBauble() : new GogglesItem();
+    }
+
+    public boolean isWornBy(EntityPlayer player) {
+        return player != null && player.getItemStackFromSlot(EntityEquipmentSlot.HEAD).getItem() == this;
+    }
+
+    public ItemStack visibleBauble(EntityPlayer player) { return ItemStack.EMPTY; }
+
     public GogglesItem() { setMaxStackSize(1); setCreativeTab(ModCreativeTab.INSTANCE); }
     @Override public EntityEquipmentSlot getEquipmentSlot(ItemStack stack) { return EntityEquipmentSlot.HEAD; }
     @Override public boolean isValidArmor(ItemStack stack, EntityEquipmentSlot slot, Entity entity) {

@@ -25,6 +25,7 @@
 | 联动 | 安装与已验证版本 |
 | --- | --- |
 | 思索（Ponder） | 默认构建已包含 Cogwork 教程适配器。在**客户端**安装 [`ponder_legacy-0.3.7-beta-forge.1.jar`](libs/ponder_legacy-0.3.7-beta-forge.1.jar) 和 **MixinBooter 10.7**。独立服务端无需安装两者。不要用 `ponder-legacy-1.7.1.jar` 或旧 `1.3.0-alpha.1` 替代。可对机械压力机按提示键，或用 `/ponderui cogworkbridge:mechanical_press` 复测。Forge 版 Ponder 不支持依赖 Cleanroom 的沙盒录像子进程。 |
+| Baubles / BaublesEX | 两端任选同一种安装。工程师护目镜（`cogworkbridge:goggles`）默认可放入头部饰品栏，原版头盔栏仍可用。BaublesEX 可在 `config/baubles/items_data.json` 中将物品 ID 加入目标类型的 `content`，护目镜效果随实际佩戴槽位生效。 |
 | JEI | 客户端可选，已验证 **4.24.0.1040** 的机械压力机及序列组装配方。 |
 | Just Enough Characters | 客户端可选，已验证 **1.12.0-3.7.4**：简体中文下在桥接器创造标签输入 `chuangzaomada` 可找到创造马达。 |
 | CraftTweaker | 配方脚本可选，使用 [`CraftTweaker2-1.12-4.1.20.699.jar`](libs/CraftTweaker2-1.12-4.1.20.699.jar)。联机时两端建议使用相同的模组和脚本，以对齐 JEI 显示与实际配方。 |
@@ -75,6 +76,7 @@ The **Forge** branch targets **Minecraft 1.12.2, Forge 14.23.5.2864, and 64-bit 
 On **both sides**, put `cogworkbridge-forge-0.1.0-alpha.jar`, **Farmer's Future Delight** (tested with **1.7.1**, declared minimum **1.6.0**), and **one unmodified original Create JAR for Minecraft 1.21.1** directly in `mods/`. The tested archive is `create-1.21.1-6.0.10.jar`. Create is read for assets and recipes only; it is not fetched, modified, bundled, or executed. No `.meta`, extra JVM flag, or separate folder is needed for a supported original archive. Do not use an arbitrary repacked JAR. If you prefer separate storage, `cogworkbridge-resources/` next to `mods/` is optional. For missing inputs, look for `CogworkBridgeCore` in `logs/latest.log` or the server console. Worlds using the old `create_retro` mod ID are not migrated automatically.
 
 - **Tutorials:** The normal build includes the adapter. Install [Forge Ponder `0.3.7-beta-forge.1`](libs/ponder_legacy-0.3.7-beta-forge.1.jar) and **MixinBooter 10.7** on the client only. Do not use Ponder Legacy `1.7.1` for Cleanroom or the older `1.3.0-alpha.1`. Cleanroom-dependent subprocess recording is unavailable in the Forge Ponder build.
+- **Baubles or BaublesEX:** Install the same one on both sides. Engineer's Goggles (`cogworkbridge:goggles`) fit the head bauble slot by default and still work in the helmet slot. With BaublesEX, add the item ID to the target type's `content` in `config/baubles/items_data.json` to use a custom slot.
 - **Other optional mods:** JEI **4.24.0.1040** for recipe browsing, Just Enough Characters **1.12.0-3.7.4** for pinyin search in the Cogwork creative tab, and [CraftTweaker **4.1.20.699**](libs/CraftTweaker2-1.12-4.1.20.699.jar) for scripting. JEI and Just Enough Characters are client mods for these integrations; use matching CraftTweaker scripts on both sides in multiplayer.
 
 On **Cleanroom 0.6.5-alpha**, this Forge build keeps the original Create JAR out of Mixin registration without creating or changing a `.meta` file. You can still put it directly in `mods/`. Use the Java version required by Cleanroom itself; do not install both Bridge editions.

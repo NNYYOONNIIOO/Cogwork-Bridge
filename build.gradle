@@ -152,7 +152,7 @@ tasks.register('verifyForgeJar') {
                 }
                 if (name ==~ /(?i).*(\.jar|\.meta)$/ || name.startsWith('assets/create/') || name.startsWith('assets/ponder_legacy/') ||
                     name.startsWith('data/create/') || name.startsWith('com/simibubi/create/') ||
-                    ['net/createmod/', 'mezz/jei/', 'crafttweaker/', 'stanhebben/zenscript/',
+                    ['baubles/', 'net/createmod/', 'mezz/jei/', 'crafttweaker/', 'stanhebben/zenscript/',
                      'xy177/farmersfuturedelight/', 'me/towdium/jecharacters/'].any { name.startsWith(it) } ||
                     name in ['data/cogworkbridge/upstream_processing.json',
                              'data/cogworkbridge/upstream_mechanical_crafting.json', 'META-INF/neoforge.mods.toml']) {
