@@ -9,6 +9,19 @@ import org.lwjgl.input.Mouse;
 final class ValueSettingsRender {
     private static final ResourceLocation TEXTURE = new ResourceLocation("create", "textures/gui/value_settings.png");
 
+    private static final boolean TOP_ORIGIN_SETTER = usesGlfwCursor(Mouse.class);
+
+    // Cleanroom can remap LWJGLXX back to org.lwjgl.input.Mouse at launch.
+    // Identify its GLFW cursor callback rather than the runtime package name.
+    static boolean usesGlfwCursor(Class<?> mouse) {
+        try {
+            mouse.getMethod("addMoveEvent", double.class, double.class);
+            return true;
+        } catch (NoSuchMethodException | SecurityException ignored) {
+            return false;
+        }
+    }
+
     private ValueSettingsRender() { }
 
     static void begin(Minecraft mc) {
@@ -29,9 +42,16 @@ final class ValueSettingsRender {
     static void warpCursor(Minecraft mc, int guiWidth, int guiHeight, int guiX, int guiY) {
         // GuiScreen flips Y and rounds down when converting from LWJGL 2 to GUI coordinates.
         int rawX = toWindowCoordinate(guiX, guiWidth, mc.displayWidth);
-        int rawY = toWindowCoordinate(guiHeight - 1 - guiY, guiHeight, mc.displayHeight);
+        int rawY = cursorWindowY(guiY, guiHeight, mc.displayHeight, TOP_ORIGIN_SETTER);
         Mouse.setCursorPosition(rawX, rawY);
         Mouse.poll();
+    }
+
+    static int cursorWindowY(int guiY, int guiHeight, int windowHeight, boolean lwjglX) {
+        int bottomY = toWindowCoordinate(guiHeight - 1 - guiY, guiHeight, windowHeight);
+        // LWJGLX forwards the setter to GLFW (top origin), but its move event
+        // reports displayHeight - y. Native LWJGL 2 uses bottom origin for both.
+        return lwjglX ? Math.min(windowHeight - 1, windowHeight - bottomY) : bottomY;
     }
 
     static int toWindowCoordinate(int coordinate, int guiExtent, int windowExtent) {

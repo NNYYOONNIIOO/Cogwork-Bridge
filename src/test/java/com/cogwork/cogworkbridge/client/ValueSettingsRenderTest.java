@@ -3,6 +3,8 @@ package com.cogwork.cogworkbridge.client;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ValueSettingsRenderTest {
     @Test
@@ -11,6 +13,32 @@ class ValueSettingsRenderTest {
         assertGuiRoundTrip(961, 481);
         assertGuiRoundTrip(541, 271);
         assertGuiRoundTrip(1080, 360);
+    }
+
+    static final class RemappedMouse {
+        public static void addMoveEvent(double x, double y) { }
+    }
+
+    @Test
+    void detectsGlfwCallbackWithoutDependingOnPackageName() {
+        assertFalse(ValueSettingsRender.usesGlfwCursor(org.lwjgl.input.Mouse.class));
+        assertTrue(ValueSettingsRender.usesGlfwCursor(RemappedMouse.class));
+    }
+
+    @Test
+    void bothDirectionRowsRoundTripThroughNativeAndGlfwMouseEvents() {
+        for (int height : new int[] {540, 541, 1080, 1081}) {
+            for (int scale = 1; scale <= 4; scale++) {
+                int guiHeight = (height + scale - 1) / scale;
+                int top = (guiHeight - 22) / 2;
+                for (int y : new int[] {top + 5, top + 16}) {
+                    int nativeY = ValueSettingsRender.cursorWindowY(y, guiHeight, height, false);
+                    int glfwY = ValueSettingsRender.cursorWindowY(y, guiHeight, height, true);
+                    assertEquals(y, guiHeight - 1 - nativeY * guiHeight / height);
+                    assertEquals(y, guiHeight - 1 - (height - glfwY) * guiHeight / height);
+                }
+            }
+        }
     }
 
     @Test
