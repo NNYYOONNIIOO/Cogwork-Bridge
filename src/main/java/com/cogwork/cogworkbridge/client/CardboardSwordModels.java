@@ -35,7 +35,9 @@ public final class CardboardSwordModels {
                 texture -> Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(texture.toString()));
         event.getModelRegistry().putObject(key, new BakedModelWrapper<IBakedModel>(base) {
             @Override public Pair<? extends IBakedModel, Matrix4f> handlePerspective(ItemCameraTransforms.TransformType type) {
-                return type == ItemCameraTransforms.TransformType.GUI ? base.handlePerspective(type) : held.handlePerspective(type);
+                // Create swaps only the geometry; the inventory model supplies the display transform.
+                Pair<? extends IBakedModel, Matrix4f> pose = base.handlePerspective(type);
+                return type == ItemCameraTransforms.TransformType.GUI ? pose : Pair.of(held, pose.getRight());
             }
         });
     }

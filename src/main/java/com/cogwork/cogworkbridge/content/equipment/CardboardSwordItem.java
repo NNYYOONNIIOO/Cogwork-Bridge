@@ -76,7 +76,7 @@ public final class CardboardSwordItem extends ItemSword {
         target.knockBack(player, strength * .5F, MathHelper.sin(yaw), -MathHelper.cos(yaw));
         target.velocityChanged = true;
         if (!(target instanceof EntityPlayer) && !(target instanceof IMob))
-            target.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 60, 9, true, false));
+            target.addPotionEffect(new PotionEffect(MobEffects.SLOWNESS, 60, 9));
         player.motionX *= .6D;
         player.motionZ *= .6D;
         player.setSprinting(false);
