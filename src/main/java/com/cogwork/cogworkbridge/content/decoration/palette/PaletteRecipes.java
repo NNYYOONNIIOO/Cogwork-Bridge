@@ -140,6 +140,7 @@ public final class PaletteRecipes {
             Ingredient source = metal.equals("andesite") ? Ingredient.fromItem(AllItems.ANDESITE_ALLOY) : new OreIngredient("ingot" + Character.toUpperCase(metal.charAt(0)) + metal.substring(1));
             stonecut(metal + "_ladder", source, new ItemStack(block(metal + "_ladder"), 2));
             stonecut(metal + "_bars", source, new ItemStack(block(metal + "_bars"), 4));
+            stonecut(metal + "_scaffolding", source, new ItemStack(block(metal + "_scaffolding"), 2));
         }
         for (String stage : BuildingPalette.COPPER_STAGES) for (String roof : new String[]{"tile", "shingle"}) {
             String stem = stage + "copper_" + roof;
