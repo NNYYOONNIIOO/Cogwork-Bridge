@@ -653,7 +653,6 @@ tooltip.cogworkbridge.kinetics.coefficient=%s x RPM
 tooltip.cogworkbridge.kinetics.maximum=最多 %s SU
 tooltip.cogworkbridge.kinetics.minimum_speed=需求转速：
 tooltip.cogworkbridge.kinetics.speed=至少 %s RPM
-tooltip.cogworkbridge.kinetics.assembled=仅在结构组装后消耗应力
 tooltip.cogworkbridge.kinetics.windmill=转速取决于风帆数量
 tooltip.cogworkbridge.kinetics.boiler=随锅炉效率变化
 item.cogworkbridge.crushed_raw_iron.name=粉碎粗铁

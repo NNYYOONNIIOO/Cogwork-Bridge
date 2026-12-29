@@ -653,7 +653,6 @@ tooltip.cogworkbridge.kinetics.coefficient=%s x RPM
 tooltip.cogworkbridge.kinetics.maximum=Up to %s SU
 tooltip.cogworkbridge.kinetics.minimum_speed=Speed Requirement:
 tooltip.cogworkbridge.kinetics.speed=At least %s RPM
-tooltip.cogworkbridge.kinetics.assembled=Only while the structure is assembled
 tooltip.cogworkbridge.kinetics.windmill=Speed depends on the number of sails
 tooltip.cogworkbridge.kinetics.boiler=Varies with boiler efficiency
 item.cogworkbridge.crushed_raw_iron.name=Crushed Raw Iron

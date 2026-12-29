@@ -107,7 +107,7 @@ public final class MechanicalArmTileEntity extends KineticTileEntity {
         if (points.stream().filter(Point::output).count() >= 10)
             com.cogwork.cogworkbridge.content.advancement.AllAdvancements.awardAt(world, pos, "arm_many_targets");
     }
-    @Override public float getStressImpact() { return 1; }
+    @Override public float getStressImpact() { return 2F; }
     @Override public void update() {
         if (world == null) return;
         super.update(); previousProgress = progress;

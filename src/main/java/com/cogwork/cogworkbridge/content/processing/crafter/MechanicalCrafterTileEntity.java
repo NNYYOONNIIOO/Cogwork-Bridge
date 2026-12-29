@@ -193,7 +193,7 @@ public final class MechanicalCrafterTileEntity extends KineticTileEntity {
         @Override public int getSlotLimit(int slot) { return slot == 0 ? 1 : 0; }
     };
 
-    @Override public float getStressImpact() { return 4.0F; }
+    @Override public float getStressImpact() { return 2.0F; }
     @Override protected boolean isGear() { return true; }
 
     public ItemStack getInput() { return input; }

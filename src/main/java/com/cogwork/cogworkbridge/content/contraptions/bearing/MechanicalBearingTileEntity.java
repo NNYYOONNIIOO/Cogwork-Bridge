@@ -21,7 +21,6 @@ import java.util.UUID;
  * lands in Phase 3.
  */
 public class MechanicalBearingTileEntity extends KineticTileEntity {
-    public static final float ASSEMBLED_STRESS_IMPACT = 4.0F;
 
     private static final int LOADED_CONTRAPTION_RECOVERY_TICKS = 5;
 
@@ -234,7 +233,7 @@ public class MechanicalBearingTileEntity extends KineticTileEntity {
 
     @Override
     public float getStressImpact() {
-        return assembled ? ASSEMBLED_STRESS_IMPACT : 0.0F;
+        return 4F;
     }
 
     @Override

@@ -19,6 +19,8 @@ import net.minecraftforge.fluids.capability.IFluidHandler;
 import javax.annotation.Nullable;
 
 public final class HosePulleyTileEntity extends KineticTileEntity implements ITickable {
+    @Override public float getStressImpact() { return 4F; }
+
     private final FluidTank tank = new FluidTank(1500) {
         @Override protected void onContentsChanged() { markDirty(); sync(); }
     };

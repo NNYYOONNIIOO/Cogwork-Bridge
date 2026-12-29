@@ -1,8 +1,6 @@
 package com.cogwork.cogworkbridge.client;
 
 import com.cogwork.cogworkbridge.Reference;
-import com.cogwork.cogworkbridge.content.contraptions.bearing.ClockworkBearingTileEntity;
-import com.cogwork.cogworkbridge.content.contraptions.bearing.MechanicalBearingTileEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.WindmillBearingTileEntity;
 import com.cogwork.cogworkbridge.content.kinetics.crank.HandCrankTileEntity;
 import com.cogwork.cogworkbridge.content.kinetics.motor.CreativeMotorTileEntity;
@@ -72,8 +70,6 @@ public final class KineticItemTooltips {
         if (stats.impact > 0) {
             tooltip.add(TextFormatting.GRAY + I18n.format("tooltip.cogworkbridge.kinetics.impact"));
             appendRating(tooltip, stats.impact, false, goggles);
-            if (stats.assembledOnly)
-                tooltip.add(TextFormatting.DARK_GRAY + "  " + I18n.format("tooltip.cogworkbridge.kinetics.assembled"));
         }
         if (stats.capacity > 0) {
             tooltip.add(TextFormatting.GRAY + I18n.format("tooltip.cogworkbridge.kinetics.capacity"));
@@ -89,20 +85,16 @@ public final class KineticItemTooltips {
 
     private static Stats readStats(KineticBlock block) {
         TileEntity tile = block.createNewTileEntity(null, 0);
-        if (!(tile instanceof KineticTileEntity)) return new Stats(0, 0, 0, 0, false, false);
+        if (!(tile instanceof KineticTileEntity)) return new Stats(0, 0, 0, 0, false);
         KineticTileEntity kinetic = (KineticTileEntity) tile;
         boolean windmill = kinetic instanceof WindmillBearingTileEntity;
-        boolean bearing = !windmill && kinetic instanceof MechanicalBearingTileEntity;
-        boolean clock = kinetic instanceof ClockworkBearingTileEntity;
-        float impact = bearing ? MechanicalBearingTileEntity.ASSEMBLED_STRESS_IMPACT
-                : clock ? ClockworkBearingTileEntity.ASSEMBLED_STRESS_IMPACT : kinetic.getStressImpact();
         float maximumSpeed = kinetic instanceof HandCrankTileEntity ? HandCrankTileEntity.GENERATED_SPEED
                 : kinetic instanceof WaterWheelTileEntity ? WaterWheelTileEntity.GENERATED_SPEED
                 : kinetic instanceof LargeWaterWheelTileEntity ? LargeWaterWheelTileEntity.GENERATED_SPEED
                 : windmill ? WindmillBearingTileEntity.MAX_GENERATED_SPEED
                 : kinetic instanceof CreativeMotorTileEntity ? CreativeMotorTileEntity.MAX_SPEED : 0;
         float minimumSpeed = kinetic instanceof MechanicalMixerTileEntity ? MechanicalMixerTileEntity.MINIMUM_PROCESSING_SPEED : 0;
-        return new Stats(impact, kinetic.getStressCapacity(), maximumSpeed, minimumSpeed, bearing || clock, windmill);
+        return new Stats(kinetic.getStressImpact(), kinetic.getStressCapacity(), maximumSpeed, minimumSpeed, windmill);
     }
 
     private static void appendRating(List<String> tooltip, float value, boolean capacity, boolean goggles) {
@@ -126,7 +118,6 @@ public final class KineticItemTooltips {
         private final float capacity;
         private final float maximumSpeed;
         private final float minimumSpeed;
-        private final boolean assembledOnly;
         private final boolean windmill;
 
         private Stats(
@@ -134,13 +125,11 @@ public final class KineticItemTooltips {
                 float capacity,
                 float maximumSpeed,
                 float minimumSpeed,
-                boolean assembledOnly,
                 boolean windmill) {
             this.impact = impact;
             this.capacity = capacity;
             this.maximumSpeed = maximumSpeed;
             this.minimumSpeed = minimumSpeed;
-            this.assembledOnly = assembledOnly;
             this.windmill = windmill;
         }
 
@@ -148,7 +137,6 @@ public final class KineticItemTooltips {
         public float capacity() { return capacity; }
         public float maximumSpeed() { return maximumSpeed; }
         public float minimumSpeed() { return minimumSpeed; }
-        public boolean assembledOnly() { return assembledOnly; }
         public boolean windmill() { return windmill; }
 
         @Override
@@ -160,7 +148,6 @@ public final class KineticItemTooltips {
                     && Float.compare(capacity, that.capacity) == 0
                     && Float.compare(maximumSpeed, that.maximumSpeed) == 0
                     && Float.compare(minimumSpeed, that.minimumSpeed) == 0
-                    && assembledOnly == that.assembledOnly
                     && windmill == that.windmill;
         }
 
@@ -170,7 +157,6 @@ public final class KineticItemTooltips {
             hash = 31 * hash + Float.hashCode(capacity);
             hash = 31 * hash + Float.hashCode(maximumSpeed);
             hash = 31 * hash + Float.hashCode(minimumSpeed);
-            hash = 31 * hash + Boolean.hashCode(assembledOnly);
             hash = 31 * hash + Boolean.hashCode(windmill);
             return hash;
         }
@@ -181,7 +167,6 @@ public final class KineticItemTooltips {
                     + ", capacity=" + capacity
                     + ", maximumSpeed=" + maximumSpeed
                     + ", minimumSpeed=" + minimumSpeed
-                    + ", assembledOnly=" + assembledOnly
                     + ", windmill=" + windmill + ']';
         }
     }

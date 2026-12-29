@@ -14,9 +14,4 @@ public class CogwheelTileEntity extends KineticTileEntity {
     protected boolean acceptsConnection(EnumFacing facing) {
         return facing.getAxis() != getAxis();
     }
-
-    @Override
-    public float getStressImpact() {
-        return 0.5F;
-    }
 }

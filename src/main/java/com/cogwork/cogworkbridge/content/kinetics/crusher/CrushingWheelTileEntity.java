@@ -5,6 +5,8 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.AxisAlignedBB;
 
 public final class CrushingWheelTileEntity extends KineticTileEntity {
+    @Override public float getStressImpact() { return 8F; }
+
     private float lastControllerSpeed = Float.NaN;
 
     @Override

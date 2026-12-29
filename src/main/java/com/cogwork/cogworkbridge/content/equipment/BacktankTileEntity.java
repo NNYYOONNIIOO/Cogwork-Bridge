@@ -6,6 +6,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.math.MathHelper;
 
 public final class BacktankTileEntity extends KineticTileEntity {
+    @Override public float getStressImpact() { return 4F; }
+
     private int air;
     private int timer;
     private int ticksSinceSync;

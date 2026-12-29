@@ -12,7 +12,6 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class ClockworkBearingTileEntity extends KineticTileEntity implements RotaryContraptionController {
-    public static final float ASSEMBLED_STRESS_IMPACT = 4F;
     private UUID hourId, minuteId;
     private final ContraptionEntityReference hourEntity=new ContraptionEntityReference();
     private final ContraptionEntityReference minuteEntity=new ContraptionEntityReference();
@@ -31,7 +30,7 @@ public final class ClockworkBearingTileEntity extends KineticTileEntity implemen
         if (!recoveryPending) running = false;
         markDirty(); sync();
     }
-    @Override public float getStressImpact() { return running ? ASSEMBLED_STRESS_IMPACT : 0F; }
+    @Override public float getStressImpact() { return 4F; }
     public boolean isRunning() { return running; }
     public float getHourAngle() { return hourAngle; }
     public float getHourAngle(float partialTicks) {

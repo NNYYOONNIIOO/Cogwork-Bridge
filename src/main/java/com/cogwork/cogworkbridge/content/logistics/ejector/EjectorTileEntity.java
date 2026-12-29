@@ -30,6 +30,8 @@ import net.minecraftforge.items.ItemHandlerHelper;
 import javax.annotation.Nullable;
 
 public final class EjectorTileEntity extends KineticTileEntity implements IItemHandler, PortableItemStorage {
+    @Override public float getStressImpact() { return 2F; }
+
     private ItemStack stack = ItemStack.EMPTY;
     private int horizontal = 1;
     private int vertical;

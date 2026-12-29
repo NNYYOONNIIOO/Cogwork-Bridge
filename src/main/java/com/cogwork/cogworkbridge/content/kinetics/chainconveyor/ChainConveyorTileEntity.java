@@ -20,6 +20,8 @@ import java.util.*;
 
 /** Persistent suspended chains, kinetic links and parcels. */
 public final class ChainConveyorTileEntity extends KineticTileEntity {
+    @Override public float getStressImpact() { return 1F; }
+
     public static final int MAX_CONNECTIONS = 4, CAPACITY = 20;
     public static final double MAX_LENGTH = 32;
     public enum ConnectionResult { SUCCESS, INVALID, TOO_CLOSE, TOO_FAR, TOO_STEEP, LIMIT, ALREADY_CONNECTED, PROTECTED, NOT_ENOUGH_CHAINS }
