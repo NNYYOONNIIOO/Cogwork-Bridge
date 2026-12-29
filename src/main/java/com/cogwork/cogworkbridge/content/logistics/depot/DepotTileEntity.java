@@ -2,6 +2,9 @@ package com.cogwork.cogworkbridge.content.logistics.depot;
 
 import com.cogwork.cogworkbridge.vendor.movingworld.common.entity.EntityMovingWorld;
 import net.minecraft.world.World;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ITickable;
+import com.cogwork.cogworkbridge.content.processing.basin.BasinTileEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.BearingContraptionEntity;
 import com.cogwork.cogworkbridge.content.contraptions.bearing.ContraptionWorld;
 import com.cogwork.cogworkbridge.content.logistics.transport.TransportedItemHolder;
@@ -32,7 +35,58 @@ import java.util.List;
 import com.cogwork.cogworkbridge.content.processing.RecipeControl;
 
 /** The presented stack and processing outputs share the upstream depot's nine item slots. */
-public final class DepotTileEntity extends CogworkTileEntity implements TransportedItemHolder, IItemHandler, FanProcessingHolder {
+public final class DepotTileEntity extends CogworkTileEntity implements TransportedItemHolder, IItemHandler, FanProcessingHolder, ITickable {
+    private EnumFacing requestedSide = EnumFacing.DOWN;
+    private EnumFacing outputSide = EnumFacing.DOWN;
+
+    public EnumFacing getOutputSide() { return outputSide; }
+
+    public void wrench(EnumFacing side) {
+        if (!DepotConfig.enableDepotOutput || !side.getAxis().isHorizontal()) return;
+        requestedSide = requestedSide == side ? EnumFacing.DOWN : side;
+        markDirty();
+        refreshOutput();
+    }
+
+    @Override public void update() {
+        if (!DepotConfig.enableDepotOutput || requestedSide == EnumFacing.DOWN || world == null || world.isRemote
+                || world.getTotalWorldTime() % 8 != 0) return;
+        refreshOutput();
+    }
+
+    private void refreshOutput() {
+        TileEntity target = BasinTileEntity.outletTarget(world, pos, requestedSide);
+        EnumFacing input = requestedSide.getOpposite();
+        IItemHandler receiver = target != null && target.hasCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, input)
+                ? target.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, input) : null;
+        EnumFacing next = receiver == null ? EnumFacing.DOWN : requestedSide;
+        if (outputSide != next) {
+            outputSide = next;
+            changed();
+        }
+        if (receiver != null && receiver != this) transferTo(receiver);
+    }
+
+    void transferTo(IItemHandler receiver) {
+        // Drain processing results before the displayed stack.
+        for (int slot = getSlots() - 1; slot >= 0; slot--) {
+            ItemStack offered = extractItem(slot, 64, true);
+            if (offered.isEmpty()) continue;
+            int accepted = offered.getCount() - ItemHandlerHelper.insertItemStacked(receiver, offered, true).getCount();
+            if (accepted <= 0) continue;
+            ItemStack taken = extractItem(slot, accepted, false);
+            ItemStack left = ItemHandlerHelper.insertItemStacked(receiver, taken, false);
+            if (left.isEmpty()) continue;
+            if (slot == 0 && (presented.isEmpty() || ItemHandlerHelper.canItemStacksStack(presented, left))) {
+                if (presented.isEmpty()) presented = left;
+                else presented.grow(left.getCount());
+                changed();
+            } else {
+                drop(ItemHandlerHelper.insertItemStacked(output, left, false));
+            }
+        }
+    }
+
     private ItemStack presented = ItemStack.EMPTY;
     private final FanItemProcessing.Progress fanProgress = new FanItemProcessing.Progress();
     private final ItemStackHandler output = new ItemStackHandler(8) {
@@ -240,6 +294,7 @@ public final class DepotTileEntity extends CogworkTileEntity implements Transpor
         super.writeToNBT(tag);
         if (!presented.isEmpty()) tag.setTag("Presented", presented.writeToNBT(new NBTTagCompound()));
         tag.setTag("Outputs", output.serializeNBT());
+        if (requestedSide != EnumFacing.DOWN) tag.setInteger("DepotOutlet", requestedSide.getIndex());
         fanProgress.write(tag);
         return tag;
     }
@@ -248,8 +303,18 @@ public final class DepotTileEntity extends CogworkTileEntity implements Transpor
         presented = tag.hasKey("Presented", 10) ? new ItemStack(tag.getCompoundTag("Presented")) : ItemStack.EMPTY;
         output.deserializeNBT(tag.getCompoundTag("Outputs"));
         fanProgress.read(tag);
+        requestedSide = readSide(tag.getInteger("DepotOutlet"));
+        outputSide = readSide(tag.getInteger("ActiveOutlet"));
     }
-    @Override public NBTTagCompound getUpdateTag() { return writeToNBT(new NBTTagCompound()); }
+    private static EnumFacing readSide(int index) {
+        return index >= 2 && index < EnumFacing.VALUES.length ? EnumFacing.VALUES[index] : EnumFacing.DOWN;
+    }
+
+    @Override public NBTTagCompound getUpdateTag() {
+        NBTTagCompound tag = writeToNBT(new NBTTagCompound());
+        tag.setInteger("ActiveOutlet", outputSide.getIndex());
+        return tag;
+    }
     @Override public SPacketUpdateTileEntity getUpdatePacket() { return new SPacketUpdateTileEntity(pos, 0, getUpdateTag()); }
     @Override public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity packet) {
         readFromNBT(packet.getNbtCompound());

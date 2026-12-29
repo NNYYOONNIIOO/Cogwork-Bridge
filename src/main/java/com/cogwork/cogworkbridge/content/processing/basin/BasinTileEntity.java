@@ -155,16 +155,21 @@ public final class BasinTileEntity extends CogworkTileEntity implements ITickabl
     }
 
     private boolean canOutputTo(EnumFacing side) {
-        if (side == null || !side.getAxis().isHorizontal()) return false;
+        TileEntity tile = outletTarget(world, pos, side);
+        return tile != null && (tile.hasCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side.getOpposite())
+                || tile.hasCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side.getOpposite()));
+    }
+
+    @Nullable
+    public static TileEntity outletTarget(World world, BlockPos pos, EnumFacing side) {
+        if (side == null || !side.getAxis().isHorizontal()) return null;
         BlockPos opening = pos.offset(side);
         BlockPos target = opening.down();
         if (!world.isBlockLoaded(opening) || !world.isBlockLoaded(target)
                 || world.getBlockState(opening).getCollisionBoundingBox(world, opening) != Block.NULL_AABB) {
-            return false;
+            return null;
         }
-        TileEntity tile = world.getTileEntity(target);
-        return tile != null && (tile.hasCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side.getOpposite())
-                || tile.hasCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side.getOpposite()));
+        return world.getTileEntity(target);
     }
 
     private void transferOutputs(EnumFacing side) {

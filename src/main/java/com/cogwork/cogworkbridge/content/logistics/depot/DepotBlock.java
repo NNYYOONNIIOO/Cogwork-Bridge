@@ -1,6 +1,12 @@
 package com.cogwork.cogworkbridge.content.logistics.depot;
 
 import net.minecraft.block.BlockContainer;
+import com.cogwork.cogworkbridge.content.processing.basin.BasinBlock;
+import net.minecraft.block.properties.IProperty;
+import net.minecraft.block.state.BlockStateContainer;
+import net.minecraftforge.common.property.ExtendedBlockState;
+import net.minecraftforge.common.property.IExtendedBlockState;
+import net.minecraftforge.common.property.IUnlistedProperty;
 import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
@@ -24,6 +30,16 @@ public final class DepotBlock extends BlockContainer {
         setResistance(6.0F);
         setSoundType(SoundType.WOOD);
         setLightOpacity(0);
+    }
+
+    @Override protected BlockStateContainer createBlockState() {
+        return new ExtendedBlockState(this, new IProperty<?>[0], new IUnlistedProperty<?>[]{BasinBlock.OUTPUT});
+    }
+
+    @Override public IBlockState getExtendedState(IBlockState state, IBlockAccess world, BlockPos pos) {
+        TileEntity tile = world.getTileEntity(pos);
+        EnumFacing side = tile instanceof DepotTileEntity ? ((DepotTileEntity) tile).getOutputSide() : EnumFacing.DOWN;
+        return ((IExtendedBlockState) state).withProperty(BasinBlock.OUTPUT, side);
     }
 
     @Override public TileEntity createNewTileEntity(World world, int meta) { return new DepotTileEntity(); }

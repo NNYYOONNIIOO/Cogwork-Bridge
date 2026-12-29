@@ -24,6 +24,7 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +65,29 @@ public final class BasinModels {
                     sprite -> atlas.getAtlasSprite(sprite.toString())));
         }
         event.getModelRegistry().putObject(key, new BasinModel(original, models));
+        ModelResourceLocation depotKey = new ModelResourceLocation(AllBlocks.DEPOT.getRegistryName(), "normal");
+        IBakedModel depot = event.getModelRegistry().getObject(depotKey);
+        if (depot == null) return;
+        // Only the canal uses this sprite. Keep the depot body, not the basin walls.
+        Map<EnumFacing, List<BakedQuad>> outlets = new EnumMap<>(EnumFacing.class);
+        models.forEach((direction, model) -> {
+            List<BakedQuad> quads = new ArrayList<>();
+            for (BakedQuad quad : model.getQuads(null, null, 0)) {
+                if ("create:block/basin_canal".equals(quad.getSprite().getIconName())) quads.add(quad);
+            }
+            outlets.put(direction, quads);
+        });
+        event.getModelRegistry().putObject(depotKey, new BakedModelWrapper<IBakedModel>(depot) {
+            @Override public List<BakedQuad> getQuads(@Nullable IBlockState state, @Nullable EnumFacing side, long rand) {
+                List<BakedQuad> base = originalModel.getQuads(state, side, rand);
+                if (side != null || !(state instanceof IExtendedBlockState)) return base;
+                List<BakedQuad> outlet = outlets.get(((IExtendedBlockState) state).getValue(BasinBlock.OUTPUT));
+                if (outlet == null || outlet.isEmpty()) return base;
+                List<BakedQuad> combined = new ArrayList<>(base);
+                combined.addAll(outlet);
+                return combined;
+            }
+        });
     }
 
     private static final class BasinModel extends BakedModelWrapper<IBakedModel> {

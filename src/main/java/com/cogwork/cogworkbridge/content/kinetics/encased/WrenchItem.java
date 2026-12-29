@@ -30,6 +30,8 @@ import com.cogwork.cogworkbridge.content.fluids.FluidPipeTileEntity;
 import com.cogwork.cogworkbridge.content.fluids.SmartFluidPipeBlock;
 import com.cogwork.cogworkbridge.content.fluids.GlassFluidPipeBlock;
 import com.cogwork.cogworkbridge.content.fluids.EncasedFluidPipeBlock;
+import com.cogwork.cogworkbridge.content.logistics.depot.DepotConfig;
+import com.cogwork.cogworkbridge.content.logistics.depot.DepotTileEntity;
 import com.cogwork.cogworkbridge.content.processing.basin.BasinBlock;
 import com.cogwork.cogworkbridge.content.processing.basin.BasinTileEntity;
 import com.cogwork.cogworkbridge.content.processing.burner.BlazeBurnerBlock;
@@ -124,6 +126,17 @@ public final class WrenchItem extends Item {
             if (player.isSpectator() || !player.canPlayerEdit(pos, face, player.getHeldItem(hand)) || !world.isBlockModifiable(player, pos)) return EnumActionResult.FAIL;
             if (!world.isRemote) com.cogwork.cogworkbridge.content.decoration.palette.BracketAttachment.remove(world.getTileEntity(pos), player);
             if (!player.isSneaking()) return EnumActionResult.SUCCESS;
+        }
+        if (block == AllBlocks.DEPOT && face.getAxis().isHorizontal() && !player.isSneaking()
+                && DepotConfig.enableDepotOutput) {
+            if (!world.isRemote) {
+                TileEntity tile = world.getTileEntity(pos);
+                if (tile instanceof DepotTileEntity) {
+                    ((DepotTileEntity) tile).wrench(face);
+                    playRotateSound(world, pos);
+                }
+            }
+            return EnumActionResult.SUCCESS;
         }
         boolean casing = block == AllBlocks.ANDESITE_CASING || block == AllBlocks.BRASS_CASING;
         if (!(block instanceof KineticBlock || block instanceof ChassisBlock || block instanceof StickerBlock || block instanceof AttachedActorBlock
